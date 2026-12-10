@@ -1,0 +1,3820 @@
+"""뭉치 - a pixel pet that roams the Windows desktop.
+
+Touch it:
+  drag            pick it up and throw it (it bounces off the screen edges)
+  click           pat it            many quick clicks   tickle it
+  rub the mouse   back and forth over it to pet it
+  double-click    jump
+  right-click     menu: snack, sleep, follow me, pranks, give back a window, quit
+
+On its own it walks the taskbar, lands on and rides the tops of windows,
+climbs the screen edges, and (prank mode) now and then:
+  bites your cursor and runs off with it   (pull the mouse hard to get it back)
+  shoves the active window down             (menu: "창 돌려놔" restores it)
+  stomps on a window and shakes it
+  hides at the screen edge until you find it
+
+It mirrors the mood the Claude Code pixel-pet mod writes to state.json.
+"""
+
+import ctypes
+import ctypes.wintypes as wt
+import json
+import math
+import os
+import random
+import re
+import subprocess
+import sys
+import time
+import tkinter as tk
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+VERSION = "1.0.0"  # release.py raises it; the updater compares it with the one on GitHub
+REPO = "zulu003/gomdori-pet"
+UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
+MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
+STATE_FILE = os.path.join(HERE, "state.json")
+
+S = 3  # screen pixels per sprite pixel
+GW, GH = 24, 22  # sprite grid
+OY = 4  # grid rows above the body (hats, hearts, Zzz)
+W, H = GW * S, GH * S  # the window; a skin changes them (set_skin)
+FOOT = (OY + 14) * S  # window y of the pet's soles
+DEFAULT_SIZE = (W, H, FOOT)
+
+# Skins: PNG sprite sheets in skins/, square frames side by side, facing right,
+# feet on the bottom row: frame 1 stands, the rest walk.
+SKIN_DIR = os.path.join(HERE, "skins")
+SETTINGS_FILE = os.path.join(HERE, "settings.json")
+SKIN_ZOOM = 2  # screen pixels per skin pixel
+DEFAULT_SKIN = "곰돌이.png"  # worn when nothing else was chosen; the drawn 뭉치 if it is missing
+SKIN_TOP = 14 * SKIN_ZOOM  # room above a skin for hearts, Zzz, "!"
+KEY = "#010203"  # transparent color
+
+ORANGE, SHADE, INK = "#E07B53", "#B85C3A", "#2B1D16"
+PINK, RED, GOLD, GREEN, BLUE, LIGHT = "#F2A0A8", "#E5485F", "#F4C542", "#5FAE4E", "#7FC4F0", "#CFC8C2"
+
+PACE = {"idle": 1.6, "working": 3.4, "happy": 2.0, "mischief": 2.4, "thinking": 0, "party": 0,
+        "oops": 0, "sleepy": 0, "love": 0, "dizzy": 0, "angry": 0, "cry": 0, "star": 0,
+        "meh": 0.8, "confused": 0, "sneeze": 0, "eat": 0}
+GRAVITY = 1.2
+FRAME_MS = 30
+PRANK_EVERY = (90, 300)  # seconds between pranks, at random
+
+user32 = ctypes.windll.user32
+ctypes.windll.winmm.timeBeginPeriod(1)  # 1 ms timers: Windows' default 15.6 ms makes frames uneven
+kernel32 = ctypes.windll.kernel32
+
+# ---------- single instance ----------
+
+CONFETTI_RUN = sys.argv[1:2] == ["--confetti"]  # a helper process that only draws confetti
+if not CONFETTI_RUN:
+    # after an update the old pet is still closing: wait for it a little instead of giving up
+    for _ in range(40 if "--restart" in sys.argv else 1):
+        _mutex = kernel32.CreateMutexW(None, False, "pixel-pet-munchi")
+        if kernel32.GetLastError() != 183:
+            break
+        kernel32.CloseHandle(_mutex)
+        time.sleep(0.5)
+    else:
+        sys.exit(0)  # already running
+
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(1)
+except Exception:
+    pass
+
+# ---------- windows ----------
+
+SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "TkTopLevel",
+                 "Windows.UI.Core.CoreWindow", "NotifyIconOverflowWindow"}
+EnumProc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+MY_PID = os.getpid()
+
+
+def work_area():
+    r = wt.RECT()
+    user32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0)
+    return r.left, r.top, r.right, r.bottom
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wt.DWORD), ("rcMonitor", wt.RECT), ("rcWork", wt.RECT), ("dwFlags", wt.DWORD)]
+
+
+_MonitorFromPoint = ctypes.WINFUNCTYPE(wt.HANDLE, wt.POINT, wt.DWORD)(("MonitorFromPoint", user32))
+_MonitorFromWindow = ctypes.WINFUNCTYPE(wt.HANDLE, wt.HWND, wt.DWORD)(("MonitorFromWindow", user32))
+_GetMonitorInfo = ctypes.WINFUNCTYPE(wt.BOOL, wt.HANDLE, ctypes.POINTER(MONITORINFO))(("GetMonitorInfoW", user32))
+
+
+def monitor_at(x, y, nearest=True):
+    """The monitor under a point (or the nearest one); None off every screen when not nearest."""
+    return _MonitorFromPoint(wt.POINT(int(x), int(y)), 2 if nearest else 0) or None
+
+
+def monitor_rects(hmon):
+    """(work area, whole monitor) of a monitor, each (left, top, right, bottom)."""
+    mi = MONITORINFO()
+    mi.cbSize = ctypes.sizeof(MONITORINFO)
+    if not hmon or not _GetMonitorInfo(hmon, ctypes.byref(mi)):
+        return work_area(), work_area()
+    w, m = mi.rcWork, mi.rcMonitor
+    return (w.left, w.top, w.right, w.bottom), (m.left, m.top, m.right, m.bottom)
+
+
+def area_at(x, y):
+    """The work area (screen minus the taskbar) of the monitor at a point."""
+    return monitor_rects(monitor_at(x, y))[0]
+
+
+def fullscreen_on(x, y):
+    """Is something fullscreen (a slideshow, a video, a game) on the monitor at this point?"""
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd or pid_of(hwnd) == os.getpid():
+        return False
+    buf = ctypes.create_unicode_buffer(64)
+    user32.GetClassNameW(hwnd, buf, 64)
+    if buf.value in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd",
+                     "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow", "NotifyIconOverflowWindow",
+                     "TopLevelWindowForOverflowXamlIsland", "ForegroundStaging", "LockScreenBackstopFrame"):
+        return False  # the desktop itself, the start menu, tray pop-ups
+    ex = user32.GetWindowLongW(hwnd, -20)
+    if ex & 0x20 or ex & 0x80 or not user32.IsWindowVisible(hwnd) or is_cloaked(hwnd):
+        return False  # click-through overlays, tool windows, invisible ones
+    rect = window_rect(hwnd)
+    hmon = _MonitorFromWindow(hwnd, 2)
+    if not rect or not hmon or hmon != monitor_at(x, y):
+        return False
+    m = monitor_rects(hmon)[1]
+    return rect[0] <= m[0] and rect[1] <= m[1] and rect[2] >= m[2] and rect[3] >= m[3]
+
+
+def window_rect(hwnd):
+    r = wt.RECT()
+    if not user32.GetWindowRect(hwnd, ctypes.byref(r)):
+        return None
+    return r.left, r.top, r.right, r.bottom
+
+
+def is_cloaked(hwnd):
+    v = ctypes.c_int(0)
+    try:
+        ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 14, ctypes.byref(v), 4)
+    except Exception:
+        return False
+    return v.value != 0
+
+
+def class_name(hwnd):
+    buf = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, buf, 256)
+    return buf.value
+
+
+def pid_of(hwnd):
+    pid = wt.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value
+
+
+def usable(hwnd):
+    """A normal app window the pet may stand on or play with."""
+    if not hwnd or not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd):
+        return False
+    if user32.GetWindowTextLengthW(hwnd) == 0 or is_cloaked(hwnd):
+        return False
+    if pid_of(hwnd) == MY_PID or class_name(hwnd) in SHELL_CLASSES:
+        return False
+    r = window_rect(hwnd)
+    return r is not None and r[2] - r[0] > 200 and r[3] - r[1] > 100
+
+
+def app_windows():
+    found = []
+
+    def cb(hwnd, _):
+        if usable(hwnd):
+            found.append(hwnd)
+        return True
+
+    user32.EnumWindows(EnumProc(cb), 0)
+    return found
+
+
+CLAUDE_APP_ID = "Claude_pzs8sxrjxfjjc!Claude"  # the Claude desktop app, as the Start menu knows it
+
+
+def exe_of(pid):
+    kernel32.OpenProcess.restype = wt.HANDLE
+    h = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(1024)
+        size = wt.DWORD(1024)
+        ok = kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size))
+        return buf.value if ok else ""
+    finally:
+        kernel32.CloseHandle(h)
+
+
+def claude_window():
+    """The Claude desktop app's main window, minimized or not; None if it has none showing."""
+    best, area = None, -1
+    exes = {}
+
+    def cb(hwnd, _):
+        nonlocal best, area
+        if not user32.IsWindowVisible(hwnd) or user32.GetWindowTextLengthW(hwnd) == 0:
+            return True
+        pid = pid_of(hwnd)
+        if pid not in exes:
+            exes[pid] = r"\windowsapps\claude_" in exe_of(pid).lower()
+        if exes[pid]:
+            r = window_rect(hwnd)
+            a = (r[2] - r[0]) * (r[3] - r[1]) if r else 0
+            if a > area:
+                best, area = hwnd, a
+        return True
+
+    user32.EnumWindows(EnumProc(cb), 0)
+    return best
+
+
+def has_claude():
+    """Is the Claude desktop app on this computer? (Store install, the older installer, or running.)"""
+    local = os.environ.get("LOCALAPPDATA", "")
+    if local and (os.path.isdir(os.path.join(local, "Packages", CLAUDE_APP_ID.split("!")[0]))
+                  or os.path.isdir(os.path.join(local, "AnthropicClaude"))):
+        return True
+    return claude_window() is not None
+
+
+DOUBLE_CHOICES = [("auto", "알아서 (클로드가 있으면 클로드, 없으면 말 걸기)"), ("claude", "클로드 열기"),
+                  ("talk", "말 걸기 칸 열기"), ("snack", "간식 주기"), ("hop", "점프만")]
+
+
+def open_claude():
+    """Bring the Claude app to the front, starting it if it is not running."""
+    hwnd = claude_window()
+    if hwnd:
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        user32.SetForegroundWindow(hwnd)
+        return True
+    try:
+        os.startfile("shell:AppsFolder\\" + CLAUDE_APP_ID)
+    except OSError:
+        os.startfile("claude://")  # an install outside the Store answers its link
+    return False
+
+
+class LASTINPUTINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wt.UINT), ("dwTime", wt.DWORD)]
+
+
+def idle_seconds():
+    """How long since the person last touched the mouse or keyboard."""
+    info = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO), 0)
+    if not user32.GetLastInputInfo(ctypes.byref(info)):
+        return 0.0
+    return ((kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000
+
+
+def load_settings():
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_settings(**changes):
+    data = load_settings()
+    data.update(changes)
+    try:
+        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+    except OSError:
+        pass
+
+
+FOCUS_MIN, BREAK_MIN = 25, 5  # the first time; afterwards the last lengths picked
+FOCUS_CHOICES = (15, 25, 30, 45, 60, 90)
+BREAK_CHOICES = (5, 10, 15, 30)
+
+
+def minutes_text(m):
+    h, m = divmod(int(m), 60)
+    return f"{h}시간 {m}분" if h and m else (f"{h}시간" if h else f"{m}분")
+REMIND_EVERY = 60 * 60  # seconds between water / stretch reminders
+REMINDERS = ["물 한 잔 마셔요!", "기지개 쭉~ 스트레칭해요", "눈 좀 쉬어요, 먼 곳 보기!", "어깨 돌리기 한 번 해요"]
+PLAYS = {"boop": "코 인사", "chat": "수다 떨기", "dance": "같이 춤추기", "leap": "등 넘기",
+         "nap": "같이 낮잠", "tag": "술래잡기", "fight": "티격태격"}
+FIGHTS = [
+    [("그거 내 간식이었잖아!", "angry"), ("아니거든! 내가 먼저 봤거든!", "angry"), ("거짓말!", "angry")],
+    [("너 아까 나 밀었지?", "angry"), ("안 밀었어!", "angry"), ("밀었어!!", "angry")],
+    [("주인님은 나를 더 좋아해!", "mischief"), ("아니야, 나를 더 좋아해!", "angry"), ("절대 아니야!", "angry")],
+    [("내 자리야, 비켜!", "angry"), ("여기 이름 써 있어?", "mischief"), ("으으…!", "angry")],
+]
+MAKEUPS = [("아까는… 미안해", "나도 미안해!"), ("우리 화해할까?", "응! 다시 친구 하자"),
+           ("내가 너무했어…", "아니야, 나도 잘못했어")]
+CHATS = [
+    [("오늘 뭐 했어?", "happy"), ("주인님 일하는 거 구경했지!", "star"), ("우와 멋지다~", "love")],
+    [("배고프지 않아?", "meh"), ("간식 먹고 싶다…", "cry"), ("주인님한테 졸라 보자!", "mischief")],
+    [("저 화살표 봤어?", "confused"), ("응! 맨날 움직여", "happy"), ("잡아 볼까? 히히", "mischief")],
+    [("너 털 예쁘다", "love"), ("헤헤 고마워~", "happy"), ("너도 귀여워!", "love")],
+    [("심심해…", "meh"), ("그럼 놀자!", "star"), ("좋아!", "party")],
+    [("오늘 날씨 어때?", "confused"), ("창문 밖은 못 봤어…", "meh"), ("모니터 안은 맑음!", "happy")],
+]
+LONG_TURN = 20  # seconds: a Claude turn this long gets a "done!" run
+
+
+def greeting(hour):
+    if 5 <= hour < 11:
+        return random.choice(["좋은 아침이에요!", "굿모닝~ 오늘도 화이팅"])
+    if 11 <= hour < 14:
+        return random.choice(["점심 먹었어요?", "배고프다… 점심시간!"])
+    if 14 <= hour < 18:
+        return random.choice(["오후도 힘내요!", "나른한 오후네요~"])
+    if 18 <= hour < 22:
+        return random.choice(["오늘 하루 수고했어요", "저녁 먹었어요?"])
+    return random.choice(["늦었네요… 졸려요", "이 시간까지 고생 많아요"])
+
+
+def cursor():
+    p = wt.POINT()
+    user32.GetCursorPos(ctypes.byref(p))
+    return p.x, p.y
+
+
+# ---------- sprite ----------
+
+def feet(step, dangling):
+    y = OY + 12
+    if dangling:
+        return [(6, y, 2, 2), (9, y + 1, 1, 2), (14, y + 1, 1, 2), (16, y, 2, 2)]
+    if step % 2 == 0:
+        return [(6, y, 2, 2), (9, y, 1, 2), (14, y, 1, 1), (16, y, 2, 1)]
+    return [(6, y, 2, 1), (9, y, 1, 1), (14, y, 1, 2), (16, y, 2, 2)]
+
+
+def body(step, arms_up, dangling):
+    out = [(x, y, w, h, ORANGE) for x, y, w, h in [
+        (7, OY + 1, 10, 1), (5, OY + 2, 14, 1), (4, OY + 3, 16, 8), (5, OY + 11, 14, 1),
+    ]]
+    arms_y = OY + 4 if arms_up else OY + 7
+    out += [(2, arms_y, 2, 2, ORANGE), (20, arms_y, 2, 2, ORANGE)]
+    out += [(x, y, w, h, ORANGE) for x, y, w, h in feet(step, dangling)]
+    out.append((5, OY + 10, 14, 1, SHADE))
+    return out
+
+
+def face(mood, blink):
+    y = OY + 5
+    if mood in ("happy", "party"):
+        return [(7, y + 1, 1, 1, INK), (8, y, 1, 1, INK), (9, y + 1, 1, 1, INK),
+                (14, y + 1, 1, 1, INK), (15, y, 1, 1, INK), (16, y + 1, 1, 1, INK),
+                (10, y + 4, 4, 1, INK), (11, y + 5, 2, 1, PINK),
+                (5, y + 3, 2, 1, PINK), (17, y + 3, 2, 1, PINK)]
+    if mood == "mischief":
+        return [(7, y - 1, 1, 1, INK), (8, y, 2, 1, INK), (14, y, 2, 1, INK), (16, y - 1, 1, 1, INK),
+                (8, y + 1, 2, 1, INK), (14, y + 1, 2, 1, INK),
+                (9, y + 4, 6, 1, INK), (10, y + 5, 4, 1, PINK), (9, y + 3, 1, 1, INK), (14, y + 3, 1, 1, INK)]
+    if mood == "bite":
+        return [(8, y, 2, 2, INK), (14, y, 2, 2, INK), (16, y + 3, 4, 3, INK), (17, y + 4, 2, 1, PINK)]
+    if mood == "oops":
+        return [(7, y - 1, 3, 3, INK), (14, y - 1, 3, 3, INK), (11, y + 4, 2, 2, INK),
+                (7, y - 1, 1, 1, "#FFFFFF"), (14, y - 1, 1, 1, "#FFFFFF")]
+    if mood == "dizzy":
+        return [(7, y - 1, 1, 1, INK), (9, y - 1, 1, 1, INK), (8, y, 1, 1, INK), (7, y + 1, 1, 1, INK), (9, y + 1, 1, 1, INK),
+                (14, y - 1, 1, 1, INK), (16, y - 1, 1, 1, INK), (15, y, 1, 1, INK), (14, y + 1, 1, 1, INK), (16, y + 1, 1, 1, INK),
+                (10, y + 4, 4, 1, INK)]
+    if mood == "sleepy":
+        return [(7, y + 1, 3, 1, INK), (14, y + 1, 3, 1, INK), (11, y + 4, 2, 1, INK)]
+    if mood == "love":
+        hearts = []
+        for ox in (7, 14):
+            hearts += [(ox, y, 1, 1, RED), (ox + 2, y, 1, 1, RED), (ox, y + 1, 3, 1, RED), (ox + 1, y + 2, 1, 1, RED)]
+        return hearts + [(5, y + 3, 2, 1, PINK), (17, y + 3, 2, 1, PINK),
+                         (10, y + 4, 1, 1, INK), (11, y + 5, 2, 1, INK), (13, y + 4, 1, 1, INK)]
+    if mood in ("working", "thinking"):
+        return [(8, y + 1, 2, 1, INK), (15, y + 1, 2, 1, INK), (11, y + 4, 2, 1, INK)]
+    if blink:
+        return [(8, y + 1, 2, 1, INK), (14, y + 1, 2, 1, INK), (11, y + 4, 2, 1, INK)]
+    return [(8, y, 2, 2, INK), (14, y, 2, 2, INK), (11, y + 4, 2, 1, INK)]
+
+
+def extras(mood, level, tick):
+    out = []
+    if level >= 6:
+        out += [(9, OY - 2, 6, 2, GOLD), (9, OY - 3, 1, 1, GOLD), (11, OY - 3, 2, 1, GOLD),
+                (14, OY - 3, 1, 1, GOLD), (11, OY - 2, 2, 1, RED)]
+    elif level >= 3:
+        out += [(11, OY - 2, 1, 3, GREEN), (9, OY - 3, 2, 1, GREEN), (12, OY - 4, 2, 2, GREEN)]
+    fy = 1 if (tick // 10) % 2 else 0
+    if mood == "working":
+        out.append((20, OY + 1 + (tick // 4) % 3, 1, 2, BLUE))
+    if mood == "thinking":
+        out += [(17, 1 + fy, 1, 1, LIGHT), (19, 1, 1, 1, LIGHT), (21, 1 + fy, 1, 1, LIGHT)]
+    if mood == "oops":
+        out += [(21, 0, 1, 3, GOLD), (21, 4, 1, 1, GOLD)]
+    if mood == "sleepy":
+        z = 1 - fy
+        out += [(18, z, 3, 1, LIGHT), (20, z + 1, 1, 1, LIGHT), (19, z + 2, 1, 1, LIGHT), (18, z + 3, 3, 1, LIGHT)]
+    if mood == "love":
+        out += [(19, 1 - fy, 1, 1, RED), (21, 1 - fy, 1, 1, RED), (19, 2 - fy, 3, 1, RED), (20, 3 - fy, 1, 1, RED)]
+    if mood == "party":
+        for i, (x, y) in enumerate([(1, 2), (22, 3), (3, 0), (20, 0)]):
+            if (tick // 5 + i) % 2:
+                out.append((x, y, 1, 1, GOLD))
+    if mood == "mischief":
+        out += [(20, 0, 1, 1, LIGHT), (21, 1, 1, 1, LIGHT)] if fy else []
+    if mood == "dizzy":
+        a = tick / 4
+        for k in range(3):
+            out.append((int(12 + 7 * math.cos(a + k * 2.1)), int(1 + 1.5 * math.sin(a + k * 2.1)) + 1, 1, 1, GOLD))
+    return out
+
+
+# ---------- skins ----------
+
+def load_skin(path, zoom=None):
+    """Frames of a sprite sheet, zoomed, facing right and mirrored."""
+    zoom = zoom or SKIN_ZOOM
+    sheet = tk.PhotoImage(file=path)
+    fh = sheet.height()
+    fw = fh if sheet.width() % fh == 0 else sheet.width()  # one wide frame if not square
+    right, left = [], []
+    for i in range(max(1, sheet.width() // fw)):
+        frame = tk.PhotoImage()
+        frame.tk.call(frame, "copy", sheet, "-from", i * fw, 0, (i + 1) * fw, fh, "-zoom", zoom, zoom)
+        flipped = tk.PhotoImage()
+        flipped.tk.call(flipped, "copy", frame, "-subsample", -1, 1)
+        right.append(frame)
+        left.append(flipped)
+    return {"right": right, "left": left, "w": fw * zoom, "h": fh * zoom, "zoom": zoom}
+
+
+MOODS = ("idle", "thinking", "working", "happy", "party", "oops", "sleepy", "love",
+         "dizzy", "mischief", "bite", "held", "angry", "cry", "star", "meh", "confused", "sneeze", "eat")
+
+QMARK = [".##.", "#..#", "...#", "..#.", "..#.", "....", "..#."]
+VEIN = [".#.#.", "##.##", ".....", "##.##", ".#.#."]
+
+
+def glyph(rows, x, y, z, color):
+    return [(x + i * z, y + j * z, z, z, color) for j, row in enumerate(rows) for i, ch in enumerate(row) if ch == "#"]
+
+
+# Things the pet plays with, drawn in their own little windows: one letter, one pixel.
+ITEM_ART = {
+    "honey": ["..kkkk..", ".kwwwwk.", "..yyyy..", ".oooooo.", "oooYYooo", "ooYooYoo", "oooooooo", ".oooooo."],
+    "cookie": [".cccccc.", "ccdcccdc", "cccccccc", "cdcccdcc", "cccccccc", "ccdcccdc", "cccccccc", ".cccccc."],
+    "apple": ["....g...", "...g.ll.", ".rrrrrr.", "rrwrrrrr", "rwrrrrrr", "rrrrrrrr", "rrrrrrrr", ".rrrrrr."],
+    "ball": ["..bbbb..", ".bbbbbb.", "bbwwwwbb", "wwwwwwww", "wwwwwwww", "bbwwwwbb", ".bbbbbb.", "..bbbb.."],
+}
+ITEM_ART["cake"] = ["...r....", "...y....", ".pppppp.", "pwpwpwpw", "cccccccc", "pppppppp", "cccccccc", "kkkkkkkk"]
+CONFETTI = [PINK, RED, GOLD, GREEN, BLUE, "#B58BE8", "#FFFFFF"]
+HAT = [("#E5485F", "#F4C542"), ("#7FC4F0", "#F2A0A8"), ("#5FAE4E", "#F4C542"), ("#B58BE8", "#FFFFFF")]
+ITEM_COLORS = {"p": "#F2A0A8", "k": "#7A4A2A", "w": "#F4EDE8", "y": GOLD, "o": "#D9902F", "Y": "#F7D774", "c": "#D9A25F",
+               "d": "#5A3420", "g": "#6B4A2A", "l": GREEN, "r": RED, "b": "#4A7FD6"}
+
+
+class Item:
+    Z = 3
+
+    def __init__(self, root, kind, x, y, on_click=None):
+        self.kind = kind
+        art = ITEM_ART[kind]
+        self.size = len(art) * self.Z
+        self.win = tk.Toplevel(root)
+        self.win.overrideredirect(True)
+        self.win.attributes("-topmost", True)
+        self.win.attributes("-transparentcolor", KEY)
+        self.win.configure(bg=KEY)
+        c = tk.Canvas(self.win, width=self.size, height=self.size, bg=KEY, highlightthickness=0, cursor="hand2")
+        c.pack()
+        for j, row in enumerate(art):
+            for i, ch in enumerate(row):
+                if ch in ITEM_COLORS:
+                    c.create_rectangle(i * self.Z, j * self.Z, (i + 1) * self.Z, (j + 1) * self.Z,
+                                       fill=ITEM_COLORS[ch], width=0)
+        if on_click:
+            c.bind("<ButtonPress-1>", lambda e: on_click(self))
+        self.x, self.y, self.vx, self.vy = float(x), float(y), 0.0, 0.0
+        self.resting = False
+        self.alive = True
+        self.place()
+
+    def step(self, l, t, r, b):
+        self.vy = min(self.vy + GRAVITY, 30)
+        self.x += self.vx
+        self.y += self.vy
+        if self.x < l:
+            self.x, self.vx = l, abs(self.vx) * 0.7
+        if self.x > r - self.size:
+            self.x, self.vx = r - self.size, -abs(self.vx) * 0.7
+        floor = b - self.size
+        if self.y >= floor:
+            self.y = floor
+            self.vy = -self.vy * (0.6 if self.kind == "ball" else 0.3) if self.vy > 4 else 0
+            self.vx *= 0.93 if self.kind == "ball" else 0.5
+            if abs(self.vx) < 0.2:
+                self.vx = 0
+        self.resting = self.y >= floor and self.vy == 0 and abs(self.vx) < 0.5
+        self.place()
+
+    def place(self):
+        self.win.geometry(f"{self.size}x{self.size}+{int(self.x)}+{int(self.y)}")
+
+    def destroy(self):
+        if self.alive:
+            self.alive = False
+            self.win.destroy()
+
+
+def version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v))[:3])
+
+
+def file_sha(path):
+    import hashlib
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def fetch(url, timeout=15):
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "gomdori-pet-updater", "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def update_target(name):
+    """Where a file of the repository lives on this computer, or None to leave it."""
+    parts = name.split("/")
+    if parts[0] == "desktop" and len(parts) > 1 and ".." not in parts:
+        return os.path.join(HERE, *parts[1:])
+    if parts[:2] == ["mod", "pixel-pet"] and len(parts) > 2 and ".." not in parts and os.path.isdir(MOD_DIR):
+        return os.path.join(MOD_DIR, *parts[2:])
+    return None
+
+
+def download_update(force=False):
+    """Look at GitHub; if there is a newer version, put its changed files in place.
+    Returns (status, version, notes): 'updated', 'latest', or 'failed'."""
+    import hashlib
+    import urllib.parse
+    try:
+        info = json.loads(fetch(UPDATE_BASE + "version.json").decode("utf-8"))
+        new = str(info["version"])
+        if version_tuple(new) <= version_tuple(VERSION):
+            return "latest", new, ""
+        got = {}
+        for name, sha in dict(info.get("files", {})).items():
+            target = update_target(name)
+            if target is None or file_sha(target) == sha:
+                continue
+            data = fetch(UPDATE_BASE + "/".join(urllib.parse.quote(x) for x in name.split("/")))
+            if hashlib.sha256(data).hexdigest() != sha:
+                raise ValueError(f"{name}: 받은 파일이 달라요")
+            if name.endswith(".pyw"):
+                compile(data.decode("utf-8-sig"), name, "exec")  # never swap in a broken pet
+            got[target] = data
+        for target, data in got.items():
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            if target.endswith("desktop_pet.pyw") and os.path.exists(target):
+                import shutil
+                shutil.copyfile(target, os.path.join(HERE, "desktop_pet.prev.pyw"))
+            with open(target + ".new", "wb") as f:
+                f.write(data)
+            os.replace(target + ".new", target)
+        return "updated", new, str(info.get("notes", ""))
+    except Exception as ex:
+        return "failed", "", str(ex)
+
+
+class Tray:
+    """A bear in the notification area: click to call the pet, right click for a small menu.
+    Runs its own Windows message loop on a thread; commands go to the pet through a queue."""
+
+    WM_TRAY = 0x8000 + 1
+
+    def __init__(self, icon_path, tip, commands, hidden_flag):
+        import queue
+        import threading
+        self.queue = queue.Queue()
+        self.icon_path, self.tip, self.commands, self.hidden = icon_path, tip, commands, hidden_flag
+        self.hwnd = None
+        threading.Thread(target=self.run, daemon=True).start()
+
+    def run(self):
+        try:
+            self._run()
+        except Exception as ex:  # no tray is no reason to lose the pet
+            print("tray failed:", ex, file=sys.stderr)
+
+    def _run(self):
+        LRESULT = ctypes.c_ssize_t
+        WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+
+        class WNDCLASS(ctypes.Structure):
+            _fields_ = [("style", wt.UINT), ("lpfnWndProc", WNDPROC), ("cbClsExtra", ctypes.c_int),
+                        ("cbWndExtra", ctypes.c_int), ("hInstance", wt.HINSTANCE), ("hIcon", wt.HICON),
+                        ("hCursor", wt.HANDLE), ("hbrBackground", wt.HBRUSH), ("lpszMenuName", wt.LPCWSTR),
+                        ("lpszClassName", wt.LPCWSTR)]
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("a", wt.DWORD), ("b", wt.WORD), ("c", wt.WORD), ("d", ctypes.c_ubyte * 8)]
+
+        class NID(ctypes.Structure):
+            _fields_ = [("cbSize", wt.DWORD), ("hWnd", wt.HWND), ("uID", wt.UINT), ("uFlags", wt.UINT),
+                        ("uCallbackMessage", wt.UINT), ("hIcon", wt.HICON), ("szTip", wt.WCHAR * 128),
+                        ("dwState", wt.DWORD), ("dwStateMask", wt.DWORD), ("szInfo", wt.WCHAR * 256),
+                        ("uVersion", wt.UINT), ("szInfoTitle", wt.WCHAR * 64), ("dwInfoFlags", wt.DWORD),
+                        ("guidItem", GUID), ("hBalloonIcon", wt.HICON)]
+
+        u32, sh32, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("shell32"), ctypes.WinDLL("kernel32")
+        k32.GetModuleHandleW.restype = wt.HMODULE
+        u32.DefWindowProcW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+        u32.DefWindowProcW.restype = LRESULT
+        u32.CreateWindowExW.restype = wt.HWND
+        u32.CreateWindowExW.argtypes = [wt.DWORD, wt.LPCWSTR, wt.LPCWSTR, wt.DWORD, ctypes.c_int, ctypes.c_int,
+                                        ctypes.c_int, ctypes.c_int, wt.HWND, wt.HMENU, wt.HINSTANCE, wt.LPVOID]
+        u32.LoadImageW.restype = wt.HANDLE
+        u32.LoadImageW.argtypes = [wt.HINSTANCE, wt.LPCWSTR, wt.UINT, ctypes.c_int, ctypes.c_int, wt.UINT]
+        u32.LoadIconW.restype = wt.HICON
+        u32.LoadIconW.argtypes = [wt.HINSTANCE, wt.LPVOID]
+        u32.CreatePopupMenu.restype = wt.HMENU
+        u32.AppendMenuW.argtypes = [wt.HMENU, wt.UINT, ctypes.c_size_t, wt.LPCWSTR]
+        u32.TrackPopupMenu.argtypes = [wt.HMENU, wt.UINT, ctypes.c_int, ctypes.c_int, ctypes.c_int, wt.HWND, wt.LPVOID]
+        u32.DestroyMenu.argtypes = [wt.HMENU]
+        u32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+        u32.SetForegroundWindow.argtypes = [wt.HWND]
+        u32.GetMessageW.argtypes = [ctypes.c_void_p, wt.HWND, wt.UINT, wt.UINT]
+        u32.DispatchMessageW.argtypes = [ctypes.c_void_p]
+        u32.TranslateMessage.argtypes = [ctypes.c_void_p]
+        sh32.Shell_NotifyIconW.argtypes = [wt.DWORD, ctypes.POINTER(NID)]
+        taskbar_created = u32.RegisterWindowMessageW("TaskbarCreated")
+
+        icon = u32.LoadImageW(None, self.icon_path, 1, 0, 0, 0x10 | 0x40) if os.path.exists(self.icon_path) else None
+        if not icon:
+            icon = u32.LoadIconW(None, ctypes.c_void_p(32512))
+        nid = NID()
+        nid.cbSize = ctypes.sizeof(NID)
+        nid.uID, nid.uFlags, nid.uCallbackMessage, nid.hIcon = 1, 1 | 2 | 4, self.WM_TRAY, icon
+        nid.szTip = self.tip
+
+        def show_menu(hwnd):
+            menu = u32.CreatePopupMenu()
+            for i, (label, _) in enumerate(self.commands(self.hidden())):
+                if label == "-":
+                    u32.AppendMenuW(menu, 0x800, 0, None)
+                else:
+                    u32.AppendMenuW(menu, 0, i + 1, label)
+            pt = wt.POINT()
+            u32.GetCursorPos(ctypes.byref(pt))
+            u32.SetForegroundWindow(hwnd)
+            pick = u32.TrackPopupMenu(menu, 0x100 | 0x2, pt.x, pt.y, 0, hwnd, None)
+            u32.PostMessageW(hwnd, 0, 0, 0)
+            items = self.commands(self.hidden())
+            u32.DestroyMenu(menu)
+            if pick:
+                self.queue.put(items[pick - 1][1])
+
+        def proc(hwnd, msg, wparam, lparam):
+            if msg == self.WM_TRAY:
+                if lparam == 0x202:  # left button up
+                    self.queue.put("come")
+                elif lparam == 0x205:  # right button up
+                    show_menu(hwnd)
+                return 0
+            if msg == taskbar_created:  # Explorer restarted: put the icon back
+                sh32.Shell_NotifyIconW(0, ctypes.byref(nid))
+                return 0
+            if msg == 2:  # WM_DESTROY
+                sh32.Shell_NotifyIconW(2, ctypes.byref(nid))
+                u32.PostQuitMessage(0)
+                return 0
+            return u32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+        self._proc = WNDPROC(proc)  # keep a reference: Windows calls it
+        wc = WNDCLASS()
+        wc.lpfnWndProc, wc.lpszClassName = self._proc, "MunchiTrayWindow"
+        wc.hInstance = k32.GetModuleHandleW(None)
+        u32.RegisterClassW(ctypes.byref(wc))
+        self.hwnd = u32.CreateWindowExW(0, "MunchiTrayWindow", "munchi tray", 0, 0, 0, 0, 0, None, None,
+                                        wc.hInstance, None)
+        nid.hWnd = self.hwnd
+        sh32.Shell_NotifyIconW(0, ctypes.byref(nid))
+        msg = wt.MSG()
+        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            u32.TranslateMessage(ctypes.byref(msg))
+            u32.DispatchMessageW(ctypes.byref(msg))
+
+    def stop(self):
+        if self.hwnd:
+            ctypes.windll.user32.PostMessageW(wt.HWND(self.hwnd), 0x0010, 0, 0)  # WM_CLOSE
+
+
+class Confetti:
+    """Paper bits falling over the whole screen; clicks go straight through."""
+
+    def __init__(self, root, seconds=10, around=None, around_y=None):
+        l, t, r, b = work_area() if around is None else area_at(around, around_y if around_y is not None else 0)
+        if around is not None:  # a band over the party, not the whole screen: much lighter to draw
+            half = 450
+            cx = max(l + half, min(r - half, around))
+            l, r = int(cx - half), int(cx + half)
+            t = max(t, b - 700)
+        self.l, self.t, self.w, self.h = l, t, r - l, b - t
+        self.win = tk.Toplevel(root)
+        self.win.overrideredirect(True)
+        self.win.attributes("-topmost", True)
+        self.win.attributes("-transparentcolor", KEY)
+        self.win.configure(bg=KEY)
+        self.win.geometry(f"{self.w}x{self.h}+{l}+{t}")
+        self.canvas = tk.Canvas(self.win, width=self.w, height=self.h, bg=KEY, highlightthickness=0)
+        self.canvas.pack()
+        self.win.update_idletasks()
+        try:  # WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE: never in the way of the mouse
+            hwnd = int(self.win.wm_frame(), 16)
+            user32.SetWindowLongW(hwnd, -20, user32.GetWindowLongW(hwnd, -20) | 0x80000 | 0x20 | 0x08000000)
+        except (ValueError, OSError):
+            pass
+        self.count, self.phase, self.fallen, self.tick_no = 0, 0.0, 0, 0
+        self.stop_at = time.time() + seconds
+        self.alive = True
+        self.tick()
+
+    LAYERS = 5  # bits move in a few groups: one Tk call per group, not per bit
+
+    def add(self):
+        x = random.uniform(0, self.w)
+        size = random.choice([6, 8, 10])
+        k = random.randrange(self.LAYERS)
+        self.canvas.create_rectangle(x, -12, x + size, -12 + size * random.choice([1, 2]),
+                                     fill=random.choice(CONFETTI), width=0, tags=(f"L{k}",))
+        self.count += 1
+
+    def tick(self):
+        if not self.alive:
+            return
+        now = time.time()
+        if now < self.stop_at:
+            for _ in range(3):
+                self.add()
+        self.phase += 0.4
+        for k in range(self.LAYERS):
+            vy = 9 + k * 1.5
+            sway = math.sin(self.phase + k * 1.3) * 3
+            self.canvas.move(f"L{k}", sway, vy)
+        self.fallen += 9  # the slowest group's drop: anything older than the screen height is gone
+        if self.fallen > self.h + 20 and now > self.stop_at:
+            self.destroy()
+            return
+        if self.tick_no % 30 == 0:  # now and then drop bits below the bottom, in one search
+            for rid in self.canvas.find_overlapping(-50, self.h + 5, self.w + 50, self.h + 400):
+                self.canvas.delete(rid)
+        self.tick_no += 1
+        if now < self.stop_at:
+            self.fallen = 0
+        self.win.after(40, self.tick)
+
+    def destroy(self):
+        if self.alive:
+            self.alive = False
+            self.win.destroy()
+            self.win.master.destroy()  # the helper process ends with its confetti
+
+
+def start_confetti(seconds, around, around_y=0):
+    """Confetti runs in its own process: redrawing a big see-through window takes Tk tens of
+    milliseconds, and in the pet's own process that would stall the pets' frames."""
+    exe = sys.executable
+    if exe.lower().endswith("python.exe") and os.path.exists(exe[:-10] + "pythonw.exe"):
+        exe = exe[:-10] + "pythonw.exe"
+    try:
+        return subprocess.Popen([exe, os.path.abspath(__file__), "--confetti", str(int(seconds)), str(int(around)),
+                                 str(int(around_y))],
+                                creationflags=0x08000000)  # CREATE_NO_WINDOW
+    except OSError:
+        return None
+
+
+# ---------- talking to the pet: a small box that opens on demand ----------
+
+HOTKEY_TEXT = "Ctrl+Alt+Space"
+HOTKEYS = {  # key: (shown as, virtual keys held together)
+    "ctrl+alt+space": ("Ctrl+Alt+Space", (0x11, 0x12, 0x20)),
+    "ctrl+shift+space": ("Ctrl+Shift+Space", (0x11, 0x10, 0x20)),
+    "ctrl+alt+b": ("Ctrl+Alt+B", (0x11, 0x12, 0x42)),
+    "ctrl+shift+b": ("Ctrl+Shift+B", (0x11, 0x10, 0x42)),
+    "alt+shift+m": ("Alt+Shift+M", (0x12, 0x10, 0x4D)),
+    "none": ("단축키 안 쓰기", ()),
+}
+SUGGESTIONS = [
+    "30분 뒤에 ", "1시간 뒤에 ", "3시에 회의", "내일 9시에 ", "매일 9시에 약 먹기", "평일 10시 회의", "매주 월요일 9시 ",
+    "알림 목록", "알림 1번 취소", "할 일 ", "할 일 보고서 금요일까지", "할 일", "1번 끝", "할 일 다 지워",
+    "타이머 25", "타이머 50", "쉬자 10", "5분 더", "남은 시간", "타이머 꺼", "오늘 얼마나 집중했어?",
+    "다운로드 열어", "바탕화면 열어", "문서 열어", "바로가기", "바로가기 이름 C:\\경로",
+    "방해금지 1시간", "방해금지 꺼", "30분 숨어 있어", "나와",
+    "간식", "공", "파티", "춤춰", "따라와", "재워", "친구 불러", "친구 토끼", "친구 보내", "수다 떨어", "싸워", "화해해",
+    "스킨 강아지", "스킨 곰돌이", "클로드 열어", "클로드한테 ", "설정 내보내기", "설정 불러오기", "지금 몇 시야", "?",
+]
+HELP_TEXT = ("이렇게 말해 보세요\n"
+             "알림  30분 뒤에 빨래 · 3시에 회의 · 매일 9시에 약 먹기 · 평일 10시 회의 · 알림 목록\n"
+             "할 일  할 일 보고서 금요일까지 · 할 일 · 1번 끝 · 할 일 다 지워\n"
+             "열기  다운로드 열어 · 바로가기 과제 C:\\폴더 · 과제 열어\n"
+             "타이머  타이머 40 · 쉬자 10 · 5분 더 · 남은 시간 · 집중 기록\n"
+             "계산  3*45+12 · 1.5시간은 몇 분\n"
+             "클로드  클로드 열어 · 클로드한테 ○○ 물어봐\n"
+             "놀기  간식 · 공 · 파티 · 친구 토끼 · 수다 · 싸워 · 방해금지 1시간\n"
+             "기타  30분 숨어 · 나와 · 설정 내보내기 · 설정 불러오기 · Tab 자동완성")
+DEFAULT_SHORTCUTS = {
+    "다운로드": os.path.join(os.path.expanduser("~"), "Downloads"),
+    "바탕화면": None,  # filled in below: the desktop may live in OneDrive
+    "문서": os.path.join(os.path.expanduser("~"), "Documents"),
+    "사진": os.path.join(os.path.expanduser("~"), "Pictures"),
+}
+ASK_TAIL = re.compile(r"\s*(좀\s*)?(알려\s*줘|알려\s*주세요|알려\s*줄래|알려|알림|해\s*줘|해\s*주세요|라고)?[.!~ ]*$")
+KOREAN_NUM = {"한": 1, "두": 2, "세": 3, "네": 4, "다섯": 5, "여섯": 6}
+
+
+def minutes_in(text):
+    """'40', '40분', '1시간', '한 시간 반', '반 시간' -> minutes, or None."""
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(시간|분|h|m)?", text)
+    if m:
+        n = float(m.group(1))
+        unit = m.group(2) or "분"
+        mins = n * 60 if unit in ("시간", "h") else n
+        if unit in ("시간", "h") and "반" in text[m.end():m.end() + 3]:
+            mins += 30
+        return int(round(mins))
+    m = re.search(r"(한|두|세|네|다섯|여섯)\s*시간", text)
+    if m:
+        return KOREAN_NUM[m.group(1)] * 60 + (30 if "반" in text[m.end():m.end() + 3] else 0)
+    if "반 시간" in text or "반시간" in text:
+        return 30
+    return None
+
+
+def when_in(text, now=None):
+    """A reminder: '30분 뒤에 빨래', '1시간 후 회의', '3시에 회의', '오후 3시 반에 전화',
+    '내일 9시에 과제'. -> (epoch seconds, what) or None."""
+    now = time.time() if now is None else now
+    t = text.strip()
+    m = re.match(r"^(\d+(?:\.\d+)?|한|두|세|네|다섯|여섯|반)\s*(초|분|시간)\s*(반\s*)?(뒤|후|있다가|지나서|뒤에|후에)\s*(에)?\s*(.*)$", t)
+    if m:
+        n = KOREAN_NUM.get(m.group(1), 0.5 if m.group(1) == "반" else None)
+        n = float(m.group(1)) if n is None else n
+        unit = {"초": 1, "분": 60, "시간": 3600}[m.group(2)]
+        secs = n * unit + (1800 if m.group(3) and m.group(2) == "시간" else 0)
+        return now + secs, ASK_TAIL.sub("", m.group(6)).strip()
+    m = re.match(r"^(오늘|내일|모레)?\s*(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?\s*(에|쯤|쯤에)?\s+(.*)$",
+                 t + " ")
+    if m and (m.group(6) or m.group(7).strip() or m.group(1)):
+        day, part, hour = m.group(1), m.group(2), int(m.group(3))
+        minute = 30 if m.group(4) == "반" else int(m.group(5) or 0)
+        if hour > 23 or minute > 59:
+            return None
+        lt = time.localtime(now)
+        base = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+        add_days = {"내일": 1, "모레": 2}.get(day, 0)
+        if part in ("오후", "저녁", "밤") and hour < 12:
+            hours = [hour + 12]
+        elif part in ("오전", "아침", "새벽") or hour >= 12:
+            hours = [hour % 12 if part in ("오전", "아침", "새벽") else hour]
+        elif 1 <= hour <= 6:
+            hours = [hour + 12]  # '3시에 회의' means the afternoon, not 3 at night
+        else:
+            hours = [hour, hour + 12]  # '8시': the next 8 o'clock, morning or evening
+        for d in range(add_days, add_days + 3):
+            for h in hours:
+                at = base + d * 86400 + h * 3600 + minute * 60
+                if at > now + 30 or (day and d == add_days):
+                    return at, ASK_TAIL.sub("", m.group(7)).strip()
+    return None
+
+
+WEEKDAYS = "월화수목금토일"
+REPEAT_NAMES = {"daily": "매일", "weekdays": "평일", "weekends": "주말"}
+
+
+def repeat_name(rep):
+    if rep and rep.startswith("weekly:"):
+        return f"매주 {WEEKDAYS[int(rep[7:])]}요일"
+    return REPEAT_NAMES.get(rep, "")
+
+
+def repeat_in(text):
+    """'매일 9시에 약 먹기', '평일 10시 회의', '주말 아침 10시 산책', '매주 월요일 9시 보고서',
+    '금요일마다 6시 청소' -> (repeat, hour, minute, what) or None."""
+    m = re.match(r"^(매일|날마다|평일(?:마다)?|주말(?:마다)?|매주\s*([월화수목금토일])요일|([월화수목금토일])요일마다)\s*(?:에\s*)?"
+                 r"(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?\s*(?:에|마다)?\s*(.*)$", text.strip())
+    if not m:
+        return None
+    kind = m.group(1)
+    day = m.group(2) or m.group(3)
+    rep = ("daily" if kind in ("매일", "날마다") else "weekdays" if kind.startswith("평일")
+           else "weekends" if kind.startswith("주말") else f"weekly:{WEEKDAYS.index(day)}")
+    part, hour = m.group(4), int(m.group(5))
+    minute = 30 if m.group(6) == "반" else int(m.group(7) or 0)
+    if hour > 23 or minute > 59:
+        return None
+    if part in ("오후", "저녁", "밤") and hour < 12:
+        hour += 12
+    elif part in ("오전", "아침", "새벽"):
+        hour %= 12
+    elif part is None and 1 <= hour <= 6:
+        hour += 12  # '평일 3시 회의': the afternoon
+    return rep, hour, minute, ASK_TAIL.sub("", m.group(8)).strip()
+
+
+def next_repeat(rep, hour, minute, after):
+    """The next time a repeating reminder rings, after a moment."""
+    lt = time.localtime(after)
+    for d in range(0, 9):
+        day = time.localtime(time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + d, 12, 0, 0, 0, 0, -1)))
+        wd = day.tm_wday
+        ok = (rep == "daily" or rep == "weekdays" and wd < 5 or rep == "weekends" and wd >= 5
+              or rep.startswith("weekly:") and wd == int(rep[7:]))
+        at = time.mktime((day.tm_year, day.tm_mon, day.tm_mday, hour, minute, 0, 0, 0, -1))
+        if ok and at > after + 1:
+            return at
+    return after + 86400
+
+
+def due_in(text, now=None):
+    """'보고서 금요일까지', '과제 내일까지', '발표 12월 15일까지', '신청 3일 뒤까지' -> (what, 'YYYY-MM-DD' or None)."""
+    now = time.time() if now is None else now
+    m = re.match(r"^(.*?)\s*(오늘|내일|모레|글피|(이번\s*주|다음\s*주)?\s*([월화수목금토일])요일|(\d{1,2})\s*월\s*(\d{1,2})\s*일|"
+                 r"(\d{1,2})\s*일|(\d+)\s*일\s*(?:뒤|후))\s*까지\s*$", text.strip())
+    if not m or not m.group(1).strip():
+        return text.strip(), None
+    lt = time.localtime(now)
+    today = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 12, 0, 0, 0, 0, -1))
+    word = m.group(2)
+    if word in ("오늘", "내일", "모레", "글피"):
+        day = today + {"오늘": 0, "내일": 1, "모레": 2, "글피": 3}[word] * 86400
+    elif m.group(4):
+        want = WEEKDAYS.index(m.group(4))
+        ahead = (want - lt.tm_wday) % 7
+        if m.group(3) and m.group(3).startswith("다음"):
+            ahead = (7 - lt.tm_wday) + want  # the week after this one
+        day = today + ahead * 86400
+    elif m.group(5):
+        mon, dd = int(m.group(5)), int(m.group(6))
+        year = lt.tm_year + (1 if (mon, dd) < (lt.tm_mon, lt.tm_mday) else 0)
+        day = time.mktime((year, mon, dd, 12, 0, 0, 0, 0, -1))
+    elif m.group(7):
+        dd = int(m.group(7))
+        mon, year = lt.tm_mon, lt.tm_year
+        if dd < lt.tm_mday:
+            mon, year = (1, year + 1) if mon == 12 else (mon + 1, year)
+        day = time.mktime((year, mon, dd, 12, 0, 0, 0, 0, -1))
+    else:
+        day = today + int(m.group(8)) * 86400
+    return m.group(1).strip(), time.strftime("%Y-%m-%d", time.localtime(day))
+
+
+def due_text(due, now=None):
+    """'금 12/12까지 · D-2', '오늘까지!', '기한 지남'."""
+    if not due:
+        return ""
+    now = time.time() if now is None else now
+    y, mo, d = (int(x) for x in due.split("-"))
+    at = time.mktime((y, mo, d, 12, 0, 0, 0, 0, -1))
+    lt = time.localtime(now)
+    today = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 12, 0, 0, 0, 0, -1))
+    left = round((at - today) / 86400)
+    if left < 0:
+        return "기한 지남"
+    if left == 0:
+        return "오늘까지!"
+    if left == 1:
+        return "내일까지"
+    return f"{WEEKDAYS[time.localtime(at).tm_wday]} {mo}/{d}까지 · D-{left}"
+
+
+def as_todo(x):
+    """To-dos used to be plain text; now {"text", "due", "told"}."""
+    if isinstance(x, dict) and "text" in x:
+        return {"text": str(x["text"]), "due": x.get("due"), "told": list(x.get("told", []))}
+    return {"text": str(x), "due": None, "told": []}
+
+
+def calc_in(text):
+    """'3*45+12', '100/7', '2^10', '(3+4)×2=', '1.5시간은 몇 분', '90분은 몇 시간' -> answer text or None."""
+    t = text.strip().rstrip("?=").strip()
+    m = re.match(r"^(\d+(?:\.\d+)?)\s*시간\s*(은|는|이면)?\s*몇\s*분", t)
+    if m:
+        v = float(m.group(1)) * 60
+        return f"{m.group(1)}시간은 {v:g}분이에요"
+    m = re.match(r"^(\d+(?:\.\d+)?)\s*분\s*(은|는|이면)?\s*몇\s*시간", t)
+    if m:
+        v = float(m.group(1))
+        return f"{m.group(1)}분은 {int(v // 60)}시간 {v % 60:g}분 ({v / 60:.2f}시간)이에요"
+    t = re.sub(r"^(계산|계산해\s*줘)\s*", "", t)
+    expr = t.replace("×", "*").replace("x", "*").replace("X", "*").replace("÷", "/").replace("^", "**").replace(",", "")
+    if not re.fullmatch(r"[\d\s.+\-*/()%]+", expr) or not re.search(r"\d\s*(\*\*|[+\-*/%])\s*[\d(]", expr):
+        return None
+    import ast
+    import operator as op
+    ops = {ast.Add: op.add, ast.Sub: op.sub, ast.Mult: op.mul, ast.Div: op.truediv, ast.Pow: op.pow,
+           ast.Mod: op.mod, ast.FloorDiv: op.floordiv, ast.USub: op.neg, ast.UAdd: op.pos}
+
+    def ev(n):
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+            return n.value
+        if isinstance(n, ast.BinOp) and type(n.op) in ops:
+            a, b = ev(n.left), ev(n.right)
+            if isinstance(n.op, ast.Pow) and abs(b) > 100:
+                raise ValueError("too big")
+            return ops[type(n.op)](a, b)
+        if isinstance(n, ast.UnaryOp) and type(n.op) in ops:
+            return ops[type(n.op)](ev(n.operand))
+        raise ValueError("not arithmetic")
+    try:
+        v = ev(ast.parse(expr, mode="eval").body)
+    except (ValueError, SyntaxError, ZeroDivisionError, OverflowError):
+        return "그건 계산을 못 하겠어요…"
+    if isinstance(v, float):
+        v = round(v, 6)
+        v = int(v) if v == int(v) else v
+    return f"{t.strip()} = {v:,}" if isinstance(v, int) else f"{t.strip()} = {v:,.6g}"
+
+
+def when_text(at):
+    lt, now = time.localtime(at), time.localtime()
+    day = "" if lt.tm_yday == now.tm_yday and lt.tm_year == now.tm_year else (
+        "내일 " if (at - time.mktime(now[:3] + (0, 0, 0, 0, 0, -1))) < 2 * 86400 else f"{lt.tm_mon}월 {lt.tm_mday}일 ")
+    ampm = "오전" if lt.tm_hour < 12 else "오후"
+    mm = f" {lt.tm_min}분" if lt.tm_min else ""
+    return f"{day}{ampm} {(lt.tm_hour - 1) % 12 + 1}시{mm}"
+
+
+def desktop_dir():
+    """The real desktop folder (it may live in OneDrive)."""
+    buf = ctypes.create_unicode_buffer(260)
+    if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buf) == 0 and buf.value:
+        return buf.value
+    return os.path.join(os.path.expanduser("~"), "Desktop")
+
+
+DEFAULT_SHORTCUTS["바탕화면"] = desktop_dir()
+
+
+def skin_in(text):
+    """A skin named in the text: '토끼' -> '토끼.png'."""
+    for name in sorted(skin_files(), key=len, reverse=True):
+        if name[:-4] and name[:-4] in text:
+            return name
+    aliases = {"곰": "곰돌이", "고양": "고양이", "냥": "고양이", "멍": "강아지", "개": "강아지", "강쥐": "강아지",
+               "오리": "오리", "돼지": "돼지", "개구리": "개구리", "토끼": "토끼"}
+    for word, name in aliases.items():
+        if word in text and name + ".png" in skin_files():
+            return name + ".png"
+    return None
+
+
+def parse_command(text):
+    """What the person typed -> (action, argument). Plain keyword rules, forgiving about
+    spacing and endings ('간식 줘', '타이머 40분 해 줘')."""
+    t = text.strip().lower()
+    if not t:
+        return None, None
+    has = lambda *words: any(w in t for w in words)
+    off = has("꺼", "끄", "끝", "그만", "취소", "멈춰", "해제", "stop")
+    if t in ("?", "도움", "도움말", "help") or has("뭐 할 수", "명령", "할 수 있는", "사용법"):
+        return "help", None
+    if re.match(r"^(업데이트|새\s*버전|버전)", t):
+        return "update", None
+    if re.match(r"^(설정|세팅)\s*(내보내기|내보내|저장|백업)", t) or t in ("백업", "백업해 줘"):
+        return "export", None
+    if re.match(r"^(설정|세팅)\s*(불러오기|불러와|가져오기|가져와|복원)", t):
+        return "import", None
+    m = re.match(r"^(?:(\d+)\s*(분|시간)\s*(?:동안\s*)?)?(숨어|숨겨|숨기|사라져|안\s*보이게)", t)
+    if m:
+        n = int(m.group(1)) if m.group(1) else 30
+        return "hide", n * 60 if m.group(2) == "시간" else n
+    if t in ("나와", "나와 줘", "다시 나와", "다시 보여", "보여 줘", "어디 있어", "어디야"):
+        return "unhide", None
+    # reminders
+    if re.match(r"^(알림|리마인더)\s*(목록|보여|뭐|있어|확인)?\s*[?]?$", t):
+        return "remind_list", None
+    m = re.match(r"^(알림|리마인더)\s*(\d+)\s*번?\s*(취소|지워|삭제|빼)", t) or re.match(r"^(\d+)\s*번\s*알림\s*(취소|지워|삭제)", t)
+    if m:
+        return "remind_cancel", int(m.group(2) if m.group(1) in ("알림", "리마인더") else m.group(1))
+    if re.match(r"^(알림|리마인더)\s*(다|전부|모두)\s*(취소|지워|삭제)", t):
+        return "remind_cancel", "all"
+    every = repeat_in(t)
+    if every:
+        return "remind_repeat", every
+    when = when_in(t)
+    if when:
+        return "remind", when
+    # to-do list
+    m = re.match(r"^(\d+)\s*번\s*(끝|완료|했어|했다|다\s*했어|지워|삭제|체크)", t)
+    if m:
+        return "todo_done", int(m.group(1))
+    if re.match(r"^(할\s*일|할일|메모|투두|todo)\s*(목록|보여\s*줘|보여|뭐야|뭐\s*있어|확인|보기)?\s*[?]?$", t):
+        return "todo_list", None
+    if re.match(r"^(할\s*일|할일|메모|투두)\s*(다|전부|모두)\s*(지워|삭제|끝)", t):
+        return "todo_clear", None
+    m = re.match(r"^(할\s*일|할일|메모|투두|todo)\s*[:：]?\s*(.+)$", t)
+    if m:
+        return "todo_add", text.strip()[len(text.strip()) - len(m.group(2)):].strip()
+    m = re.match(r"^(.+?)\s*(메모해\s*줘|메모해|적어\s*줘|적어\s*둬|기억해\s*줘|기억해)$", t)
+    if m:
+        return "todo_add", text.strip()[:len(m.group(1))].strip()
+    # calculation
+    answer = calc_in(t)
+    if answer:
+        return "calc", answer
+    # focus record
+    if has("집중 기록", "공부 기록", "얼마나 집중", "집중했", "얼마나 공부", "공부했", "이번 주 집중"):
+        return "focus_log", None
+    # shortcuts
+    m = re.match(r"^(바로가기|등록)\s+(\S+)\s+(.+)$", text.strip())
+    if m and m.group(3).strip().lower() not in ("지워", "삭제", "취소"):
+        return "shortcut_add", (m.group(2), m.group(3).strip().strip('"'))
+    m = re.match(r"^바로가기\s+(\S+)\s*(지워|삭제|취소)$", t) or re.match(r"^바로가기\s*(지워|삭제)\s+(\S+)$", t)
+    if m:
+        return "shortcut_del", m.group(1) if m.group(1) not in ("지워", "삭제") else m.group(2)
+    if re.match(r"^바로가기\s*(목록|보여|뭐)?.*$", t) and not t.startswith("바로가기 ") or t in ("바로가기 목록", "바로가기 보여 줘"):
+        return "shortcut_list", None
+    # ask Claude a question
+    m = re.match(r"^(클로드|claude)\s*(한테|에게|야|아)?\s*[,:]?\s*(.+?)\s*(물어\s*봐\s*줘|물어\s*봐|물어봐|질문해\s*줘|질문해|라고\s*해\s*줘|전해\s*줘)?$", text.strip(), re.I)
+    if m and m.group(3) and not re.fullmatch(r"(열어|열어\s*줘|켜|켜\s*줘|불러|불러\s*줘|띄워|띄워\s*줘)", m.group(3).strip()):
+        return "ask_claude", m.group(3).strip()
+    # open something
+    m = re.match(r"^(.+?)\s*(열어\s*줘|열어\s*봐|열어|실행해\s*줘)$", text.strip()) or re.match(r"^(?:열어|열기)\s+(.+)$", text.strip())
+    if m and m.group(1).strip().lower() not in ("클로드", "claude"):
+        return "open", m.group(1).strip()
+    if has("방해", "조용", "dnd"):
+        if off:
+            return "dnd", 0
+        if has("계속", "끌 때까지", "무제한", "쭉"):
+            return "dnd", None
+        return "dnd", minutes_in(t) or 60
+    if has("남은", "남았", "얼마나", "몇 분 남"):
+        return "timer_left", None
+    if has("더", "연장", "늘려") and has("분", "시간", "타이머", "집중") and not has("더워"):
+        return "timer_more", minutes_in(t) or 5
+    if has("타이머", "집중", "포모도로", "공부", "일하자", "일할"):
+        if off:
+            return "timer_off", None
+        return "focus", minutes_in(t)
+    if has("휴식", "쉬자", "쉴래", "쉬는", "쉬어", "쉴게", "브레이크"):
+        if off:
+            return "timer_off", None
+        return "rest", minutes_in(t)
+    if has("친구"):
+        if has("보내", "가라", "잘 가", "잘가", "그만", "안녕히", "집에"):
+            return "friend_off", None
+        return "friend", skin_in(t)
+    if has("스킨", "변신", "옷", "모습", "바꿔") and (skin_in(t) or has("원래", "기본")):
+        return "skin", skin_in(t)
+    if has("화해", "미안", "사과해", "사과하"):
+        return "makeup", None
+    if has("싸워", "싸움", "싸우", "티격", "다퉈"):
+        return "play", "fight"
+    if has("수다", "얘기", "이야기", "대화"):
+        return "play", "chat"
+    if has("코 인사", "코인사", "킁킁", "뽀뽀", "인사해"):
+        return "play", "boop"
+    if has("등 넘", "등넘", "뛰어넘", "점프"):
+        return "play", "leap"
+    if has("술래", "잡기", "쫓아"):
+        return "play", "tag"
+    if has("같이 춤", "같이춤"):
+        return "play", "dance"
+    if has("같이 자", "같이자", "낮잠"):
+        return "play", "nap"
+    if has("파티", "축하", "빵빠레"):
+        return "party", None
+    if has("간식", "밥", "배고", "먹어", "먹자", "꿀", "쿠키", "사과"):
+        return "snack", None
+    if re.search(r"공(?!부)", t) or has("ball"):
+        return "ball", None
+    if has("춤", "댄스", "흔들"):
+        return "dance", None
+    if has("따라", "이리 와", "이리와", "일로 와", "와봐", "와 봐", "컴온"):
+        return "follow", None
+    if has("자자", "재워", "잘 자", "잘자", "자러", "졸려", "자라"):
+        return "sleep", None
+    if has("창 돌려", "돌려놔", "돌려 놔", "창 복구"):
+        return "give_back", None
+    if has("장난"):
+        if has("커서", "물어"):
+            return "prank", "bite"
+        if has("창 내", "내려"):
+            return "prank", "shove"
+        if has("쿵쿵"):
+            return "prank", "stomp"
+        if has("숨바", "숨어"):
+            return "prank", "hide"
+        return "prank", None
+    if has("숨바꼭질"):
+        return "prank", "hide"
+    if has("클로드", "claude"):
+        return "claude", None
+    if has("쓰다듬", "착하", "귀여", "이뻐", "예뻐", "사랑", "좋아해", "최고"):
+        return "pat", None
+    if has("안녕", "하이", "hi", "hello", "반가"):
+        return "chat_hello", None
+    if has("고마", "감사", "땡큐", "thank"):
+        return "chat_thanks", None
+    if has("몇 시", "몇시", "지금 시간"):
+        return "chat_time", None
+    if has("이름", "누구"):
+        return "chat_name", None
+    if has("뭐 해", "뭐해", "뭐하"):
+        return "chat_doing", None
+    return "unknown", None
+
+
+def take_keyboard(win):
+    """Bring a window of ours to the front with the keyboard, even when another program has it.
+    Windows refuses SetForegroundWindow to background programs; sharing the input queue of the
+    program in front for a moment is the usual way around it."""
+    try:
+        hwnd = int(win.wm_frame(), 16)
+    except (ValueError, tk.TclError):
+        return
+    front = user32.GetForegroundWindow()
+    theirs = user32.GetWindowThreadProcessId(front, None)
+    mine = kernel32.GetCurrentThreadId()
+    joined = theirs and theirs != mine and user32.AttachThreadInput(mine, theirs, True)
+    try:
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+        user32.SetActiveWindow(hwnd)
+    finally:
+        if joined:
+            user32.AttachThreadInput(mine, theirs, False)
+
+
+def time_look(name, hour=None):
+    """The look a skin wears at this hour: its json may list [[from_hour, look], ...]."""
+    try:
+        with open(os.path.join(SKIN_DIR, name[:-4] + ".json"), encoding="utf-8") as f:
+            spec = json.load(f)
+    except (OSError, ValueError):
+        return name
+    by_time = spec.get("by_time") if isinstance(spec, dict) else None
+    if not by_time:
+        return name
+    hour = time.localtime().tm_hour if hour is None else hour
+    pick = by_time[-1][1]  # before the first hour, the last look still holds (late night)
+    for start, look in sorted(by_time):
+        if hour >= start:
+            pick = look
+    path = pick + ".png"
+    return path if os.path.exists(os.path.join(SKIN_DIR, path)) else name
+
+
+def load_skin_set(name):
+    """The skin, its mood pictures (name_happy.png, ...) and its cheek spots."""
+    name = time_look(name)
+    base = name[:-4]
+    spec = {}
+    try:
+        with open(os.path.join(SKIN_DIR, base + ".json"), encoding="utf-8") as f:
+            spec = json.load(f)
+    except (OSError, ValueError):
+        pass
+    zoom = int(spec.get("zoom", SKIN_ZOOM))  # screen pixels per skin pixel
+    skin = load_skin(os.path.join(SKIN_DIR, name), zoom)
+    skin["moods"] = {}
+    for mood in MOODS:
+        path = os.path.join(SKIN_DIR, f"{base}_{mood}.png")
+        if os.path.exists(path):
+            skin["moods"][mood] = load_skin(path, zoom)
+    skin["cheeks"] = [(0.28, 0.62), (0.72, 0.62)]  # fractions of the frame
+    fw, fh = skin["w"] / zoom, skin["h"] / zoom
+    skin["cheeks"] = [(x / fw, y / fh) for x, y in spec.get("cheeks", [])] or skin["cheeks"]
+    skin["look"] = base
+    skin["head"] = head_of(skin["right"][0])
+    return skin
+
+
+def head_of(img):
+    """The top of the picture's head and the middle of it there: (x fraction, y pixels)."""
+    w, h = img.width(), img.height()
+    step = max(1, w // 32)
+    for y in range(0, h, step):
+        xs = [x for x in range(0, w, step) if not img.transparency_get(x, y)]
+        if xs:
+            return ((min(xs) + max(xs)) / 2 / w, y)
+    return (0.5, 0)
+
+
+def skin_marks(mood, tick, w, h, top, dy, cheeks, has_picture):
+    """Expression marks drawn over any skin: (x, y, w, h, color) in window pixels."""
+    z = SKIN_ZOOM * 2  # one mark pixel: twice a skin pixel, to read at a glance
+    out = []
+    wob = 1 if (tick // 8) % 2 else 0
+    if mood == "idle" and (tick // 50) % 4 == 0:  # humming now and then
+        x, y = w * 0.8, top - 5 * z + wob * z
+        out += [(x + z, y, z, 4 * z, "#FFFFFF"), (x + z, y, 2 * z, z, "#FFFFFF"), (x - z, y + 3 * z, 2 * z, 2 * z, "#FFFFFF")]
+    if not has_picture and mood in ("love", "happy", "party", "bite", "held"):
+        for cx, cy in cheeks:  # blush
+            x, y = cx * w, top + dy + cy * h
+            u = SKIN_ZOOM  # blush stays small: 3 skin pixels wide
+            out += [(x - 1.5 * u, y, 3 * u, u, PINK)]
+    if mood == "working":  # sweat drop sliding down the side
+        y = top + dy + h * 0.15 + ((tick // 3) % 6) * z
+        out += [(w * 0.9, y, z, 2 * z, BLUE), (w * 0.9 - z, y + 2 * z, 3 * z, z, BLUE)]
+    if mood in ("oops", "held"):  # "!" and twitch lines
+        out += [(w * 0.88, top - 3 * z, z, 3 * z, GOLD), (w * 0.88, top + z, z, z, GOLD),
+                (w * 0.05, top + h * 0.2, 2 * z, z, LIGHT), (w * 0.03, top + h * 0.3, 2 * z, z, LIGHT)]
+    if mood == "angry":  # anger mark and steam
+        out += glyph(VEIN, w * 0.72, top + dy - z, z, RED)
+        if (tick // 5) % 2:
+            out += [(w * 0.1, top + dy - 2 * z, 2 * z, z, LIGHT), (w * 0.05, top + dy - 4 * z, 2 * z, z, LIGHT)]
+    if mood == "cry":  # tears dripping off the cheeks
+        for cx, cy in cheeks:
+            out.append((cx * w, top + dy + 0.55 * h + ((tick // 3) % 5) * z, z, z, BLUE))
+    if mood == "confused":
+        out += glyph(QMARK, w * 0.78, top - 7 * z + wob * z, z, GOLD)
+    if mood == "meh":  # a sigh drifting away
+        k = (tick // 6) % 3
+        out.append((w * 0.85 + k * z, top + dy + h * 0.45 - k * z, z, z, LIGHT))
+    if mood == "sneeze" and (tick // 4) % 2:  # twitching nose
+        out += [(w * 0.9, top + dy + h * 0.35, 2 * z, z, LIGHT), (w * 0.93, top + dy + h * 0.47, 2 * z, z, LIGHT)]
+    if mood == "eat":  # crumbs
+        out.append((w * 0.6 + ((tick // 4) % 3) * z, top + dy + h * 0.6 + ((tick // 2) % 4) * z, z, z, GOLD))
+    if mood in ("happy", "party", "star"):  # sparkles
+        for i, (fx, fy) in enumerate([(0.05, 0.1), (0.95, 0.25), (0.12, 0.75), (0.9, 0.7)]):
+            if (tick // 6 + i) % 2:
+                x, y = fx * w, top + fy * h
+                out += [(x, y - z, z, 3 * z, GOLD), (x - z, y, 3 * z, z, GOLD)]
+    if mood == "love":  # floating heart
+        x, y = w * 0.78, top - 4 * z - wob * z
+        out += [(x, y, z, z, RED), (x + 2 * z, y, z, z, RED), (x, y + z, 3 * z, z, RED), (x + z, y + 2 * z, z, z, RED)]
+    if mood == "sleepy":
+        x, y = w * 0.75, top - 5 * z + wob * z
+        out += [(x, y, 3 * z, z, LIGHT), (x + 2 * z, y + z, z, z, LIGHT), (x + z, y + 2 * z, z, z, LIGHT), (x, y + 3 * z, 3 * z, z, LIGHT)]
+    if mood == "thinking":
+        for i in range(3):
+            out.append((w * 0.65 + i * 3 * z, top - 2 * z - (wob if i % 2 else 0) * z, z, z, LIGHT))
+    if mood == "dizzy":
+        a = tick / 4
+        for k in range(3):
+            out.append((w / 2 + w * 0.35 * math.cos(a + k * 2.1), top - 2 * z + 2 * z * math.sin(a + k * 2.1), z, z, GOLD))
+    if mood in ("mischief", "bite"):  # little horns of a prankster
+        out += [(w * 0.3, top + dy - 2 * z, z, 2 * z, RED), (w * 0.3 + z, top + dy - 3 * z, z, z, RED),
+                (w * 0.7, top + dy - 2 * z, z, 2 * z, RED), (w * 0.7 - z, top + dy - 3 * z, z, z, RED)]
+    return out
+
+
+def skin_files():
+    os.makedirs(SKIN_DIR, exist_ok=True)
+    names = [f for f in os.listdir(SKIN_DIR) if f.lower().endswith(".png")]
+    # a mood picture (name_happy.png) belongs to its skin, not a skin of its own
+    # a time-of-day look (name@아침.png) is worn by its skin, not picked on its own
+    return sorted(f for f in names if "@" not in f and not any(f[:-4].endswith("_" + m) for m in MOODS))
+
+
+# ---------- the pet ----------
+
+class Pet:
+    def __init__(self, master=None, friend_of=None, skin=None):
+        self.W, self.H, self.FOOT = DEFAULT_SIZE
+        self.friend_of = friend_of  # the main pet, when this one is its friend
+        self.friend = None  # the friend, on the main pet
+        self.root = tk.Tk() if master is None else tk.Toplevel(master)
+        self.root.overrideredirect(True)
+        self.root.attributes("-topmost", True)
+        self.root.attributes("-transparentcolor", KEY)
+        self.root.configure(bg=KEY)
+        self.canvas = tk.Canvas(self.root, width=self.W, height=self.H, bg=KEY, highlightthickness=0, cursor="hand2")
+        self.canvas.pack()
+
+        left, top, right, bottom = work_area()
+        self.x = float(random.randint(left + 50, max(left + 51, right - self.W - 50)))
+        self.y = float(top)
+        self.vx, self.vy = 0.0, 0.0
+        self.dir = 1
+        # walk | held | fall | rest | climb | hang | chase | bite | shove | stomp | hide | follow
+        self.state = "fall"
+        self.state_until = 0.0
+        self.step = 0
+        self.tick = 0
+        self.pause = 0
+        self.platform = None  # hwnd the pet stands on, None for the taskbar
+        self.platforms = []
+        self.climb_to = 0.0
+
+        self.file_mood, self.note, self.level = "idle", "", 1
+        self.local_mood, self.local_until = None, 0.0
+        self.state_mtime = 0.0
+        self.last_note = ""
+
+        self.press = None
+        self.trail = []
+        self.clicks = []
+        self.rubs = []
+        self.last_rub_x = None
+        self.last_rub_dir = 0
+
+        self.pranks_on = tk.BooleanVar(value=True)
+        self.next_prank = time.time() + random.uniform(40, 90)
+        self.target = None  # window of a prank
+        self.bitten_at = None  # where we last put the cursor
+        self.shoved = []  # windows we minimized, newest last
+        self.shake_origin = None
+
+        self.items = []  # snacks and balls lying about
+        self.goal = None  # the item the pet is after
+        self.goal_until = 0.0
+        self.kicks = 0
+        self.last_kick = 0.0
+        self.last_touch = time.time()
+        self.next_lonely = time.time() + 600
+        self.throws = []
+        self.tickles = []
+        self.grumpy = None  # what it will be cross about when it lands
+
+        self.tag_target, self.tag_until, self.flee_until = None, 0.0, 0.0
+        self.play = None  # playing with the friend: {"kind", "partner", "phase", "until"}
+        self.sulk = None  # after a quarrel: {"with", "until"}; then they make up when they meet
+        self.party_until = 0.0
+        self.hat = random.choice(HAT)
+        self.confetti = None
+        self.next_tag = time.time() + random.uniform(15, 30)
+        self.rush_text = ""
+        settings = load_settings()
+        self.focus_until, self.focus_kind = 0.0, None
+        self.focus_min = int(settings.get("focus_min", FOCUS_MIN))
+        self.break_min = int(settings.get("break_min", BREAK_MIN))
+        self.remind_on = tk.BooleanVar(value=settings.get("remind", True))
+        self.next_remind = time.time() + REMIND_EVERY
+        self.last_done = None  # when Claude last finished a long turn
+        self.greeted = set()
+        self.next_hour_check = 0.0
+        until = settings.get("dnd_until", 0)  # -1: until turned off
+        self.dnd_until = math.inf if until == -1 else float(until or 0)
+        self.last_asked = 0.0  # when the person last used the menu
+
+        self.bubble = tk.Toplevel(self.root)
+        self.bubble.overrideredirect(True)
+        self.bubble.attributes("-topmost", True)
+        self.bubble_label = tk.Label(self.bubble, text="", bg="#2B2522", fg="#F4EDE8",
+                                     font=("Malgun Gothic", 10), padx=8, pady=4)
+        self.bubble_label.pack()
+        self.bubble.withdraw()
+        self.bubble_until = 0.0
+        self.bubble_size, self.bubble_at = (0, 0), None
+        self.bubble_since = 0.0
+        self.bubble_shown = False
+        self.ask_box = None
+        saved = load_settings()
+        self.reminders = [r for r in saved.get("reminders", []) if isinstance(r, dict) and "at" in r]
+        self.todos = [as_todo(x) for x in saved.get("todos", [])]
+        self.shortcuts = dict(saved.get("shortcuts", {}))
+        self.focus_log = dict(saved.get("focus_log", {}))
+        self.focus_started = 0.0
+        self.waiting_since, self.waiting_tool, self.wait_told = None, "", (None, 0)
+        self.battery_told, self.next_battery = 100, 0.0
+        self.hidden_by, self.user_hide_until, self.missed = None, 0.0, []
+        self.next_update_check = time.time() + 90
+        self.update_result = None  # filled by the update thread
+        self.tray = None
+        self.ask_history, self.ask_pos = [], 0
+        self.hotkey_down = False
+        self.win_at = None
+        self.next_frame = time.perf_counter()
+
+        self.menu = tk.Menu(self.root, tearoff=0)
+        if friend_of is not None:
+            self.build_friend(skin)
+            return
+        self.claude_here = has_claude()
+        self.double_var = tk.StringVar(value=load_settings().get("double", "auto"))
+        self.menu.add_command(label="말 걸기…", command=self.open_ask)
+        if self.claude_here:
+            self.menu.add_command(label="클로드 열기", command=self.call_claude)
+        double = tk.Menu(self.menu, tearoff=0)
+        for key, label in DOUBLE_CHOICES:
+            if key == "claude" and not self.claude_here:
+                continue
+            double.add_radiobutton(label=label, value=key, variable=self.double_var,
+                                   command=lambda: save_settings(double=self.double_var.get()))
+        self.hotkey = load_settings().get("hotkey", "ctrl+alt+space")
+        if self.hotkey not in HOTKEYS:
+            self.hotkey = "ctrl+alt+space"
+        self.hotkey_var = tk.StringVar(value=self.hotkey)
+        keys = tk.Menu(self.menu, tearoff=0)
+        for key, (label, _) in HOTKEYS.items():
+            keys.add_radiobutton(label=label, value=key, variable=self.hotkey_var, command=self.set_hotkey)
+        self.settings_menu = tk.Menu(self.menu, tearoff=0)
+        self.settings_menu.add_cascade(label="말 걸기 단축키", menu=keys)
+        self.settings_menu.add_cascade(label="더블클릭하면…", menu=double)
+        self.auto_update_var = tk.BooleanVar(value=load_settings().get("auto_update", True))
+        self.settings_menu.add_checkbutton(label="자동 업데이트", variable=self.auto_update_var,
+                                           command=lambda: save_settings(auto_update=self.auto_update_var.get()))
+        self.settings_menu.add_command(label=f"지금 업데이트 확인 (v{VERSION})",
+                                       command=lambda: self.check_update(by_hand=True))
+        self.settings_menu.add_separator()
+        self.settings_menu.add_command(label="설정 내보내기 (바탕화면에 파일로)", command=self.export_settings)
+        self.settings_menu.add_command(label="설정 불러오기…", command=self.import_settings)
+        self.menu.add_separator()
+        self.menu.add_command(label="간식 주기", command=self.snack)
+        self.menu.add_command(label="공 던져주기", command=self.play_ball)
+        self.menu.add_command(label="춤춰!", command=lambda: self.antic("dance"))
+        self.menu.add_command(label="쓰다듬기", command=self.pat)
+        self.menu.add_command(label="따라와!", command=self.follow)
+        self.menu.add_command(label="재우기", command=lambda: self.set_local("sleepy", 20, "쿨쿨…"))
+        self.menu.add_separator()
+        timer = tk.Menu(self.menu, tearoff=0)
+        focus = tk.Menu(timer, tearoff=0)
+        for m in FOCUS_CHOICES:
+            focus.add_command(label=minutes_text(m), command=lambda m=m: self.start_timer("focus", m))
+        focus.add_separator()
+        focus.add_command(label="직접 정하기…", command=lambda: self.ask_timer("focus"))
+        rest = tk.Menu(timer, tearoff=0)
+        for m in BREAK_CHOICES:
+            rest.add_command(label=minutes_text(m), command=lambda m=m: self.start_timer("break", m))
+        rest.add_separator()
+        rest.add_command(label="직접 정하기…", command=lambda: self.ask_timer("break"))
+        self.timer_menu = timer
+        timer.add_command(label="집중 시작", command=lambda: self.start_timer("focus", self.focus_min))
+        timer.add_cascade(label="집중 시간 고르기", menu=focus)
+        timer.add_cascade(label="쉬는 시간 고르기", menu=rest)
+        timer.add_separator()
+        timer.add_command(label="5분 더", command=lambda: self.extend_timer(5))
+        timer.add_command(label="남은 시간 보기", command=self.tell_timer)
+        timer.add_command(label="타이머 끄기", command=self.stop_timer)
+        timer.add_separator()
+        timer.add_checkbutton(label="1시간마다 물·스트레칭 알림", variable=self.remind_on,
+                              command=lambda: save_settings(remind=self.remind_on.get()))
+        self.menu.add_cascade(label="집중 타이머", menu=timer)
+        self.menu.add_command(label="파티하자!", command=lambda: self.start_party("파티다~!"))
+        self.dnd_menu = tk.Menu(self.menu, tearoff=0)
+        self.dnd_menu.add_command(label="30분 동안", command=lambda: self.set_dnd(30))
+        self.dnd_menu.add_command(label="1시간 동안", command=lambda: self.set_dnd(60))
+        self.dnd_menu.add_command(label="2시간 동안", command=lambda: self.set_dnd(120))
+        self.dnd_menu.add_command(label="끌 때까지", command=lambda: self.set_dnd(None))
+        self.dnd_menu.add_separator()
+        self.dnd_menu.add_command(label="방해 금지 끄기", command=lambda: self.set_dnd(0))
+        self.menu.add_cascade(label="방해 금지", menu=self.dnd_menu)
+        self.menu.add_command(label="30분 숨기 (트레이 곰돌이로 불러와요)", command=lambda: self.hide_for(30))
+        self.friend_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_friend_menu)
+        self.menu.add_cascade(label="친구", menu=self.friend_menu)
+        pranks = tk.Menu(self.menu, tearoff=0)
+        pranks.add_checkbutton(label="장난 모드", variable=self.pranks_on)
+        pranks.add_separator()
+        pranks.add_command(label="커서 물고 도망", command=lambda: self.start_prank("bite"))
+        pranks.add_command(label="창 내려버리기", command=lambda: self.start_prank("shove"))
+        pranks.add_command(label="창 위에서 쿵쿵", command=lambda: self.start_prank("stomp"))
+        pranks.add_command(label="숨바꼭질", command=lambda: self.start_prank("hide"))
+        self.menu.add_cascade(label="장난", menu=pranks)
+        self.skin = None
+        self.skin_name = None
+        self.skin_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_skin_menu)
+        self.menu.add_cascade(label="스킨", menu=self.skin_menu)
+        self.menu.add_cascade(label="설정", menu=self.settings_menu)
+        self.menu.add_command(label="창 돌려놔", command=self.give_back)
+        self.menu.add_separator()
+        self.menu.add_command(label="뭉치 보내기 (종료)", command=self.quit)
+
+        c = self.canvas
+        c.bind("<ButtonPress-1>", self.on_press)
+        c.bind("<B1-Motion>", self.on_drag)
+        c.bind("<ButtonRelease-1>", self.on_release)
+        c.bind("<Double-Button-1>", self.on_double)
+        c.bind("<Button-3>", self.on_menu)
+        c.bind("<Motion>", self.on_hover)
+
+        self.read_state()
+        try:
+            with open(SETTINGS_FILE, encoding="utf-8") as f:
+                saved = json.load(f).get("skin")
+        except (OSError, ValueError):
+            saved = None
+        if saved and os.path.exists(os.path.join(SKIN_DIR, saved)):
+            self.set_skin(saved, quiet=True)
+        elif os.path.exists(os.path.join(SKIN_DIR, DEFAULT_SKIN)):
+            self.set_skin(DEFAULT_SKIN, quiet=True)
+        self.start_tray()
+        hello = greeting(time.localtime().tm_hour)
+        extra = []
+        if self.todos:
+            extra.append(f"할 일 {len(self.todos)}개")
+        today = [r for r in self.reminders if time.localtime(r["at"]).tm_yday == time.localtime().tm_yday]
+        if today:
+            extra.append(f"오늘 알림 {len(today)}개")
+        self.say(hello + (f" ({', '.join(extra)} 있어요)" if extra else ""), 4 if extra else 3)
+        if len(sys.argv) > 1:  # e.g. `desktop_pet.pyw bite`: try one prank right away
+            acts = {"snack": self.snack, "ball": self.play_ball, "dance": lambda: self.antic("dance"),
+                    "friend": self.toggle_friend, "dnd": lambda: self.set_dnd(1),
+                    "party": lambda: self.start_party("파티다~!"), "done": lambda: self.announce("다 했어요! (시험)"),
+                    "timer": lambda: (self.start_timer("focus"), setattr(self, "focus_until", time.time() + 3)),
+                    "sneeze": lambda: self.antic("sneeze"), "confused": lambda: self.antic("confused")}
+            self.root.after(2500, acts.get(sys.argv[1], lambda: self.start_prank(sys.argv[1])))
+        self.loop()
+
+    def build_friend(self, skin):
+        """The friend: same pet, a smaller menu, no pranks, its own skin."""
+        self.pranks_on = tk.BooleanVar(value=False)
+        self.menu.add_command(label="쓰다듬기", command=self.pat)
+        plays = tk.Menu(self.menu, tearoff=0)
+        for kind, label in PLAYS.items():
+            plays.add_command(label=label, command=lambda k=kind: self.start_play(k, self))
+        self.menu.add_cascade(label="같이 놀기", menu=plays)
+        self.menu.add_separator()
+        self.menu.add_command(label="친구 보내기", command=self.friend_of.toggle_friend)
+        self.skin, self.skin_name = None, None
+        c = self.canvas
+        c.bind("<ButtonPress-1>", self.on_press)
+        c.bind("<B1-Motion>", self.on_drag)
+        c.bind("<ButtonRelease-1>", self.on_release)
+        c.bind("<Button-3>", self.on_menu)
+        c.bind("<Motion>", self.on_hover)
+        self.set_skin(skin, quiet=True)
+        self.x = self.friend_of.x + random.choice([-1, 1]) * 150
+        self.say(random.choice(["친구 왔다!", "놀러 왔어요~", "안녕! 같이 놀자"]))
+        self.loop()
+
+    def others(self):
+        main = self.friend_of or self
+        return [p for p in (main, main.friend) if p is not None and p is not self]
+
+    def fill_friend_menu(self):
+        m = self.friend_menu
+        m.delete(0, "end")
+        if self.friend is None:
+            m.add_command(label="아무나 불러 줘", command=lambda: self.call_friend(None))
+            m.add_separator()
+            for name in skin_files():
+                m.add_command(label=name[:-4] + " 부르기", command=lambda n=name: self.call_friend(n))
+            return
+        m.add_command(label=f"지금 친구: {self.friend.skin_name[:-4] if self.friend.skin_name else '?'}", state="disabled")
+        for kind, label in PLAYS.items():
+            m.add_command(label=label, command=lambda k=kind: self.start_play(k, self))
+        m.add_separator()
+        change = tk.Menu(m, tearoff=0)
+        for name in skin_files():
+            change.add_command(label=name[:-4], command=lambda n=name: self.call_friend(n))
+        m.add_cascade(label="다른 친구로 바꾸기", menu=change)
+        m.add_command(label="친구 보내기", command=self.toggle_friend)
+
+    def call_friend(self, name):
+        self.last_asked = time.time()
+        if self.friend is not None:  # swap: the old friend goes home first
+            old, self.friend = self.friend, None
+            old.say("다음에 또 놀자~", 1.2)
+            old.root.after(900, old.destroy)
+        if name is None:
+            names = [n for n in skin_files() if n != self.skin_name] or skin_files()
+            if not names:
+                self.say("부를 친구가 없어요…", 2)
+                return
+            name = random.choice(names)
+        self.friend = Pet(self.root, friend_of=self, skin=name)
+        self.next_tag = time.time() + random.uniform(10, 20)
+
+    def toggle_friend(self):
+        if self.friend is not None:
+            f, self.friend = self.friend, None
+            f.say("안녕~ 또 올게!", 1.5)
+            f.root.after(1200, f.destroy)
+            self.say("친구 갔다…", 1.5)
+            return
+        self.call_friend(None)
+
+    # ----- party: confetti, hats, dancing, cake -----
+
+    def start_party(self, cheer, seconds=15):
+        main = self.friend_of or self
+        main.last_asked = time.time()
+        if main.friend is None:  # a party needs a friend, even in do-not-disturb: the person asked for it
+            main.call_friend(None)
+            main.friend.say("파티? 나도 갈래!", 2)
+        now = time.time()
+        if main.confetti is None or main.confetti.poll() is not None:
+            mid = main.x + main.W / 2
+            if main.friend is not None:
+                mid = (mid + main.friend.x + main.friend.W / 2) / 2
+            main.confetti = start_confetti(min(10, seconds), mid, main.y + main.H / 2)
+        for i, pet in enumerate(p for p in (main, main.friend) if p is not None):
+            pet.party_until = now + seconds
+            pet.hat = random.choice(HAT)
+            pet.release_cursor() if pet is main else None
+            if pet.state in ("chase", "bite", "shove", "stomp", "hide", "follow"):
+                pet.state = "fall"
+            pet.goal, pet.tag_target, pet.flee_until, pet.play = None, None, 0.0, None
+            pet.set_local("party", seconds - 4)
+            pet.pause = int((seconds - 4) * 1000 / FRAME_MS)
+            pet.root.after(400 + i * 900, lambda p=pet, c=(cheer if i == 0 else None): p.say(
+                c or random.choice(["빵빠레~!", "신난다~!", "축하해!"]), 2.5))
+        main.root.after(int((seconds - 4) * 1000), main.party_cake)
+
+    def party_cake(self):
+        if time.time() < self.party_until + 1:
+            self.drop_item("cake", 25)
+            self.say(random.choice(["케이크다!", "마무리는 케이크!"]), 2)
+
+    def partying(self):
+        return time.time() < self.party_until
+
+    # ----- playing together -----
+
+    def free(self):
+        return (getattr(self, "alive", True) and self.state in ("walk", "rest") and not self.goal and self.play is None
+                and self.sulk is None
+                and self.tag_target is None and time.time() >= self.flee_until)
+
+    def start_play(self, kind, asked_by=None):
+        """Start a game with the friend. asked_by: the pet whose menu asked (it talks first)."""
+        main = self.friend_of or self
+        a, b = main, main.friend
+        if b is None:
+            return False
+        if asked_by is not None:
+            main.last_asked = time.time()
+            a, b = asked_by, (b if asked_by is a else a)
+            for p in (a, b):  # the person asked: drop what they were doing
+                if p.state == "walk":
+                    p.goal, p.tag_target, p.flee_until, p.play = None, None, 0.0, None
+        if not (a.free() and b.free()):
+            if asked_by is not None:
+                asked_by.say("지금은 바빠요~", 1.5)
+            return False
+        if kind == "tag":
+            self.start_tag(a, b)
+            return True
+        now = time.time()
+        a.play = {"kind": kind, "partner": b, "phase": "go", "until": now + 12}
+        # in leapfrog only the jumper runs; the other waits to be jumped over
+        b.play = {"kind": kind, "partner": a, "phase": "wait" if kind == "leap" else "go", "until": now + 12}
+        if kind == "leap":
+            b.say(random.choice(["엎드려 있을게!", "넘어 봐~"]), 1.5)
+        return True
+
+    def end_play(self):
+        p = self.play
+        self.play = None
+        if p and p["partner"].play and p["partner"].play.get("partner") is self:
+            p["partner"].play = None
+
+    def run_play(self, now, l, r):
+        p = self.play
+        o = p["partner"]
+        if not getattr(o, "alive", True) or now > p["until"] or o.state in ("held", "rush"):
+            self.end_play()
+            return
+        cx, ox = self.x + self.W / 2, o.x + o.W / 2
+        if p["phase"] in ("wait", "act", "ready"):
+            self.dir = 1 if ox > cx else -1  # face the friend
+            return
+        close = {"boop": 0.55, "leap": 0.9}.get(p["kind"], 0.95) * (self.W + o.W) / 2
+        if abs(ox - cx) > close:
+            self.dir = 1 if ox > cx else -1
+            self.x = max(l, min(r - self.W, self.x + self.dir * 3.6))
+            if self.tick % 5 == 0:
+                self.step += 1
+            return
+        self.dir = 1 if ox > cx else -1
+        p["phase"] = "ready"
+        theirs = o.play["phase"] if o.play else "wait"
+        if theirs in ("ready", "wait") or p["kind"] == "share":
+            self.act(p["kind"], o)
+
+    def act(self, kind, o):
+        """Both have met: do the thing."""
+        for pet in (self, o):
+            if pet.play:
+                pet.play["phase"], pet.play["until"] = "act", time.time() + 8
+        later = self.root.after
+        if kind == "boop":
+            self.set_local("love", 3, random.choice(["킁킁", "콕!", "안녕~"]))
+            o.set_local("love", 3)
+            later(900, lambda: o.say(random.choice(["반가워!", "헤헤 간지러워", "킁킁~"]), 2))
+            later(2600, lambda: (self.end_play(), self.hop(-5), o.hop(-5)))
+        elif kind == "chat":
+            lines = random.choice(CHATS)
+            for i, (text, mood) in enumerate(lines):
+                who = self if i % 2 == 0 else o
+                later(i * 1900, lambda w=who, t=text, m=mood: w.set_local(m, 2.2, t))
+            later(len(lines) * 1900 + 300, self.end_play)
+        elif kind == "dance":
+            self.end_play()
+            for pet, line in ((self, "같이 춤추자!"), (o, "♪ 둠칫둠칫")):
+                pet.pause = 140
+                pet.set_local("star", 4.5)
+            self.say("같이 춤추자!", 2)
+            later(700, lambda: o.say(random.choice(["♪ 둠칫둠칫", "신난다~!", "룰루~"]), 2))
+        elif kind == "nap":
+            self.end_play()
+            for pet in (self, o):
+                pet.pause = 600
+                pet.set_local("sleepy", 20)
+            self.say("같이 낮잠 자자…", 2)
+            later(1500, lambda: o.say("쿨쿨…", 2))
+        elif kind == "leap":
+            self.end_play()
+            self.say(random.choice(["영차!", "점프~!", "넘는다!"]), 1.2)
+            self.state, self.platform = "fall", None
+            self.vy, self.vx = -12, self.dir * 6.5
+            o.set_local("oops", 1.5)
+            later(900, lambda: o.set_local("happy", 2, random.choice(["우와~ 높다!", "나도 해 볼래!", "멋지다!"])))
+        elif kind == "share":
+            self.end_play()
+            o.say("반 나눠 줄게!", 1.8)
+            self.state, self.state_until = "eat", time.time() + 2.4
+            later(1000, lambda: self.say(random.choice(["고마워!", "냠냠, 최고야", "너밖에 없어~"]), 1.8))
+        elif kind == "fight":
+            lines = random.choice(FIGHTS)
+            for i, (text, mood) in enumerate(lines):
+                who = self if i % 2 == 0 else o
+                later(i * 1700, lambda w=who, t=text, m=mood: w.set_local(m, 2.2, t))
+            later(len(lines) * 1700, lambda: self.quarrel_end(o, pusher=self if len(lines) % 2 else o))
+        elif kind == "jealous":
+            self.end_play()
+            self.set_local("cry", 2, "나도 쓰다듬어 줘!")
+            later(1300, lambda: o.say("헤헤, 같이 받자", 1.6))
+
+    # ----- the talk box -----
+
+    def poll_hotkey(self):
+        keys = HOTKEYS.get(self.hotkey, HOTKEYS["ctrl+alt+space"])[1]
+        if not keys:
+            return
+        down = all(user32.GetAsyncKeyState(k) & 0x8000 for k in keys)
+        if down and not self.hotkey_down:
+            if self.ask_box is None:
+                self.open_ask()
+            else:
+                self.close_ask()
+        self.hotkey_down = down
+
+    def open_ask(self):
+        if self.ask_box is not None:
+            self.ask_box.focus_force()
+            return
+        self.last_asked = time.time()
+        box = tk.Toplevel(self.root)
+        box.overrideredirect(True)
+        box.attributes("-topmost", True)
+        box.configure(bg="#2B2522", highlightthickness=1, highlightbackground="#7A6A60")
+        tk.Label(box, text=f"뭉치에게 말하기  ·  ? 도움말  ·  Esc 닫기", bg="#2B2522", fg="#A89A90",
+                 font=("Malgun Gothic", 8), anchor="w").pack(fill="x", padx=8, pady=(5, 0))
+        entry = tk.Entry(box, width=26, bg="#3A322E", fg="#F4EDE8", insertbackground="#F4EDE8",
+                         relief="flat", font=("Malgun Gothic", 10))
+        entry.pack(padx=8, pady=(3, 2), ipady=3)
+        hint = tk.Label(box, text="", bg="#2B2522", fg="#8A7E76", font=("Malgun Gothic", 8), anchor="w")
+        hint.pack(fill="x", padx=8, pady=(0, 6))
+        self.ask_matches = []
+        self.update_hint(entry, hint)
+        entry.bind("<KeyRelease>", lambda e: self.update_hint(entry, hint) if e.keysym not in ("Up", "Down") else None)
+        entry.bind("<Tab>", lambda e: self.complete_hint(entry, hint))
+        entry.bind("<Return>", lambda e: self.submit_ask(entry.get()))
+        entry.bind("<Escape>", lambda e: self.close_ask())
+        entry.bind("<Up>", lambda e: self.ask_recall(entry, -1))
+        entry.bind("<Down>", lambda e: self.ask_recall(entry, 1))
+        box.bind("<FocusOut>", lambda e: self.root.after(150, self.close_if_unfocused))
+        self.ask_box, self.ask_entry = box, entry
+        self.ask_pos = len(self.ask_history)
+        box.update_idletasks()
+        bw, bh = box.winfo_reqwidth(), box.winfo_reqheight()
+        l, t, r, b = self.where()
+        x = int(self.x + self.W / 2 - bw / 2)
+        y = int(self.y) - bh - 44  # above the pet, leaving the bubble its place
+        if y < t:
+            y = int(self.y + self.H + 6)
+        x = max(l + 4, min(r - bw - 4, x))
+        box.geometry(f"+{x}+{max(t, y)}")
+        self.pause = max(self.pause, 10 ** 6)  # stand still and listen
+        if self.state == "walk":
+            self.dir = 1 if self.x < x else -1
+        self.set_local("happy", 2.5, random.choice(["네, 듣고 있어요!", "뭐 해 줄까요?", "말씀하세요~"]))
+        box.lift()
+        self.ask_opened = time.time()
+        take_keyboard(box)
+        entry.focus_force()
+        box.after(80, lambda: (take_keyboard(box), entry.focus_force()) if self.ask_box is box else None)
+        box.after(1000, self.watch_ask)
+
+    def watch_ask(self):
+        """Close a box nobody is typing in: no keyboard and empty for a while."""
+        box = self.ask_box
+        if box is None:
+            return
+        try:
+            focused = box.focus_get()
+        except (KeyError, tk.TclError):
+            focused = None
+        if focused is None and not self.ask_entry.get() and time.time() - self.ask_opened > 12:
+            self.close_ask()
+            return
+        box.after(1000, self.watch_ask)
+
+    def update_hint(self, entry, hint):
+        q = entry.get().strip()
+        if not q:
+            self.ask_matches = []
+            hint.config(text="예: 30분 뒤에 빨래 · 할 일 · 파티   (Tab 자동완성)")
+            return
+        starts = [x for x in SUGGESTIONS if x.startswith(q) and x.strip() != q]
+        inside = [x for x in SUGGESTIONS if q in x and x not in starts and x.strip() != q]
+        seen, self.ask_matches = set(), []
+        for x in starts + inside:
+            if x.strip() not in seen and len(self.ask_matches) < 3:
+                seen.add(x.strip())
+                self.ask_matches.append(x)
+        hint.config(text=("Tab ▸ " + "  ·  ".join(x.strip() for x in self.ask_matches)) if self.ask_matches else "")
+
+    def complete_hint(self, entry, hint):
+        if self.ask_matches:
+            entry.delete(0, "end")
+            entry.insert(0, self.ask_matches[0])
+            entry.icursor("end")
+            self.update_hint(entry, hint)
+        return "break"  # keep the focus in the box
+
+    def set_hotkey(self):
+        self.hotkey = self.hotkey_var.get()
+        save_settings(hotkey=self.hotkey)
+        label, keys = HOTKEYS[self.hotkey]
+        self.say(f"이제 {label}로 불러요!" if keys else "단축키를 껐어요. 메뉴의 '말 걸기'로 불러 주세요", 2.5, True)
+
+    # ----- settings to another computer -----
+
+    def export_settings(self):
+        self.last_asked = time.time()
+        data = load_settings()
+        data["_뭉치"] = "곰돌이 펫 설정 (설정 불러오기로 되살려요)"
+        name = time.strftime("뭉치-설정-%Y%m%d.json")
+        path = os.path.join(desktop_dir(), name)
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+        except OSError as ex:
+            self.say(f"저장을 못 했어요: {ex}", 3, True)
+            return
+        self.say(f"바탕화면에 '{name}'로 저장했어요", 3, True)
+
+    def import_settings(self, path=None):
+        self.last_asked = time.time()
+        if path is None:
+            from tkinter import filedialog
+            box = tk.Toplevel(self.root)
+            box.withdraw()
+            box.attributes("-topmost", True)
+            path = filedialog.askopenfilename(parent=box, title="뭉치 설정 파일 고르기", initialdir=desktop_dir(),
+                                              filetypes=[("뭉치 설정", "*.json"), ("모든 파일", "*.*")])
+            box.destroy()
+            if not path:
+                return
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                raise ValueError("설정 파일이 아니에요")
+        except (OSError, ValueError) as ex:
+            self.say(f"못 읽었어요: {ex}", 3, True)
+            return
+        now = time.time()
+        todos = [as_todo(x) for x in data.get("todos", [])]
+        known = {x["text"] for x in self.todos}
+        self.todos += [x for x in todos if x["text"] not in known]
+        rems = []
+        for r in data.get("reminders", []):
+            if not isinstance(r, dict) or "at" not in r:
+                continue
+            if r.get("repeat"):
+                rems.append(dict(r, at=next_repeat(r["repeat"], r["h"], r["m"], now)))
+            elif r["at"] > now:
+                rems.append(r)
+        mine = {(r["at"], r.get("text")) for r in self.reminders}
+        self.reminders = sorted(self.reminders + [r for r in rems if (r["at"], r.get("text")) not in mine],
+                                key=lambda r: r["at"])
+        self.shortcuts.update({str(k): str(v) for k, v in dict(data.get("shortcuts", {})).items()})
+        for day, mins in dict(data.get("focus_log", {})).items():
+            self.focus_log[day] = max(self.focus_log.get(day, 0), int(mins))
+        changes = {"todos": self.todos, "reminders": self.reminders, "shortcuts": self.shortcuts,
+                   "focus_log": self.focus_log}
+        for key in ("focus_min", "break_min"):
+            if isinstance(data.get(key), int):
+                changes[key] = data[key]
+                setattr(self, key, data[key])
+        if data.get("double") in dict(DOUBLE_CHOICES):
+            changes["double"] = data["double"]
+            self.double_var.set(data["double"])
+        if data.get("hotkey") in HOTKEYS:
+            changes["hotkey"] = self.hotkey = data["hotkey"]
+            self.hotkey_var.set(self.hotkey)
+        save_settings(**changes)
+        skin = data.get("skin")
+        if skin and skin != self.skin_name and os.path.exists(os.path.join(SKIN_DIR, skin)):
+            self.set_skin(skin, quiet=True)
+        self.say(f"설정을 불러왔어요! 할 일 {len(self.todos)}개, 알림 {len(self.reminders)}개, "
+                 f"바로가기 {len(self.shortcuts)}개", 4, True)
+
+    def close_if_unfocused(self):
+        if self.ask_box is None:
+            return
+        try:
+            focused = self.ask_box.focus_get()
+        except (KeyError, tk.TclError):
+            focused = None
+        if focused is None:
+            self.close_ask()
+
+    def close_ask(self):
+        if self.ask_box is not None:
+            self.ask_box.destroy()
+            self.ask_box = None
+        if self.pause > 10 ** 5:
+            self.pause = 20
+
+    def ask_recall(self, entry, step):
+        if not self.ask_history:
+            return
+        self.ask_pos = max(0, min(len(self.ask_history), self.ask_pos + step))
+        entry.delete(0, "end")
+        if self.ask_pos < len(self.ask_history):
+            entry.insert(0, self.ask_history[self.ask_pos])
+
+    def submit_ask(self, text):
+        text = text.strip()
+        self.close_ask()
+        if not text:
+            return
+        if not self.ask_history or self.ask_history[-1] != text:
+            self.ask_history = (self.ask_history + [text])[-30:]
+        self.run_command(text)
+
+    def run_command(self, text):
+        """Do what was asked. Returns the action, for tests."""
+        self.last_asked = time.time()
+        action, arg = parse_command(text)
+        friend = self.friend
+        def need_friend():
+            if friend is None:
+                self.say("친구가 없어요. '친구 불러'라고 해 보세요", 3)
+            return friend is not None
+        if action == "help":
+            help_text = HELP_TEXT if self.claude_here else chr(10).join(
+                line for line in HELP_TEXT.split(chr(10)) if not line.startswith("클로드"))
+            self.say(help_text, 14, True)
+        elif action == "remind":
+            at, what = arg
+            self.add_reminder(at, what)
+        elif action == "update":
+            self.check_update(by_hand=True)
+        elif action == "export":
+            self.export_settings()
+        elif action == "import":
+            self.import_settings()
+        elif action == "hide":
+            self.hide_for(arg)
+        elif action == "unhide":
+            self.user_hide_until = 0.0
+            self.check_hiding(time.time())
+            if self.friend is not None:
+                self.friend.check_hiding(time.time())
+            self.say("여기 있어요!", 2, True)
+        elif action == "remind_repeat":
+            every, hour, minute, what = arg
+            at = next_repeat(every, hour, minute, time.time())
+            self.reminders = sorted(self.reminders + [{"at": at, "text": what, "repeat": every, "h": hour, "m": minute}],
+                                    key=lambda r: r["at"])
+            save_settings(reminders=self.reminders)
+            clock = f"{'오전' if hour < 12 else '오후'} {(hour - 1) % 12 + 1}시" + (f" {minute}분" if minute else "")
+            self.say(f"{repeat_name(every)} {clock}에 알려 줄게요" + (f": {what}" if what else "")
+                     + f"\n(처음은 {when_text(at)})", 4, True)
+        elif action == "remind_list":
+            self.list_reminders()
+        elif action == "remind_cancel":
+            if arg == "all":
+                self.reminders = []
+                self.say("알림을 다 지웠어요", 2, True)
+            elif 1 <= arg <= len(self.reminders):
+                gone = self.reminders.pop(arg - 1)
+                self.say(f"'{gone.get('text') or '알림'}' 알림을 지웠어요", 2.5, True)
+            else:
+                self.say(f"{arg}번 알림이 없어요", 2, True)
+            save_settings(reminders=self.reminders)
+        elif action == "todo_add":
+            what, due = due_in(arg)
+            self.todos.append({"text": what, "due": due, "told": []})
+            save_settings(todos=self.todos)
+            when = f", {due_text(due)}" if due else ""
+            self.set_local("happy", 3, f"적어 뒀어요! ({len(self.todos)}번: {what}{when})")
+        elif action == "todo_list":
+            self.list_todos()
+        elif action == "todo_done":
+            if 1 <= arg <= len(self.todos):
+                done = self.todos.pop(arg - 1)["text"]
+                save_settings(todos=self.todos)
+                left = f" 남은 할 일 {len(self.todos)}개" if self.todos else " 할 일 다 끝났어요!"
+                self.set_local("party", 3.5, f"'{done}' 끝! 잘했어요.{left}")
+                if not self.todos:
+                    self.root.after(1500, lambda: self.start_party("할 일 다 끝! 파티다~!", 10))
+            else:
+                self.say(f"{arg}번 할 일이 없어요", 2, True)
+        elif action == "todo_clear":
+            self.todos = []
+            save_settings(todos=self.todos)
+            self.say("할 일 목록을 비웠어요", 2, True)
+        elif action == "calc":
+            self.set_local("star", 4, arg)
+        elif action == "focus_log":
+            self.say(self.focus_report(), 4, True)
+        elif action == "shortcut_add":
+            name, target = arg
+            self.shortcuts[name] = target
+            save_settings(shortcuts=self.shortcuts)
+            self.say(f"'{name} 열어'라고 하면 열게요!", 3, True)
+        elif action == "shortcut_del":
+            if self.shortcuts.pop(arg, None) is not None:
+                save_settings(shortcuts=self.shortcuts)
+                self.say(f"'{arg}' 바로가기를 지웠어요", 2.5, True)
+            else:
+                self.say(f"'{arg}' 바로가기가 없어요", 2.5, True)
+        elif action == "shortcut_list":
+            names = list(self.shortcuts) + [k for k in DEFAULT_SHORTCUTS if k not in self.shortcuts]
+            self.say("열 수 있는 것: " + ", ".join(names) + "\n'바로가기 이름 경로'로 더 넣을 수 있어요", 5, True)
+        elif action == "open":
+            self.open_target(arg)
+        elif action == "ask_claude":
+            if has_claude():
+                self.ask_claude(arg)
+            else:
+                self.say("클로드가 이 컴퓨터에 없어요", 2.5, True)
+        elif action == "dnd":
+            self.set_dnd(arg)  # it answers itself
+        elif action == "timer_left":
+            self.tell_timer()
+        elif action == "timer_more":
+            self.extend_timer(arg)
+        elif action == "timer_off":
+            self.stop_timer()
+        elif action == "focus":
+            self.start_timer("focus", arg)
+        elif action == "rest":
+            self.start_timer("break", arg)
+        elif action == "friend_off":
+            if friend is None:
+                self.say("지금 친구가 없어요", 2)
+            else:
+                self.toggle_friend()
+        elif action == "friend":
+            self.call_friend(arg)
+        elif action == "skin":
+            self.set_skin(arg)
+        elif action == "makeup":
+            if self.sulk is not None:
+                self.soften()
+            elif friend is not None and friend.sulk is not None:
+                friend.soften()
+            elif any(q.play and q.play["kind"] == "fight" for q in (self, friend) if q is not None):
+                self.say("지금 한창 싸우는 중이에요… 조금 이따가요", 2.5)
+            else:
+                self.say("우린 안 싸웠는데요? 헤헤", 2)
+        elif action == "play":
+            if need_friend():
+                self.start_play(arg, self)  # says so itself when busy
+        elif action == "party":
+            self.start_party("파티다~!")
+        elif action == "snack":
+            self.snack()
+        elif action == "ball":
+            self.play_ball()
+        elif action == "dance":
+            if friend is not None and "같이" in text:
+                self.start_play("dance", self)
+            else:
+                self.antic("dance")
+        elif action == "follow":
+            self.follow()
+        elif action == "sleep":
+            self.set_local("sleepy", 20, "쿨쿨…")
+        elif action == "give_back":
+            self.give_back()
+        elif action == "prank":
+            self.start_prank(arg)
+        elif action == "claude":
+            self.call_claude()
+        elif action == "pat":
+            self.pat()
+        elif action == "chat_hello":
+            self.set_local("happy", 2.5, random.choice(["안녕하세요~!", "안녕! 반가워요", "헤헤 안녕~"]))
+        elif action == "chat_thanks":
+            self.set_local("love", 2.5, random.choice(["천만에요~", "헤헤, 언제든지!", "저도 고마워요!"]))
+        elif action == "chat_time":
+            lt = time.localtime()
+            ampm = "오전" if lt.tm_hour < 12 else "오후"
+            self.say(f"지금 {ampm} {(lt.tm_hour - 1) % 12 + 1}시 {lt.tm_min}분이에요", 3, True)
+        elif action == "chat_name":
+            self.set_local("happy", 2.5, "저는 뭉치예요!")
+        elif action == "chat_doing":
+            self.set_local("happy", 2.5, random.choice(["주인님 구경하고 있었어요", "놀 궁리 중이에요~", "그냥 굴러다녀요"]))
+        else:
+            self.set_local("confused", 3, "음…? 잘 모르겠어요. '?'를 쳐 보세요")
+        return action
+
+    # ----- quarrel, sulk, make up -----
+
+    def quarrel_end(self, o, pusher):
+        """The last word comes with a little shove; then both turn away and sulk."""
+        self.end_play()
+        if not getattr(o, "alive", True):
+            return
+        pushed = o if pusher is self else self
+        away = 1 if pushed.x > pusher.x else -1
+        if pushed.state == "walk":
+            pushed.state, pushed.platform, pushed.vy, pushed.vx = "fall", None, -7, away * 7
+        pushed.set_local("oops", 1.2, "으앗!")
+        until = time.time() + random.uniform(35, 70)
+        for a, b in ((self, o), (o, self)):
+            a.sulk = {"with": b, "until": until, "said": time.time() + random.uniform(6, 10)}
+        self.root.after(1300, lambda: (pusher.set_local("angry", 3, "흥!"), pushed.set_local("cry", 3, "치…")))
+        self.root.after(2600, lambda: pushed.set_local("angry", 3, random.choice(["너랑 안 놀아!", "흥이다 흥!"])))
+
+    def run_sulk(self, now, l, r):
+        sk = self.sulk
+        o = sk["with"]
+        if not getattr(o, "alive", True) or o.sulk is None and now < sk["until"]:
+            self.sulk = None
+            return
+        cx, ox = self.x + self.W / 2, o.x + o.W / 2
+        if now < sk["until"]:  # keep away, back turned, grumbling now and then
+            away = 1 if cx >= ox else -1
+            if abs(ox - cx) < 380 and l < self.x + away * 3 < r - self.W:
+                self.dir = away
+                self.x += away * 2.4
+                self.sulk_walking = True
+                if self.tick % 6 == 0:
+                    self.step += 1
+            else:
+                self.dir = away
+                self.sulk_walking = False
+            if now > sk["said"]:
+                sk["said"] = now + random.uniform(7, 14)
+                self.set_local(random.choice(["meh", "angry", "meh"]), 4,
+                               random.choice(["흥…", "칫", "(안 쳐다볼 거야)", "…", "쳇, 혼자 놀 거야"]))
+            return
+        # sulking is over: the one whose turn came first walks over and says sorry
+        if o.sulk is not None and o.sulk.get("going"):
+            self.dir = 1 if ox > cx else -1  # wait, a bit shy
+            self.sulk_walking = False
+            if not sk.get("shy"):
+                sk["shy"] = True
+                self.set_local("meh", 4, "…")
+            return
+        sk["going"] = True
+        if abs(ox - cx) > 0.8 * (self.W + o.W) / 2:
+            self.dir = 1 if ox > cx else -1
+            self.x = max(l, min(r - self.W, self.x + self.dir * 2.6))
+            self.sulk_walking = True
+            if self.tick % 6 == 0:
+                self.step += 1
+            if not sk.get("note"):
+                sk["note"] = True
+                self.set_local("meh", 3, random.choice(["저기…", "음…", "(쭈뼛쭈뼛)"]))
+            return
+        self.make_up(o)
+
+    def make_up(self, o):
+        self.sulk = o.sulk = None
+        self.sulk_walking = o.sulk_walking = False
+        self.pause = o.pause = 170  # stand together for the hug, no antics
+        sorry, back = random.choice(MAKEUPS)
+        o.dir = -self.dir
+        self.set_local("cry", 2.2, sorry)
+        later = self.root.after
+        later(1600, lambda: o.set_local("love", 3, back))
+        later(3200, lambda: (self.set_local("love", 3, "헤헤, 다시 친구!"), o.set_local("love", 3), self.hop(-8), o.hop(-8)))
+        self.next_tag = (self.friend_of or self).next_tag = time.time() + random.uniform(20, 40)
+
+    def hop(self, vy):
+        if self.state == "walk":
+            self.state, self.platform, self.vy, self.vx = "fall", None, vy, 0
+
+    def destroy(self):
+        self.alive = False
+        self.bubble.destroy()
+        self.root.destroy()
+
+    @staticmethod
+    def start_tag(tagger, runner):
+        if runner is None or tagger.state != "walk" or runner.state not in ("walk", "rest"):
+            return
+        tagger.tag_target, tagger.tag_until = runner, time.time() + 8
+        tagger.say(random.choice(["잡아라~!", "거기 서!", "술래다~"]), 1.5)
+        runner.say(random.choice(["꺅! 도망가자", "못 잡지롱~"]), 1.5)
+        runner.flee_until = time.time() + 6
+
+    def do_tag(self, now, l, r):
+        other = self.tag_target
+        if other is None or not other.root.winfo_exists() or now > self.tag_until:
+            self.tag_target = None
+            self.set_local("meh", 2, "헥헥… 너무 빨라")
+            return
+        cx, ox = self.x + self.W / 2, other.x + other.W / 2
+        if abs(cx - ox) < (self.W + other.W) * 0.3:
+            self.tag_target = None
+            other.flee_until = 0
+            self.set_local("party", 2.5, "잡았다!")
+            other.set_local("oops", 2, "으앗, 잡혔다!")
+            self.pause = 50
+            return
+        self.dir = 1 if ox > cx else -1
+        self.x = max(l, min(r - self.W, self.x + self.dir * 5.2))
+        if self.tick % 4 == 0:
+            self.step += 1
+
+    def flee(self, now, l, r):
+        chasers = [p for p in self.others() if p.tag_target is self]
+        if chasers:
+            self.dir = 1 if self.x > chasers[0].x else -1
+        self.x += self.dir * 4.6
+        if self.x <= l or self.x >= r - self.W:
+            self.x = max(l, min(r - self.W, self.x))
+            self.dir = -self.dir
+        if self.tick % 4 == 0:
+            self.step += 1
+
+    # ----- do not disturb: no talking, no pranks, no running about on its own -----
+
+    def dnd(self):
+        main = self.friend_of or self
+        return time.time() < main.dnd_until
+
+    def dnd_label(self):
+        if not self.dnd():
+            return "방해 금지"
+        if self.dnd_until == math.inf:
+            return "방해 금지 (켜짐)"
+        left = int(self.dnd_until - time.time()) // 60 + 1
+        return f"방해 금지 (켜짐, {left // 60}시간 {left % 60}분 남음)" if left >= 60 else f"방해 금지 (켜짐, {left}분 남음)"
+
+    def set_dnd(self, minutes):
+        """minutes: a number, None for until turned off, 0 to turn it off."""
+        if minutes == 0:
+            self.dnd_until = 0.0
+            save_settings(dnd_until=0)
+            self.set_local("happy", 2.5, "방해 금지 끝! 다시 놀아요")
+            return
+        self.dnd_until = math.inf if minutes is None else time.time() + minutes * 60
+        save_settings(dnd_until=-1 if minutes is None else self.dnd_until)
+        self.release_cursor()
+        if self.state in ("chase", "bite", "shove", "stomp", "hide", "follow", "rush"):
+            self.state = "fall"
+        self.tag_target, self.flee_until, self.play, self.sulk = None, 0.0, None, None
+        for f in self.others():
+            f.tag_target, f.flee_until, f.play, f.sulk = None, 0.0, None, None
+        until = "끌 때까지" if minutes is None else (f"{minutes // 60}시간" if minutes >= 60 else f"{minutes}분")
+        self.set_local("sleepy", 3, f"쉿… {until} 조용히 있을게요")
+
+    # ----- announcing: run to the middle of the screen and say it -----
+
+    def announce(self, text, mood="party", urgent=False):
+        if self.hidden_by:
+            self.missed.append(text)
+            if urgent and not self.dnd():
+                self.toast(text)
+            return
+        if mood == "party" and self.friend is not None and not self.dnd() and self.friend.free():
+            f = self.friend
+            self.root.after(1500, lambda: (f.set_local("party", 4, random.choice(["축하해~!", "수고했어!", "와아~"])), f.hop(-9)))
+        if self.dnd():
+            if urgent:
+                self.set_local(mood, 5, None)
+                self.say(text, 6, force=True)  # the person's own timer: tell them, but stay put
+            else:
+                self.set_local(mood, 3)  # only a happy face, no words
+            return
+        claude = claude_window()
+        if claude and user32.GetForegroundWindow() == claude:
+            self.set_local(mood, 4, text)  # they are looking at Claude: no need to run
+            self.quiet_until = time.time() + 5
+            return
+        if self.state in ("held", "bite", "eat"):
+            self.set_local(mood, 5, text)
+            return
+        self.release_cursor()
+        self.rush_text, self.rush_mood = text, mood
+        self.state, self.platform, self.state_until = "rush", None, time.time() + 6
+
+    def run_rush(self, now):
+        l, t, r, b = self.where()
+        tx, ty = (l + r) / 2 - self.W / 2, b - self.FOOT - 30
+        if self.fly_to(tx, ty, 30) or now > self.state_until:
+            self.state, self.vy, self.vx = "fall", -6, 0  # a little hop, soft enough not to get dizzy
+            self.set_local(self.rush_mood, 6, self.rush_text)
+            self.bubble_until = time.time() + 7
+            self.quiet_until = time.time() + 7  # Claude's notes wait until the news is read
+
+    # ----- focus timer and reminders -----
+
+    def start_timer(self, kind, minutes=None):
+        self.last_asked = time.time()
+        if minutes is None:
+            minutes = self.focus_min if kind == "focus" else self.break_min
+        minutes = max(1, min(600, int(minutes)))
+        if kind == "focus":
+            self.focus_min = minutes
+            save_settings(focus_min=minutes)
+        else:
+            self.break_min = minutes
+            save_settings(break_min=minutes)
+        if self.focus_kind == "focus" and self.focus_until:  # a new timer over a running one
+            self.log_focus(time.time())
+        self.focus_kind, self.focus_until = kind, time.time() + minutes * 60
+        self.focus_started = time.time()
+        if kind == "focus":
+            self.set_local("star", 3, f"집중 시작! {minutes_text(minutes)} 뒤에 알려 줄게요")
+        else:
+            self.set_local("happy", 3, f"{minutes_text(minutes)} 쉬어요~ 다 되면 부를게요")
+
+    def ask_timer(self, kind):
+        from tkinter import simpledialog
+        what = "집중할" if kind == "focus" else "쉴"
+        now = self.focus_min if kind == "focus" else self.break_min
+        box = tk.Toplevel(self.root)
+        box.withdraw()
+        box.attributes("-topmost", True)
+        minutes = simpledialog.askinteger("뭉치 타이머", f"몇 분 동안 {what}까요? (1~600)", parent=box,
+                                          initialvalue=now, minvalue=1, maxvalue=600)
+        box.destroy()
+        if minutes:
+            self.start_timer(kind, minutes)
+
+    def extend_timer(self, minutes):
+        self.last_asked = time.time()
+        if not self.focus_until:
+            self.say("켜진 타이머가 없어요", 2)
+            return
+        self.focus_until += minutes * 60
+        left = int(self.focus_until - time.time())
+        self.say(f"{minutes}분 늘렸어요! {left // 60}분 {left % 60}초 남았어요", 2.5)
+
+    def tell_timer(self):
+        if not self.focus_until:
+            self.say("타이머가 꺼져 있어요", 2)
+            return
+        left = max(0, int(self.focus_until - time.time()))
+        what = "집중" if self.focus_kind == "focus" else "휴식"
+        self.say(f"{what} {left // 60}분 {left % 60}초 남았어요", 3)
+
+    def stop_timer(self):
+        if self.focus_kind == "focus" and self.focus_until:
+            self.log_focus(time.time())
+        self.focus_until, self.focus_kind = 0.0, None
+        self.say("타이머 껐어요", 2)
+
+    # ----- where it is: monitors, hiding -----
+
+    def where(self):
+        """The work area of the monitor the pet is on."""
+        return area_at(self.x + self.W / 2, self.y + self.H / 2)
+
+    def area(self):
+        """Where it may walk: its monitor, stretched over an edge another monitor touches so it
+        can walk across. Asked every frame, so the answer is kept for a second at a time
+        (or until the pet moves onto another monitor)."""
+        cx, cy = self.x + self.W / 2, self.y + self.H / 2
+        kept = getattr(self, "area_kept", None)
+        if kept and time.time() < kept[0] and kept[1][0] <= cx < kept[1][2] and kept[1][1] <= cy < kept[1][3] + self.H:
+            return kept[2]
+        found = self.find_area(cx, cy)
+        self.area_kept = (time.time() + 1.0, area_at(cx, cy), found)
+        return found
+
+    def find_area(self, cx, cy):
+        l, t, r, b = area_at(cx, cy)
+        if monitor_at(r + 4, cy, False) or monitor_at(r + 4, b - 4, False):
+            r += 2 * self.W
+        if monitor_at(l - 5, cy, False) or monitor_at(l - 5, b - 4, False):
+            l -= 2 * self.W
+        return l, t, r, b
+
+    def frame_hwnd(self):
+        return user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+
+    def check_hiding(self, now):
+        main = self.friend_of or self
+        if main.user_hide_until and now >= main.user_hide_until:
+            main.user_hide_until = 0.0
+        why = "user" if main.user_hide_until else (
+            "full" if fullscreen_on(self.x + self.W / 2, self.y + self.H / 2) else None)
+        if why and not self.hidden_by:
+            self.hide(why)
+        elif not why and self.hidden_by:
+            self.unhide()
+        elif why:
+            self.hidden_by = why
+
+    def hide(self, why):
+        self.hidden_by = why
+        # the Windows call, not Tk's withdraw: deiconify would put a title bar back on the pet
+        user32.ShowWindow(self.frame_hwnd(), 0)
+        self.bubble.withdraw()
+        self.bubble_at, self.bubble_until = None, 0.0
+        for item in self.items:
+            item.destroy()
+        self.items, self.goal = [], None
+        self.release_cursor()
+        if self.state not in ("walk", "rest"):
+            self.state, self.vx, self.vy = "fall", 0, 0
+        if self.friend_of is None and self.confetti is not None and self.confetti.poll() is None:
+            self.confetti.kill()
+
+    def unhide(self):
+        self.hidden_by = None
+        self.win_at = None
+        user32.ShowWindow(self.frame_hwnd(), 4)  # SW_SHOWNOACTIVATE
+        self.root.attributes("-topmost", True)
+        if self.missed:
+            missed, self.missed = self.missed, []
+            text = "숨어 있는 동안: " + " / ".join(dict.fromkeys(missed))
+            self.root.after(800, lambda: self.say(text, 4 + 1.5 * len(missed), True))
+
+    def toast(self, text, seconds=6):
+        """A small note in the corner while the pet hides (a slideshow, a game): only for what matters."""
+        l, t, r, b = self.where()
+        win = tk.Toplevel(self.root)
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.attributes("-alpha", 0.92)
+        tk.Label(win, text="뭉치: " + text, bg="#2B2522", fg="#F4EDE8", font=("Malgun Gothic", 9),
+                 padx=8, pady=4).pack()
+        win.update_idletasks()
+        win.geometry(f"+{r - win.winfo_reqwidth() - 12}+{b - win.winfo_reqheight() - 12}")
+        win.after(int(seconds * 1000), win.destroy)
+
+    def hide_for(self, minutes):
+        self.user_hide_until = time.time() + minutes * 60
+        self.say(f"{minutes}분 동안 숨어 있을게요. 트레이 곰돌이를 누르면 나와요", 2.5, True)
+        self.root.after(2600, lambda: self.check_hiding(time.time()))
+
+    def tray_commands(self, hidden):
+        return [("뭉치 불러오기", "come"), ("다시 보이기" if hidden else "30분 숨기기", "show" if hidden else "hide"),
+                ("말 걸기", "talk"), ("-", None), ("메뉴 열기", "menu"), (f"업데이트 확인 (지금 v{VERSION})", "update"),
+                ("-", None), ("뭉치 보내기 (종료)", "quit")]
+
+    # ----- updates from GitHub -----
+
+    def check_update(self, by_hand=False):
+        if getattr(self, "updating", False):
+            return
+        self.updating = True
+        if by_hand:
+            self.say("새 버전이 있는지 볼게요…", 2, True)
+        import threading
+
+        def work():
+            self.update_result = (download_update(), by_hand)
+            self.updating = False
+        threading.Thread(target=work, daemon=True).start()
+
+    def poll_update(self, now):
+        if self.update_result is None:
+            if (now >= self.next_update_check and self.auto_update_var.get()
+                    and not getattr(self, "updating", False)):
+                self.next_update_check = now + 6 * 3600
+                self.check_update()
+            return
+        (status, new, notes), by_hand = self.update_result
+        self.update_result = None
+        if status == "latest":
+            if by_hand:
+                self.say(f"지금이 최신이에요 (v{VERSION})", 2.5, True)
+        elif status == "failed":
+            if by_hand:
+                self.say("업데이트를 확인하지 못했어요. 인터넷을 확인해 주세요", 3, True)
+            print("update failed:", notes, file=sys.stderr)
+        else:
+            self.say(f"새 버전 v{new}으로 바뀌어요!" + (f"\n{notes}" if notes else ""), 3, True)
+            self.root.after(3200, self.restart)
+
+    def restart(self):
+        """Start the new version, then leave: it waits until this one has gone."""
+        exe = sys.executable
+        if exe.lower().endswith("python.exe") and os.path.exists(exe[:-10] + "pythonw.exe"):
+            exe = exe[:-10] + "pythonw.exe"
+        subprocess.Popen([exe, os.path.join(HERE, "desktop_pet.pyw"), "--restart"], cwd=HERE,
+                         creationflags=0x00000008 | 0x00000200)  # detached, own group
+        self.quit()
+
+    def start_tray(self):
+        try:
+            self.tray = Tray(os.path.join(HERE, "bear.ico"), "뭉치 (클릭하면 불러와요)", self.tray_commands,
+                             lambda: bool(self.user_hide_until))
+        except Exception as ex:
+            print("tray failed:", ex, file=sys.stderr)
+
+    def poll_tray(self):
+        if self.tray is None:
+            return
+        import queue
+        try:
+            cmd = self.tray.queue.get_nowait()
+        except queue.Empty:
+            return
+        self.last_asked = time.time()
+        if cmd == "come":
+            self.user_hide_until = 0.0
+            for pet in (self, self.friend):
+                if pet is not None and pet.hidden_by == "user":
+                    pet.unhide()
+            if self.hidden_by:
+                return  # something is fullscreen here: stay hidden
+            pt = wt.POINT()
+            user32.GetCursorPos(ctypes.byref(pt))
+            l, t, r, b = area_at(pt.x, pt.y)  # come to the screen the person is using
+            self.x, self.y = r - self.W - 60, t
+            self.state, self.platform, self.vy, self.vx = "fall", None, 0, 0
+            self.say(random.choice(["여기 있어요!", "불렀어요?", "짠!"]), 2, True)
+        elif cmd == "hide":
+            self.hide_for(30)
+        elif cmd == "show":
+            self.user_hide_until = 0.0
+            self.check_hiding(time.time())
+        elif cmd == "talk":
+            self.open_ask()
+        elif cmd == "menu":
+            pt = wt.POINT()
+            user32.GetCursorPos(ctypes.byref(pt))
+            self.on_menu_at(pt.x, pt.y)
+        elif cmd == "update":
+            self.check_update(by_hand=True)
+        elif cmd == "quit":
+            self.quit()
+
+    # ----- useful things -----
+
+    def check_waiting(self, now):
+        """Claude has a question up for the person: come and say so, once at 10 s, again at 2 min."""
+        since = self.waiting_since
+        if not since:
+            return
+        waited = now - since / 1000
+        told_for, told_times = self.wait_told
+        if told_for != since:
+            told_times = 0
+        if waited >= 10 and told_times == 0 or waited >= 120 and told_times == 1:
+            self.wait_told = (since, told_times + 1)
+            what = f" ({self.waiting_tool})" if self.waiting_tool else ""
+            text = ("클로드가 허락을 기다려요!" if told_times == 0 else "클로드가 아직 기다리고 있어요…") + what
+            self.announce(text, "confused", urgent=True)
+
+    def check_deadlines(self, now):
+        lt = time.localtime(now)
+        today = time.strftime("%Y-%m-%d", lt)
+        tomorrow = time.strftime("%Y-%m-%d", time.localtime(now + 86400))
+        news, changed = [], False
+        for x in self.todos:
+            due = x.get("due")
+            if due == tomorrow and lt.tm_hour >= 18 and "eve" not in x["told"]:
+                x["told"].append("eve")
+                news.append(f"내일까지: {x['text']}")
+            elif due == today and lt.tm_hour >= 9 and "day" not in x["told"]:
+                x["told"] += ["eve", "day"]
+                news.append(f"오늘까지예요: {x['text']}")
+        if news:
+            save_settings(todos=self.todos)
+            self.announce(" / ".join(news), "star")
+
+    def check_reminders(self, now):
+        due = [r for r in self.reminders if r["at"] <= now]
+        if not due:
+            return
+        keep = [r for r in self.reminders if r["at"] > now]
+        for r in due:  # a repeating one goes round again
+            if r.get("repeat"):
+                keep.append(dict(r, at=next_repeat(r["repeat"], r["h"], r["m"], now)))
+        self.reminders = sorted(keep, key=lambda r: r["at"])
+        save_settings(reminders=self.reminders)
+        for i, r in enumerate(due):
+            late = now - r["at"] > 120 and not r.get("repeat")
+            what = r.get("text") or "알림 시간이에요!"
+            text = f"{'(놓친 알림) ' if late else ''}{what}"
+            self.root.after(i * 7000, lambda t=text: self.announce(f"알림: {t}", "star", urgent=True))
+
+    def check_battery(self):
+        class SPS(ctypes.Structure):
+            _fields_ = [("ac", ctypes.c_ubyte), ("flag", ctypes.c_ubyte), ("pct", ctypes.c_ubyte),
+                        ("saver", ctypes.c_ubyte), ("life", wt.DWORD), ("full", wt.DWORD)]
+        st = SPS()
+        if not kernel32.GetSystemPowerStatus(ctypes.byref(st)) or st.flag & 128 or st.pct > 100:
+            return  # no battery (a desktop) or unknown
+        if st.ac == 1:
+            self.battery_told = 100  # plugged in: start over
+            return
+        for level in (20, 10, 5):
+            if st.pct <= level < self.battery_told:
+                self.battery_told = level
+                self.announce(f"배터리가 {st.pct}% 남았어요. 충전기 꽂아 주세요!", "cry", urgent=level <= 10)
+                break
+
+    def log_focus(self, now):
+        mins = int(round((min(now, self.focus_until or now) - self.focus_started) / 60))
+        if mins <= 0 or not self.focus_started:
+            return
+        day = time.strftime("%Y-%m-%d", time.localtime(now))
+        self.focus_log[day] = self.focus_log.get(day, 0) + mins
+        keep = sorted(self.focus_log)[-60:]  # two months is plenty
+        self.focus_log = {d: self.focus_log[d] for d in keep}
+        save_settings(focus_log=self.focus_log)
+        self.focus_started = 0.0
+
+    def focus_report(self):
+        now = time.time()
+        lt = time.localtime(now)
+        today = self.focus_log.get(time.strftime("%Y-%m-%d", lt), 0)
+        if self.focus_kind == "focus" and self.focus_until and self.focus_started:
+            today_live = int((now - self.focus_started) / 60)
+        else:
+            today_live = 0
+        week = 0
+        for back in range(lt.tm_wday + 1):  # Monday to today
+            week += self.focus_log.get(time.strftime("%Y-%m-%d", time.localtime(now - back * 86400)), 0)
+        hm = lambda m: f"{m // 60}시간 {m % 60}분" if m >= 60 else f"{m}분"
+        live = f" (지금 {hm(today_live)}째 집중 중)" if today_live else ""
+        if today + week + today_live == 0:
+            return "아직 집중 기록이 없어요. '타이머 25'로 시작해 볼까요?"
+        return f"오늘 {hm(today)} · 이번 주 {hm(week)} 집중했어요{live}"
+
+    def add_reminder(self, at, what):
+        self.reminders = sorted(self.reminders + [{"at": at, "text": what}], key=lambda r: r["at"])
+        save_settings(reminders=self.reminders)
+        left = at - time.time()
+        if left < 60:
+            when = f"{max(1, int(round(left)))}초 뒤에"
+        elif left < 3600:
+            when = f"{int(round(left / 60))}분 뒤에"
+        else:
+            when = when_text(at) + "에"
+        self.say(f"{when} 알려 줄게요" + (f": {what}" if what else ""), 3.5, True)
+
+    def list_reminders(self):
+        if not self.reminders:
+            self.say("예약된 알림이 없어요", 2.5, True)
+            return
+        lines = [f"{i}. " + (f"[{repeat_name(r['repeat'])}] 다음 " if r.get("repeat") else "")
+                 + f"{when_text(r['at'])}  {r.get('text') or '알림'}" for i, r in enumerate(self.reminders[:8], 1)]
+        self.say("\n".join(["알림 목록"] + lines), 3 + 1.5 * len(lines), True)
+
+    def list_todos(self):
+        if not self.todos:
+            self.say("할 일이 없어요! '할 일 ○○'로 적어 둘 수 있어요", 3, True)
+            return
+        lines = [f"{i}. {x['text']}" + (f"  ({due_text(x['due'])})" if x.get("due") else "")
+                 for i, x in enumerate(self.todos[:10], 1)]
+        more = [f"… 그리고 {len(self.todos) - 10}개 더"] if len(self.todos) > 10 else []
+        self.say("\n".join(["할 일"] + lines + more), 3 + 1.5 * len(lines), True)
+
+    def open_target(self, name):
+        target = self.shortcuts.get(name) or DEFAULT_SHORTCUTS.get(name)
+        if target is None and re.match(r"^([a-zA-Z]:[\\/]|\\\\|https?://|www\.)", name):
+            target = name
+        if target is None:
+            close = [k for k in list(self.shortcuts) + list(DEFAULT_SHORTCUTS) if name in k or k in name]
+            target = (self.shortcuts.get(close[0]) or DEFAULT_SHORTCUTS.get(close[0])) if close else None
+        if target is None:
+            self.set_local("confused", 4, f"'{name}'은(는) 모르는 이름이에요. '바로가기 {name} 경로'로 알려 주세요")
+            return
+        if target.startswith("www."):
+            target = "https://" + target
+        try:
+            os.startfile(target)
+            self.set_local("happy", 2.5, random.choice(["열었어요!", "짠! 열었어요", "여기요~"]))
+        except OSError:
+            self.set_local("cry", 3.5, "열 수가 없어요… 경로를 확인해 주세요")
+
+    def ask_claude(self, question):
+        """Put the question on the clipboard and in Claude's prompt box; the person presses Enter."""
+        self.root.clipboard_clear()
+        self.root.clipboard_append(question)
+        self.root.update()
+        try:
+            open_claude()
+        except OSError:
+            self.say("클로드를 못 찾겠어요. 질문은 복사해 뒀어요 (Ctrl+V)", 3.5, True)
+            return
+
+        def paste(tries=0):
+            claude = claude_window()
+            if claude and user32.GetForegroundWindow() == claude:
+                for vk, up in ((0x11, 0), (0x56, 0), (0x56, 2), (0x11, 2)):  # Ctrl+V
+                    user32.keybd_event(vk, 0, up, 0)
+                self.say("클로드 입력창에 넣었어요. Enter만 누르세요!", 3.5, True)
+            elif tries < 8:
+                self.root.after(500, lambda: paste(tries + 1))
+            else:
+                self.say("질문을 복사해 뒀어요. 클로드에 붙여 넣으세요 (Ctrl+V)", 3.5, True)
+        self.root.after(700, paste)
+
+    def check_clock(self, now):
+        self.check_waiting(now)
+        self.check_reminders(now)
+        if now >= self.next_battery:
+            self.next_battery = now + 30
+            self.check_battery()
+            if idle_seconds() < 300:  # tell about deadlines when someone is there
+                self.check_deadlines(now)
+        if self.focus_until and now >= self.focus_until:
+            kind, self.focus_until = self.focus_kind, 0.0
+            if kind == "focus":
+                self.log_focus(now)
+                self.announce(f"{minutes_text(self.focus_min)} 끝! 수고했어요, {minutes_text(self.break_min)} 쉬어요", urgent=True)
+                self.focus_kind = None
+            else:
+                self.announce("쉬는 시간 끝! 다시 해 볼까요?", "star", urgent=True)
+                self.focus_kind = None
+        if self.dnd_until and self.dnd_until != math.inf and now >= self.dnd_until:
+            self.dnd_until = 0.0
+            save_settings(dnd_until=0)
+            self.set_local("happy", 3, "방해 금지 끝났어요!")
+        if self.dnd():
+            self.next_remind = max(self.next_remind, now + 600)
+            self.next_hour_check = max(self.next_hour_check, now + 60)
+            return
+        if self.remind_on.get() and now >= self.next_remind and not self.focus_until:
+            if idle_seconds() < 300:  # they are at the computer
+                self.announce(random.choice(REMINDERS), "star")
+                self.next_remind = now + REMIND_EVERY
+            else:
+                self.next_remind = now + 300
+        if now >= self.next_hour_check:
+            self.next_hour_check = now + 60
+            lt = time.localtime()
+            day, hour = lt.tm_yday, lt.tm_hour
+            if hour == 12 and (day, "lunch") not in self.greeted:
+                self.greeted.add((day, "lunch"))
+                self.say("점심시간이다! 맛있는 거 먹어요", 4)
+            elif hour == 18 and (day, "evening") not in self.greeted:
+                self.greeted.add((day, "evening"))
+                self.say("벌써 저녁이에요. 오늘도 수고했어요!", 4)
+            elif (hour >= 23 or hour < 5) and self.state == "walk" and self.mood() == "idle" \
+                    and random.random() < 0.15:
+                self.set_local("sleepy", 25, random.choice(["이제 자요…", "하암… 졸려요", "내일 해요 우리"]))
+
+    # ----- mood and speech -----
+
+    def mood(self):
+        if self.state == "held":
+            return "oops"
+        if self.state == "bite":
+            return "bite"
+        if self.state == "eat":
+            return "eat"
+        if self.state == "rush":
+            return "star"
+        if self.state in ("chase", "shove", "stomp", "hide"):
+            return "mischief"
+        if self.local_mood and time.time() < self.local_until:
+            return self.local_mood
+        self.local_mood = None
+        return self.file_mood
+
+    def set_local(self, mood, seconds, note=None):
+        self.local_mood, self.local_until = mood, time.time() + seconds
+        if note:
+            self.say(note)
+
+    def read_state(self):
+        try:
+            m = os.path.getmtime(STATE_FILE)
+            if m == self.state_mtime:
+                return
+            self.state_mtime = m
+            with open(STATE_FILE, encoding="utf-8") as f:
+                data = json.load(f)
+            self.file_mood = data.get("mood", "idle")
+            level = int(data.get("level", 1))
+            if (self.friend_of is None and getattr(self, "seen_level", None) is not None
+                    and level > self.seen_level and not self.dnd()):
+                self.root.after(500, lambda lv=level: self.start_party(f"레벨 {lv} 달성! 파티다~!"))
+            self.seen_level = level
+            self.level = level
+            done, took = data.get("doneAt"), data.get("took", 0)
+            if self.friend_of is None and done != self.last_done:
+                fresh = self.last_done is not None or (done and time.time() * 1000 - done < 30_000)
+                self.last_done = done
+                if done and fresh and took >= LONG_TURN:
+                    took = int(took)
+                    spent = f"{took // 60}분 {took % 60}초" if took >= 60 else f"{took}초"
+                    self.announce(f"클로드가 다 했어요! ({spent} 걸렸어요)")
+                    return
+            self.waiting_since, self.waiting_tool = data.get("waitingSince"), data.get("waitingTool") or ""
+            note = data.get("note", "")
+            if self.friend_of is not None:
+                return  # the friend mirrors the mood, the main pet does the talking
+            if note and note != self.last_note:
+                self.last_note = note
+                if time.time() >= getattr(self, "quiet_until", 0):
+                    self.say(note)
+        except (OSError, ValueError):
+            pass
+
+    def say(self, text, seconds=3.0, force=False):
+        if self.hidden_by:
+            return
+        if self.dnd() and not force:
+            now = time.time()
+            main = self.friend_of or self
+            asked = max(self.last_touch, self.last_asked, main.last_asked)
+            if now - asked > 15:  # it only answers when spoken to
+                return
+        self.bubble_label.config(text=text)
+        self.bubble_since = time.time()
+        self.bubble_until = time.time() + seconds
+        self.bubble.update_idletasks()  # measure once per text, not every frame
+        self.bubble_size = (self.bubble.winfo_reqwidth(), self.bubble.winfo_reqheight())
+        self.bubble_at = None
+        self.bubble.deiconify()
+        self.place_bubble()
+
+    def place_bubble(self):
+        bw, bh = self.bubble_size
+        at = (int(self.x + self.W / 2 - bw / 2), max(int(self.y) - bh + 2 * S, 0))
+        at = self.make_room(at, bw, bh)
+        if at != self.bubble_at:
+            self.bubble_at = at
+            self.bubble.geometry(f"+{at[0]}+{at[1]}")
+
+    def make_room(self, at, bw, bh):
+        """If the other pet's bubble is in the way, the newer bubble moves: to the side,
+        toward its own pet, or else up on top of the other one."""
+        x, y = at
+        now = time.time()
+        for o in self.others():
+            if o.bubble_at is None or now >= o.bubble_until or o.bubble_since > self.bubble_since:
+                continue  # no bubble there, or ours is older and keeps its place
+            ox, oy = o.bubble_at
+            ow, oh = o.bubble_size
+            gap = 4
+            if x + bw + gap <= ox or ox + ow + gap <= x or y + bh + gap <= oy or oy + oh + gap <= y:
+                continue  # not touching
+            mid = self.x + self.W / 2
+            side = ox + ow + gap if mid >= ox + ow / 2 else ox - bw - gap
+            l, t, r, b = self.where()
+            # to the side if the bubble still hangs over our own pet and stays on screen
+            if abs(side + bw / 2 - mid) <= bw / 2 + self.W / 3 and l <= side and side + bw <= r:
+                x = side
+            elif oy - bh - gap >= t:
+                y = oy - bh - gap
+            else:
+                y = oy + oh + gap
+        return (int(x), int(y))
+
+    # ----- touch -----
+
+    def on_press(self, e):
+        self.last_touch = time.time()
+        self.release_cursor()
+        self.press = (e.x_root, e.y_root, e.x_root - self.x, e.y_root - self.y, time.time())
+        self.trail = [(time.time(), e.x_root, e.y_root)]
+
+    def on_drag(self, e):
+        if not self.press:
+            return
+        px, py, ox, oy, _ = self.press
+        if self.state != "held" and abs(e.x_root - px) + abs(e.y_root - py) < 5:
+            return
+        if self.state != "held":
+            if self.mood() == "sleepy":
+                self.grumpy = "자는데 왜 깨워! 흥!"
+            self.state, self.platform = "held", None
+            self.say(random.choice(["으앗! 내려줘~", "어디 가는 거야?", "높다아…"]), 1.5)
+        self.x, self.y = e.x_root - ox, e.y_root - oy
+        self.trail = (self.trail + [(time.time(), e.x_root, e.y_root)])[-6:]
+
+    def on_release(self, e):
+        if self.state == "held":
+            t0, x0, y0 = self.trail[0]
+            frames = max(time.time() - t0, 0.016) * 1000 / FRAME_MS
+            self.vx = max(-45, min(45, (e.x_root - x0) / frames))
+            self.vy = max(-45, min(45, (e.y_root - y0) / frames))
+            self.state = "fall"
+            if abs(self.vx) + abs(self.vy) > 18:
+                now = time.time()
+                self.throws = [t for t in self.throws if now - t < 30] + [now]
+                if len(self.throws) >= 3:
+                    self.throws = []
+                    self.grumpy = random.choice(["그만 던져!! 흥!", "나 화났어!", "어지럽다고!!"])
+                else:
+                    self.say("우와아아~!", 1.5)
+        elif self.press and time.time() - self.press[4] < 0.35:
+            self.on_click()
+        self.press = None
+
+    def on_click(self):
+        now = time.time()
+        if self.state == "hide":
+            self.state = "fall"
+            self.vy, self.vx = -10, -self.dir * 4
+            self.set_local("party", 3, "들켰다! 헤헤")
+            return
+        self.clicks = [t for t in self.clicks if now - t < 1.5] + [now]
+        if len(self.clicks) >= 4:
+            self.clicks = []
+            self.tickles = [t for t in self.tickles if now - t < 15] + [now]
+            if len(self.tickles) >= 3:
+                self.tickles = []
+                self.set_local("angry", 3, random.choice(["아 진짜! 그만 간지럽혀!", "흥! 삐졌어", "으으으…!"]))
+                return
+            self.set_local("party", 3, random.choice(["간지러워! 크크크", "그만그만~ 히히", "꺄르르!"]))
+            if self.state in ("walk", "rest"):
+                self.state, self.vy, self.platform = "fall", -8, None
+        else:
+            self.pat()
+
+    def on_hover(self, e):
+        # rubbing: the cursor going back and forth over the pet
+        if self.state not in ("walk", "rest"):
+            return
+        if self.last_rub_x is not None:
+            d = e.x_root - self.last_rub_x
+            if abs(d) > 3:
+                sign = 1 if d > 0 else -1
+                if sign != self.last_rub_dir:
+                    now = time.time()
+                    self.rubs = [t for t in self.rubs if now - t < 1.5] + [now]
+                    self.last_rub_dir = sign
+                    self.last_touch = now
+                    if len(self.rubs) >= 6:
+                        self.rubs = []
+                        self.set_local("love", 3, random.choice(["기분 좋아~", "거기 거기!", "골골골…"]))
+        self.last_rub_x = e.x_root
+
+    def on_double(self, e):
+        """A double click: a hop, then what the person chose (Claude, the talk box, a snack…)."""
+        self.last_touch = time.time()
+        if self.state in ("walk", "rest"):
+            self.state, self.platform = "fall", None
+            self.vy, self.vx = -12, 0
+        choice = self.double_var.get() if hasattr(self, "double_var") else "auto"
+        if choice == "auto":
+            choice = "claude" if self.claude_here else "talk"
+        if choice == "talk":
+            self.root.after(150, self.open_ask)
+        elif choice == "snack":
+            self.snack()
+        elif choice == "claude":
+            self.call_claude()
+        else:
+            self.set_local("happy", 1.5, random.choice(["폴짝!", "점프~", "헤헤"]))
+
+    def call_claude(self):
+        if not has_claude():
+            self.claude_here = False
+            self.set_local("confused", 3.5, "클로드가 이 컴퓨터에 없어요. 더블클릭은 말 걸기로 할게요")
+            return
+        try:
+            shown = open_claude()
+        except OSError as ex:
+            print("open claude failed:", ex, file=sys.stderr)
+            self.set_local("cry", 2.5, "클로드를 못 찾겠어요…")
+            return
+        self.set_local("star", 2.5, random.choice(["클로드 불러왔어요!", "짠! 클로드예요", "같이 일하자!"])
+                       if shown else "클로드 깨우는 중…")
+
+    def on_menu(self, e):
+        self.release_cursor()
+        self.last_asked = time.time()
+        main = self.friend_of or self
+        try:
+            main.timer_menu.entryconfig(0, label=f"집중 시작 ({minutes_text(main.focus_min)})")
+        except (tk.TclError, AttributeError):
+            pass
+        try:
+            idx = main.menu.index("end")
+            for i in range(idx + 1):
+                if main.menu.type(i) == "cascade" and main.menu.entrycget(i, "menu") == str(main.dnd_menu):
+                    main.menu.entryconfig(i, label=main.dnd_label())
+        except tk.TclError:
+            pass
+        if self.friend_of is None:
+            try:
+                shown = HOTKEYS[self.hotkey][0]
+                self.menu.entryconfig(0, label="말 걸기…" + (f" ({shown})" if HOTKEYS[self.hotkey][1] else ""))
+            except tk.TclError:
+                pass
+        self.menu.tk_popup(e.x_root, e.y_root)
+
+    def on_menu_at(self, x, y):
+        class Spot:
+            x_root, y_root = x, y
+        self.on_menu(Spot())
+
+    def pat(self):
+        self.set_local("love", 2.5, random.choice(["헤헤", "좋아요~", "♥", "더 쓰다듬어 줘"]))
+        if not self.soften():
+            self.maybe_jealous()
+
+    def soften(self):
+        if self.sulk is not None:
+            t = min(self.sulk["until"], time.time() + 2.5)
+            self.sulk["until"] = t
+            o = self.sulk["with"]
+            if o.sulk is not None:
+                o.sulk["until"] = t
+            self.root.after(900, lambda: self.say("…조금 풀렸어", 1.6))
+            return True
+        return False
+
+    def maybe_jealous(self):
+        for o in self.others():
+            if o.free() and not self.dnd() and random.random() < 0.5:
+                o.play = {"kind": "jealous", "partner": self, "phase": "go", "until": time.time() + 8}
+
+    def drop_item(self, kind, seconds, on_click=None):
+        """Drop a thing from the top of the screen a little way off, and go after it."""
+        if self.goal:
+            self.goal.destroy()
+        l, t, r, b = self.where()
+        side = random.choice([-1, 1])
+        x = self.x + self.W / 2 + side * random.uniform(120, 320)
+        if not l + 20 < x < r - 40:
+            x = self.x + self.W / 2 - side * random.uniform(120, 320)
+        item = Item(self.root, kind, max(l, min(r - 30, x)), t, on_click)
+        self.items.append(item)
+        self.goal, self.goal_until = item, time.time() + seconds
+        for other in self.others():
+            if other.state in ("walk", "rest", "fall"):
+                other.goal, other.goal_until, other.kicks = item, time.time() + seconds, 0
+        self.last_touch = time.time()
+        if self.state in ("climb", "hang", "rest"):
+            self.state, self.vy = "fall", 0
+        return item
+
+    def snack(self):
+        self.drop_item(random.choice(["honey", "cookie", "apple"]), 30)
+        self.set_local("star", 2, random.choice(["앗! 간식이다!", "냄새 난다… 킁킁", "내 거다!"]))
+
+    def play_ball(self):
+        self.drop_item("ball", 45, self.poke_ball)
+        self.kicks = 0
+        self.set_local("star", 2, random.choice(["공놀이 하자!", "공이다~!", "던져 줘서 고마워!"]))
+
+    def poke_ball(self, ball):
+        ball.vx, ball.vy = random.uniform(-9, 9), -random.uniform(12, 18)
+        self.last_touch = time.time()
+        if self.goal is ball:
+            self.say(random.choice(["내 공!", "기다려~!", "어디 가!"]), 1)
+
+    def seek_goal(self, now, l, r, b):
+        item = self.goal
+        if not item.alive and item.kind != "ball" and getattr(item, "eaten_by", None) not in (None, self):
+            self.goal = None
+            winner = item.eaten_by
+            if winner.state == "eat" and self.sulk is None and random.random() < 0.6:
+                self.play = {"kind": "share", "partner": winner, "phase": "go", "until": now + 6}
+                self.say(random.choice(["한 입만~", "나도 줘!"]), 1.2)
+            else:
+                self.set_local("cry", 2.5, random.choice(["내 거였는데…", "한 입만 주지…", "치사해!"]))
+            return
+        if not item.alive or now > self.goal_until:
+            if item.kind == "ball":
+                self.set_local("happy", 2.5, random.choice(["재밌었다!", "공놀이 최고!", "헥헥… 또 하자"]))
+                self.root.after(1500, item.destroy)
+            else:
+                self.set_local("meh", 2.5, "안 먹을래…")
+                item.destroy()
+            self.goal = None
+            return
+        cx, ix = self.x + self.W / 2, item.x + item.size / 2
+        d = ix - cx
+        if item.kind == "ball" and self.give_way(item, cx, ix, l, r):
+            return
+        reach = self.W * 0.3 + item.size / 2
+        if abs(d) > reach:
+            self.dir = 1 if d > 0 else -1
+            self.x = max(l, min(r - self.W, self.x + self.dir * (5.0 if item.kind == "ball" else 3.6)))
+            if self.tick % 5 == 0:
+                self.step += 1
+            return
+        if self.platform is not None:  # it is down there: jump
+            self.platform, self.state, self.vy, self.vx = None, "fall", -6, self.dir * 2
+            self.say("뛰어내린다~!", 1)
+            return
+        if item.kind == "ball":
+            if item.y > b - item.size * 3 and now - self.last_kick > 0.6:
+                self.last_kick = now
+                self.kicks += 1
+                pal = next((o for o in self.others() if o.goal is item), None)
+                if pal is not None:  # pass it to the friend, a gentler kick
+                    to = (pal.x + pal.W / 2) - (item.x + item.size / 2)
+                    item.vx = (1 if to > 0 else -1) * min(14, max(6, abs(to) / 22))
+                    item.vy = -random.uniform(8, 12)
+                    words = ["패스~!", "받아!", "너한테 간다~"]
+                else:
+                    item.vx = self.dir * random.uniform(9, 16)
+                    item.vy = -random.uniform(10, 18)
+                    words = ["뻥!", "슛~!", "받아라!", "얍!"]
+                self.set_local("star", 1)
+                self.say(random.choice(words), 0.8)
+                if self.kicks >= 8:
+                    self.goal_until = now
+        elif item.resting:
+            item.eaten_by = self
+            item.destroy()
+            self.goal = None
+            self.state, self.state_until = "eat", now + 2.6
+            self.say(random.choice(["냠냠냠…", "우물우물…", "앙!"]), 2)
+
+    def give_way(self, item, cx, ix, l, r):
+        """Two pets after one ball: the one nearer the ball plays it, the other keeps a body
+        apart on its own side and waits for the pass. True while it is waiting."""
+        pal = next((o for o in self.others() if o.goal is item and o.state == "walk"), None)
+        if pal is None:
+            return False
+        pc = pal.x + pal.W / 2
+        if abs(ix - pc) > abs(ix - cx) or (abs(ix - pc) == abs(ix - cx) and self.friend_of is None):
+            return False  # nearer the ball (or a tie, the main pet): it is our turn
+        gap = (self.W + pal.W) / 2 * 1.15
+        side = 1 if cx > pc else -1 if cx < pc else (1 if ix < pc else -1)
+        want = pc + side * gap
+        want = max(l + self.W / 2, min(r - self.W / 2, want))
+        if abs(want - cx) > 6:
+            self.dir = 1 if want > cx else -1
+            self.x = max(l, min(r - self.W, self.x + self.dir * 4.2))
+            if self.tick % 5 == 0:
+                self.step += 1
+        else:
+            self.dir = 1 if ix > cx else -1  # watch the ball
+        return True
+
+    def antic(self, kind=None):
+        """Something to do when it stops for a moment."""
+        kind = kind or random.choice(["sneeze", "dance", "confused", "yawn", "look"])
+        if self.state not in ("walk", "rest"):
+            return
+        self.pause = max(self.pause, 80)
+        if kind == "sneeze":
+            self.set_local("sneeze", 1.3, "에… 에에…")
+            self.root.after(1300, self.sneeze)
+        elif kind == "dance":
+            self.pause = 120
+            self.set_local("star", 3.6, random.choice(["♪ 룰루~", "둠칫둠칫", "신난다~!"]))
+        elif kind == "confused":
+            self.set_local("confused", 2.5, random.choice(["어라? 여기 어디지?", "뭐 하려고 했더라…", "음…?"]))
+        elif kind == "yawn":
+            self.set_local("meh", 2.5, random.choice(["하암~", "심심해…", "뭐 재밌는 거 없나"]))
+
+    def sneeze(self):
+        if self.state in ("walk", "rest"):
+            self.state, self.platform = "fall", None
+            self.vy, self.vx = -7, -self.dir * 3
+        self.say("에취!", 1.2)
+
+    def follow(self):
+        self.state, self.platform = "follow", None
+        self.state_until = time.time() + 60  # only a safety net: it runs until it gets there
+        self.say("기다려~!", 1.5)
+
+    def give_back(self):
+        while self.shoved:
+            hwnd = self.shoved.pop()
+            if user32.IsWindow(hwnd):
+                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                self.say("미안… 돌려줄게", 2)
+                return
+        self.say("돌려줄 창이 없는데?", 2)
+
+    # ----- skins -----
+
+    def fill_skin_menu(self):
+        m = self.skin_menu
+        m.delete(0, "end")
+        for name in skin_files():
+            mark = "● " if name == self.skin_name else ""
+            tag = " (기본)" if name == DEFAULT_SKIN else ""
+            m.add_command(label=mark + name[:-4] + tag, command=lambda n=name: self.set_skin(n))
+        m.add_separator()
+        m.add_command(label="스킨 폴더 열기", command=lambda: os.startfile(SKIN_DIR))
+
+    def set_skin(self, name, quiet=False):
+        if name is None:
+            self.skin, self.skin_name = None, None
+            self.W, self.H, self.FOOT = DEFAULT_SIZE
+        else:
+            try:
+                skin = load_skin_set(name)
+            except Exception as ex:
+                if not quiet:
+                    self.say(f"그림을 못 읽었어요: {ex}", 4)
+                return
+            self.skin, self.skin_name = skin, name
+            self.W, self.H = skin["w"], skin["h"] + SKIN_TOP
+            self.FOOT = self.H
+        self.canvas.config(width=self.W, height=self.H)
+        if self.friend_of is None:
+            save_settings(skin=self.skin_name, look=self.skin["look"] if self.skin else None)
+        if not quiet:
+            self.say("변신!" if name else "원래대로!", 2)
+            self.state, self.platform, self.vy = "fall", None, -6
+
+    def quit(self):
+        if self.tray is not None:
+            self.tray.stop()
+        self.release_cursor()
+        self.close_ask()
+        if self.confetti is not None and self.confetti.poll() is None:
+            self.confetti.kill()
+        if self.friend is not None:
+            self.friend.destroy()
+        self.root.destroy()
+
+    # ----- pranks -----
+
+    def start_prank(self, kind=None):
+        if self.state in ("held", "bite", "chase", "shove", "stomp", "hide"):
+            return
+        kind = kind or random.choice(["bite", "bite", "shove", "stomp", "stomp", "hide"])
+        now = time.time()
+        if kind == "bite":
+            cx, cy = cursor()
+            l, t, r, b = self.where()
+            if not (l <= cx <= r and t <= cy <= b):
+                return
+            self.state, self.platform = "chase", None
+            self.state_until = now + 4
+            self.say(random.choice(["저 화살표 맛있겠다…", "냠냠할 시간!", "히히 잡았다~?"]), 2)
+        elif kind in ("shove", "stomp"):
+            hwnd = user32.GetForegroundWindow()
+            if not usable(hwnd):
+                wins = app_windows()
+                hwnd = wins[0] if wins else None
+            if not hwnd:
+                return
+            self.target = hwnd
+            self.state, self.platform = kind, None
+            self.state_until = now + 5
+            self.prank_phase = "go"
+        elif kind == "hide":
+            l, t, r, b = self.where()
+            self.dir = -1 if self.x < (l + r) / 2 else 1
+            self.state = "hide"
+            self.prank_phase = "go"
+            self.state_until = now + 25
+            self.say("숨어야지~", 1.5)
+
+    def release_cursor(self):
+        if self.state == "bite":
+            self.state, self.platform = "fall", None
+            self.bitten_at = None
+
+    def mouth(self):
+        mx = self.x + (0.8 if self.dir > 0 else 0.2) * self.W
+        return int(mx), int(self.y + self.FOOT * 0.72)
+
+    def fly_to(self, tx, ty, speed):
+        dx, dy = tx - self.x, ty - self.y
+        d = math.hypot(dx, dy)
+        if d <= speed:
+            self.x, self.y = tx, ty
+            return True
+        self.x += dx / d * speed
+        self.y += dy / d * speed
+        if abs(dx) > 2:
+            self.dir = 1 if dx > 0 else -1
+        if self.tick % 3 == 0:
+            self.step += 1
+        return False
+
+    def run_prank(self, now):
+        l, t, r, b = self.where()
+        if self.state == "chase":
+            cx, cy = cursor()
+            mx_off = (0.8 if self.dir > 0 else 0.2) * self.W
+            if self.fly_to(cx - mx_off, cy - self.FOOT * 0.72, 26):
+                self.state = "bite"
+                self.state_until = now + random.uniform(2.0, 3.2)
+                self.dir = random.choice([-1, 1])
+                self.vy = 0
+                self.bitten_at = None
+                self.say(random.choice(["앙! 물었다!", "내 거야~!", "냠!"]), 2)
+            elif now > self.state_until:
+                self.state = "fall"
+                self.say("칫, 너무 빨라", 2)
+        elif self.state == "bite":
+            if self.bitten_at:
+                cx, cy = cursor()
+                if math.hypot(cx - self.bitten_at[0], cy - self.bitten_at[1]) > 60:
+                    self.state, self.bitten_at = "fall", None
+                    self.set_local("oops", 2, "앗! 뺏겼다…")
+                    return
+            self.x += self.dir * 16
+            self.y += math.sin(self.tick / 3) * 6
+            if self.x < l or self.x > r - self.W:
+                self.dir = -self.dir
+                self.x = max(l, min(r - self.W, self.x))
+            self.y = max(t, min(b - self.FOOT, self.y))
+            if self.tick % 2 == 0:
+                self.step += 1
+            mx, my = self.mouth()
+            user32.SetCursorPos(mx, my)
+            self.bitten_at = (mx, my)
+            if now > self.state_until:
+                self.state, self.bitten_at = "fall", None
+                self.set_local("mischief", 2.5, random.choice(["퉤! 돌려줄게 히히", "재밌었다~", "다음엔 안 놔줄 거야"]))
+        elif self.state in ("shove", "stomp"):
+            rect = window_rect(self.target) if user32.IsWindow(self.target) else None
+            if rect is None or user32.IsIconic(self.target):
+                self.state = "fall"
+                return
+            wl, wt_, wr, wb = rect
+            top_y = max(t, wt_) - self.FOOT
+            if self.prank_phase == "go":
+                if self.fly_to(wl + (wr - wl) / 2 - self.W / 2, top_y, 30):
+                    self.prank_phase = "act"
+                    self.state_until = now + (1.2 if self.state == "shove" else 1.8)
+                    self.say("영차! 영차!" if self.state == "shove" else "쿵! 쿵! 쿵!", 2)
+                    self.shake_origin = rect if not user32.IsZoomed(self.target) else None
+                elif now > self.state_until:
+                    self.state = "fall"
+                return
+            # act: jump up and down on the title bar, shaking the window
+            self.y = top_y - abs(math.sin(self.tick / 2)) * 4 * S
+            if self.tick % 4 == 0:
+                self.step += 1
+            if self.shake_origin:
+                ol, ot, _, _ = self.shake_origin
+                jig = 8 if (self.tick // 2) % 2 else -8
+                user32.SetWindowPos(self.target, 0, ol + jig, ot + (jig // 2), 0, 0, 0x1 | 0x4 | 0x10)
+            if now > self.state_until:
+                if self.shake_origin:
+                    ol, ot, _, _ = self.shake_origin
+                    user32.SetWindowPos(self.target, 0, ol, ot, 0, 0, 0x1 | 0x4 | 0x10)
+                if self.state == "shove":
+                    user32.ShowWindow(self.target, 6)  # SW_MINIMIZE
+                    self.shoved = (self.shoved + [self.target])[-10:]
+                    self.set_local("party", 3, "히히 내려버렸다~ (메뉴: 창 돌려놔)")
+                else:
+                    self.set_local("happy", 2, "재밌다!")
+                self.state, self.vy, self.vx = "fall", -8, self.dir * 3
+        elif self.state == "hide":
+            floor = b - self.FOOT
+            edge = (l - self.W * 0.62) if self.dir < 0 else (r - self.W * 0.38)
+            if self.prank_phase == "go":
+                self.y = floor
+                self.x += self.dir * 6
+                if self.tick % 3 == 0:
+                    self.step += 1
+                if (self.dir < 0 and self.x <= edge) or (self.dir > 0 and self.x >= edge):
+                    self.x = edge
+                    self.dir = -self.dir  # peek back at the screen
+                    self.prank_phase = "wait"
+            elif now > self.state_until:
+                self.state = "walk"
+                self.x = max(l, min(r - self.W, self.x))
+                self.say("아무도 안 찾네… 심심해", 2.5)
+
+    # ----- physics -----
+
+    def refresh_platforms(self):
+        plats = []
+        for hwnd in app_windows():
+            rect = window_rect(hwnd)
+            if rect and not user32.IsZoomed(hwnd):
+                plats.append((hwnd, rect))
+        self.platforms = plats
+
+    def loop(self):
+        if not getattr(self, "alive", True):
+            return
+        try:
+            self.step_world()
+        except Exception as ex:  # keep the pet alive whatever happens
+            print("tick failed:", ex, file=sys.stderr)
+            self.state = "fall"
+        # keep an even beat: aim at the next frame's time, not "30 ms from now"
+        now = time.perf_counter()
+        self.next_frame += FRAME_MS / 1000
+        if self.next_frame < now - 0.1:  # fell far behind (sleep, a stall): start over
+            self.next_frame = now
+        self.root.after(max(1, round((self.next_frame - now) * 1000)), self.loop)
+
+    def step_world(self):
+        self.tick += 1
+        now = time.time()
+        if self.friend_of is None and self.tick % 2 == 0:
+            self.poll_hotkey()
+        if self.friend_of is None and self.tick % 3 == 0:
+            self.poll_tray()
+            self.poll_update(now)
+        if self.tick % 15 == 0:
+            self.check_hiding(now)
+        if self.hidden_by:
+            if self.friend_of is None:
+                self.check_clock(now)  # timers and reminders keep going while it hides
+            return
+        l, t, r, b = self.area()
+        floor = b - self.FOOT
+        if self.tick % 15 == 0:
+            self.read_state()
+        if self.tick % 17 == 0:
+            self.refresh_platforms()
+        if self.tick % 1000 == 0 and self.skin_name and self.skin                 and time_look(self.skin_name)[:-4] != self.skin["look"]:
+            self.set_skin(self.skin_name, quiet=True)
+            when = self.skin["look"].rsplit("@", 1)[-1]
+            self.set_local("star", 3, {"아침": "아침이다! 까망이로 변신", "점심": "점심이다! 갈색으로 변신",
+                                       "저녁": "저녁이다! 하양이로 변신"}.get(when, "변신!"))
+        for item in list(self.items):
+            if item.alive:
+                item.step(*area_at(item.x + item.size / 2, item.y + item.size / 2))
+            else:
+                self.items.remove(item)
+        if self.friend_of is None:
+            self.check_clock(now)
+            friend = self.friend
+            if (friend is not None and not self.dnd() and now > self.next_tag and self.free() and friend.free()
+                    and self.platform is None and friend.platform is None and self.mood() == "idle"):
+                self.next_tag = now + random.uniform(20, 45)
+                hour = time.localtime().tm_hour
+                if hour >= 23 or hour < 5 or now - self.last_touch > 1800:
+                    kinds = ["nap", "nap", "chat", "boop"]
+                else:
+                    kinds = ["tag", "tag", "boop", "chat", "chat", "dance", "leap", "fight"]
+                kind = random.choice(kinds)
+                if kind == "tag":
+                    pair = [self, friend]
+                    random.shuffle(pair)
+                    self.start_tag(*pair)
+                else:
+                    self.start_play(kind, random.choice([self, friend]))
+        if (self.friend_of is None and not self.dnd() and now - self.last_touch > 600 and now > self.next_lonely
+                and self.state == "walk" and not self.goal and self.mood() == "idle" and not self.focus_until):
+            self.next_lonely = now + 600
+            self.set_local("cry", 4, random.choice(["심심해… 놀아줘", "나 여기 있어요…", "훌쩍…"]))
+        if (self.pranks_on.get() and now > self.next_prank and self.state == "walk"
+                and not self.goal and not self.focus_until and not self.dnd() and self.mood() not in ("sleepy",)):
+            self.next_prank = now + random.uniform(*PRANK_EVERY)
+            self.start_prank()
+
+        if self.state in ("chase", "bite", "shove", "stomp", "hide"):
+            self.run_prank(now)
+        elif self.state == "rush":
+            self.run_rush(now)
+        elif self.state == "follow":
+            cx, cy = cursor()
+            tx, ty = cx - self.W / 2, cy + 10
+            far = math.hypot(tx - self.x, ty - self.y)
+            # the farther behind, the faster it runs, so a moving cursor can be caught
+            if self.fly_to(tx, ty, min(60, max(18, far * 0.2))):
+                self.state = "fall"
+                self.set_local("happy", 2, "도착!")
+            elif now > self.state_until:
+                self.state = "fall"
+                self.set_local("meh", 2.5, "헥헥… 너무 빨라요, 못 따라가겠어요")
+        elif self.state == "fall":
+            prev_foot = self.y + self.FOOT
+            self.vy = min(self.vy + GRAVITY, 40)
+            self.x += self.vx
+            self.y += self.vy
+            if self.x < l:
+                self.x, self.vx = l, abs(self.vx) * 0.7
+            if self.x > r - self.W:
+                self.x, self.vx = r - self.W, -abs(self.vx) * 0.7
+            if self.y < t - self.H:
+                self.y, self.vy = t - self.H, max(self.vy, 0)
+            # land on a window's top edge
+            if self.vy > 0:
+                cx = self.x + self.W / 2
+                for hwnd, (wl, wt_, wr, wb) in self.platforms:
+                    if wl + 10 < cx < wr - 10 and prev_foot <= wt_ <= self.y + self.FOOT and wt_ > t + 20:
+                        self.y = wt_ - self.FOOT
+                        self.land(hwnd)
+                        break
+            if self.state == "fall" and self.y >= floor:
+                self.y = floor
+                self.land(None)
+        elif self.state == "rest":
+            self.stick_to_platform(floor)
+            if now > self.state_until:
+                self.state = "walk"
+        elif self.state == "eat":
+            self.stick_to_platform(floor)
+            if now > self.state_until:
+                self.state = "walk"
+                self.set_local("happy", 2.5, random.choice(["꿀맛!", "배부르다~", "또 줘!", "맛있었어요!"]))
+        elif self.state == "walk":
+            self.stick_to_platform(floor)
+            if self.state != "walk":
+                pass
+            elif self.goal:
+                self.seek_goal(now, l, r, b)
+            elif self.sulk is not None:
+                self.run_sulk(now, l, r)
+            elif self.play is not None:
+                self.run_play(now, l, r)
+            elif self.tag_target is not None:
+                self.do_tag(now, l, r)
+            elif now < self.flee_until:
+                self.flee(now, l, r)
+            else:
+                pace = PACE.get(self.mood(), 0)
+                if self.pause > 0:
+                    self.pause -= 1
+                    if self.mood() in ("star", "party") and self.partying() or self.mood() == "star":
+                        if self.pause % 45 == 0 and self.partying():
+                            self.hop(-7)
+                        if self.pause % 14 == 0:
+                            self.dir = -self.dir  # dancing
+                    elif self.pause % 20 == 0:
+                        mx, my = cursor()
+                        if abs(mx - self.x - self.W / 2) < 400 and abs(my - self.y) < 300:
+                            self.dir = 1 if mx > self.x + self.W / 2 else -1  # look at the cursor
+                        elif random.random() < 0.5:
+                            self.dir = -self.dir  # look around
+                elif pace:
+                    for o in self.others():
+                        if (o.state == "walk" and o.play is None and abs((o.x + o.W / 2) - (self.x + self.W / 2))
+                                < (self.W + o.W) / 4 and self.tick % 10 == 0):
+                            self.dir = 1 if self.x + self.W / 2 >= o.x + o.W / 2 else -1  # step apart
+                    if random.random() < 0.006:
+                        self.pause = random.randint(40, 120)
+                        if random.random() < 0.45 and not self.dnd():
+                            self.antic()
+                    elif random.random() < 0.004:
+                        self.dir = -self.dir
+                    self.x += self.dir * pace
+                    if self.tick % 6 == 0:
+                        self.step += 1
+                    self.walk_edges(l, r)
+        elif self.state == "climb":
+            self.y -= 2.5
+            if self.tick % 5 == 0:
+                self.step += 1
+            if self.y <= self.climb_to:
+                self.state = "hang"
+                self.state_until = now + random.uniform(1.5, 3.5)
+                self.say(random.choice(["높다~!", "여기 경치 좋다", "떨어질 것 같아…"]), 2)
+        elif self.state == "hang":
+            if now > self.state_until:
+                self.state = "fall"
+                self.vx = -self.dir * 5
+                self.vy = -4
+                self.dir = -self.dir
+                self.say("뛰어내린다~!", 1.5)
+
+        self.draw()
+        at = (self.W, self.H, int(self.x), int(self.y))
+        if at != self.win_at:  # move the window only when it moved
+            self.root.geometry(f"{self.W}x{self.H}+{at[2]}+{at[3]}" if self.win_at is None or self.win_at[:2] != at[:2]
+                               else f"+{at[2]}+{at[3]}")
+            self.win_at = at
+        if now < self.bubble_until:
+            self.place_bubble()
+        elif self.bubble_at is not None:  # hide it once, not every frame
+            self.bubble.withdraw()
+            self.bubble_at = None
+
+    def land(self, hwnd):
+        cross = self.local_mood == "angry" and time.time() < self.local_until
+        if self.vy > 14:
+            self.vy *= -0.45
+            self.vx *= 0.7
+            if self.grumpy and not cross:
+                self.set_local("angry", 3.5, self.grumpy)
+            elif not cross:
+                self.set_local("dizzy", 2.5, random.choice(["어지러워…", "아야야…", "별이 보여…"]))
+            return
+        if self.grumpy:
+            if not cross:
+                self.set_local("angry", 3.5, self.grumpy)
+            self.grumpy = None
+        self.vy, self.vx = 0, 0
+        self.state = "rest"
+        self.state_until = time.time() + 0.5
+        self.platform = hwnd
+        if hwnd and random.random() < 0.3:
+            self.say(random.choice(["여기 올라왔다!", "창문 위 산책~", "높은 데 좋아"]), 2)
+
+    def stick_to_platform(self, floor):
+        if self.platform is None:
+            self.y = floor
+            return
+        rect = window_rect(self.platform) if user32.IsWindow(self.platform) else None
+        if (rect is None or user32.IsIconic(self.platform) or not user32.IsWindowVisible(self.platform)
+                or user32.IsZoomed(self.platform)):
+            self.platform, self.state, self.vy = None, "fall", 0
+            self.say("어? 바닥이 사라졌어!", 1.5)
+            return
+        wl, wt_, wr, wb = rect
+        self.y = wt_ - self.FOOT  # ride the window when it moves
+        cx = self.x + self.W / 2
+        if cx < wl or cx > wr:  # walked off the edge
+            self.platform, self.state = None, "fall"
+            self.vx, self.vy = self.dir * 2, -3
+
+    def walk_edges(self, l, r):
+        if self.x <= l or self.x >= r - self.W:
+            self.x = max(l, min(r - self.W, self.x))
+            if self.platform is None and not self.dnd() and random.random() < 0.35:
+                _, t, _, b = self.where()
+                self.state = "climb"
+                self.climb_to = random.uniform(t + 40, b - self.FOOT - 200)
+            else:
+                self.dir = -self.dir
+
+    def draw(self):
+        mood = self.mood()
+        arms_up = self.state in ("held", "climb", "hang", "follow") or mood == "party"
+        dangling = self.state in ("held", "hang", "chase", "follow")
+        blink = (self.tick % 120) < 4
+        hop = mood in ("happy", "party", "love", "star") and (self.tick // 8) % 2 == 0 and self.state == "walk"
+        dy = -1 if hop else 0
+        flip = self.dir < 0
+        if not self.skin:
+            self.canvas.delete("all")
+            self.last_drawn = None
+        if self.skin:
+            look = "held" if self.state == "held" and "held" in self.skin["moods"] else mood
+            pic = self.skin["moods"].get(look)
+            frames = (pic or self.skin)["left" if flip else "right"]
+            walking = self.state == "walk" and (self.goal is not None or self.tag_target is not None
+                                                or (self.play is not None and self.play["phase"] == "go")
+                                                or (self.sulk is not None and getattr(self, "sulk_walking", False))
+                                                or time.time() < self.flee_until
+                                                or (self.pause == 0 and PACE.get(mood, 0)))
+            moving = (walking or self.state in ("chase", "bite", "follow", "climb", "hide", "rush")) and len(frames) > 1
+            frame = frames[1 + self.step % (len(frames) - 1)] if moving else frames[0]
+            if look == "eat" and pic:
+                frame = frames[(self.tick // 6) % len(frames)]  # chewing
+            bounce = 0
+            if len(frames) == 1 and self.state == "walk" and PACE.get(mood, 0):
+                bounce = -2 * SKIN_ZOOM if self.step % 2 else 0
+            if hop:
+                bounce -= 2 * SKIN_ZOOM
+            if self.state in ("walk", "rest") and not moving and bounce == 0:
+                bounce = -SKIN_ZOOM if (self.tick // 25) % 2 else 0  # breathing
+            if self.state == "held":
+                bounce = SKIN_ZOOM if (self.tick // 3) % 2 else -SKIN_ZOOM
+            cheeks = self.skin["cheeks"]
+            if flip:
+                cheeks = [(1 - cx, cy) for cx, cy in cheeks]
+            marks = tuple(skin_marks(mood, self.tick, self.W, self.skin["h"], SKIN_TOP, bounce,
+                                     cheeks, pic is not None))
+            hat = None
+            if self.partying():
+                hx, hy = self.skin.get("head", (0.5, 0))
+                hat = ((1 - hx if flip else hx) * self.W, SKIN_TOP + bounce + hy + 2, (self.tick // 14) % 2, self.hat)
+            # most frames look exactly like the last one (resting, breathing between beats):
+            # then leave the canvas alone instead of clearing and drawing it again
+            look_now = (id(frame), bounce, marks, hat, self.W, self.H)
+            if look_now == getattr(self, "last_drawn", None):
+                return
+            self.last_drawn = look_now
+            self.canvas.delete("all")
+            self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
+            for x, y, w, h, color in marks:
+                self.canvas.create_rectangle(x, y, x + w, y + h, fill=color, width=0)
+            if hat:
+                self.party_hat(hat[0], hat[1])
+            return
+        for x, y, w, h, color in body(self.step, arms_up, dangling) + face(mood, blink):
+            if flip:
+                x = GW - x - w
+            self.rect(x, y + dy, w, h, color)
+        for x, y, w, h, color in extras(mood, self.level, self.tick):
+            self.rect(x, y + dy, w, h, color)
+
+    def party_hat(self, cx, base):
+        """A striped cone sitting on the head, with a pompom; leans with the beat."""
+        u = 3  # screen pixels per hat pixel
+        lean = u if (self.tick // 14) % 2 else -u
+        main, stripe = self.hat
+        rows = 6
+        for j in range(rows):  # top row j=0 is the narrowest
+            half = (j + 1) // 2 + (1 if j == rows - 1 else 0)
+            y = base - (rows - j) * u
+            x0 = cx - half * u - u / 2 + lean * (rows - j) / rows
+            for i in range(2 * half + 1):
+                col = stripe if (i + j) % 3 == 0 else main
+                self.canvas.create_rectangle(x0 + i * u, y, x0 + (i + 1) * u, y + u, fill=col, width=0)
+        top = base - rows * u - u
+        self.canvas.create_rectangle(cx - u / 2 + lean - u / 2, top - u / 2, cx + u + lean - u / 2, top + u,
+                                     fill="#FFFFFF", width=0)
+
+    def rect(self, x, y, w, h, color):
+        self.canvas.create_rectangle(x * S, y * S, (x + w) * S, (y + h) * S, fill=color, width=0)
+
+
+if __name__ == "__main__":
+    if CONFETTI_RUN:
+        root = tk.Tk()
+        root.withdraw()
+        Confetti(root, seconds=float(sys.argv[2]), around=float(sys.argv[3]),
+                 around_y=float(sys.argv[4]) if len(sys.argv) > 4 else None)
+        root.after(30000, root.destroy)  # never linger
+        root.mainloop()
+    else:
+        Pet().root.mainloop()
