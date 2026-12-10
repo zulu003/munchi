@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.5"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.6"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1724,6 +1724,7 @@ class Pet:
         for key, (label, _) in HOTKEYS.items():
             keys.add_radiobutton(label=label, value=key, variable=self.hotkey_var, command=self.set_hotkey)
         self.settings_menu = tk.Menu(self.menu, tearoff=0)
+        self.keys_menu = keys
         self.settings_menu.add_cascade(label="말 걸기 단축키", menu=keys)
         self.settings_menu.add_cascade(label="더블클릭하면…", menu=double)
         self.auto_update_var = tk.BooleanVar(value=load_settings().get("auto_update", True))
@@ -2257,7 +2258,9 @@ class Pet:
         tk.Label(card, text="예시를 누르면 입력칸에 들어가요. Enter로 보내요", bg=bg, fg=dim,
                  font=("Malgun Gothic", 8)).pack(anchor="w", padx=12, pady=(0, 6))
         grid = tk.Frame(card, bg=bg)
-        grid.pack(padx=8, pady=(0, 10))
+        grid.pack(fill="x", padx=8, pady=(0, 10))
+        grid.columnconfigure(0, weight=1, uniform="half")
+        grid.columnconfigure(1, weight=1, uniform="half")
         groups = [g for g in HELP_GROUPS if g[0] != "클로드" or self.claude_here]
         for i, (title, colour, examples) in enumerate(groups):
             box = tk.Frame(grid, bg=bg)
@@ -2276,6 +2279,32 @@ class Pet:
                 chip.bind("<Enter>", lambda e, c=chip: c.config(bg=chip_hover))
                 chip.bind("<Leave>", lambda e, c=chip: c.config(bg=chip_bg))
                 chip.bind("<Button-1>", lambda e, t=ex: self.use_example(t))
+        # the keys: how to open the box, and what works inside it
+        main = self.friend_of or self
+        label, held = HOTKEYS.get(main.hotkey, HOTKEYS["ctrl+alt+space"])
+        keys_row = tk.Frame(card, bg="#231E1B")
+        keys_row.pack(fill="x", side="bottom")
+        inner = tk.Frame(keys_row, bg="#231E1B")
+        inner.pack(fill="x", padx=12, pady=8)
+        tk.Label(inner, text="키", bg="#231E1B", fg="#9FD3C7", font=("Malgun Gothic", 9, "bold")).pack(side="left", padx=(0, 8))
+
+        def key(cap, what):
+            tk.Label(inner, text=cap, bg="#4E433D", fg="#FFFFFF", font=("Malgun Gothic", 8, "bold"),
+                     padx=5).pack(side="left")
+            tk.Label(inner, text=what, bg="#231E1B", fg=text_fg, font=("Malgun Gothic", 8)).pack(side="left", padx=(3, 10))
+        key(label if held else "단축키 없음", "말 걸기 열기·닫기" if held else "(메뉴의 말 걸기로 열어요)")
+        key("Enter", "보내기")
+        key("Tab", "자동완성")
+        key("↑ ↓", "지난 말")
+        key("Esc", "닫기")
+        change = tk.Label(inner, text="단축키 바꾸기 ▸", bg="#231E1B", fg="#9FD3C7", font=("Malgun Gothic", 8, "underline"),
+                          cursor="hand2")
+        change.pack(side="right")
+
+        def pick_key(e):
+            self.close_help()
+            main.keys_menu.tk_popup(e.x_root, e.y_root)
+        change.bind("<Button-1>", pick_key)
         card.bind("<Escape>", lambda e: self.close_help())
         card.bind("<FocusOut>", lambda e: self.root.after(200, self.close_help_if_unfocused))
         self.help_card = card

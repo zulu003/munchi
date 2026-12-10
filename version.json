@@ -1,9 +1,9 @@
 {
- "version": "1.0.5",
- "notes": "도움말을 보기 좋은 안내 창으로",
+ "version": "1.0.6",
+ "notes": "안내 창에 키 안내와 단축키 바꾸기",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "80cd783949a2aea20b89c112e4bfe0aad1fc35d9dc8dec947c00a5a25f7e3aa4",
+  "desktop/desktop_pet.pyw": "ae280aba62f1b46029b1119d0e3c6cac6cad0a4757d172e250097f2e695b69f4",
   "desktop/skins/강아지.json": "6d061ac9f49831901a790ffcb8406f598952fc846f221b8fae0cee8fc39e8536",
   "desktop/skins/강아지.png": "7a261b0b9f87123f967199d7315e8e4261a7b69e1a4cfc45c71604638dc3198a",
   "desktop/skins/강아지@아침.json": "1e4cad52c98e821d9fd334722437813d4fa6da2206ed6e4fa1d16cfc448ab73e",
