@@ -1,9 +1,9 @@
 {
- "version": "1.0.11",
- "notes": "모든 스킨에 흰 테두리, 식빵·도넛 크기를 버거에 맞춤",
+ "version": "1.0.12",
+ "notes": "스킨별 버릇, 친밀도 하트, 특별한 날 이벤트와 생일 파티, 날씨 반응",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "92c0805a808271e8dbed6de187ef0c9a300a04401393460f000a7e55a1528e6c",
+  "desktop/desktop_pet.pyw": "f7e328a14c600f836b083172a2df27349c40821db9bb79465b9df1d0470bba47",
   "desktop/skins/개구리.json": "983816e05913f5dba81bdebe953154eb1d1133d292e2b7349a70132192b85e3c",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
@@ -76,7 +76,7 @@
   "desktop/skins/닭_sleepy.png": "c7f56c535108866d0eaabcea680ac259860bb0f9ab312ec3f7ca16ff36812ec7",
   "desktop/skins/닭_sneeze.png": "68e42edc09a0b444355b2c9934dea9fef86954cd8d1dbfe2b754ffa2d33b26fd",
   "desktop/skins/닭_star.png": "42711aa62105cdfc6b579c263e1ae04ea4803a9872343d4e27d7fa8083727cca",
-  "desktop/skins/데빌.json": "8163c3a8ebcbc84e5dbf480dd80b4033b24539676f3e72a2739c57306dc3f254",
+  "desktop/skins/데빌.json": "58404bc885fd29be39d9edab35f1859efd0d13e8b140458a97de5b05317f94f9",
   "desktop/skins/데빌.png": "09d3769a2b96911aebad6c70d77525a7f72c7daf52341bf76be9f1bf902796bb",
   "desktop/skins/데빌_angry.png": "cfdf544a2c15a9f77879f316ae37baaaf0c82582ba18fadd146774b09ccdaed8",
   "desktop/skins/데빌_bite.png": "1eae0e60d51f2029664f04b350f8e615034a4e0241ec1be5e59bf22f90169935",

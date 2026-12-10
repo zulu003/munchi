@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.11"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.12"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -339,6 +339,77 @@ FIGHTS = [
 ]
 MAKEUPS = [("아까는… 미안해", "나도 미안해!"), ("우리 화해할까?", "응! 다시 친구 하자"),
            ("내가 너무했어…", "아니야, 나도 잘못했어")]
+# each skin's own little habit, done now and then when it stops for a moment
+QUIRKS = {"펭귄": "slide", "도넛": "roll", "데빌": "poke", "개구리": "leap", "오리": "waddle", "닭": "peck",
+          "고양이": "loaf", "곰돌이": "sniff", "돼지": "oink", "토끼": "bunny_hop", "버거": "sauce", "식빵": "toast"}
+
+HEARTS = [10, 30, 70, 150]  # points for each heart of friendship
+
+
+def heart_level(points):
+    return sum(1 for need in HEARTS if points >= need)
+
+
+def hearts_text(points):
+    lv = heart_level(points)
+    return "♥" * lv + "♡" * (len(HEARTS) - lv)
+
+
+def josa(word, with_final, without_final):
+    """이/가, 와/과…: which one follows this word."""
+    if not word:
+        return without_final
+    c = ord(word[-1]) - 0xAC00
+    return with_final if 0 <= c <= 11171 and c % 28 else without_final
+
+
+PAT_WORDS = [["헤헤", "좋아요~", "♥", "더 쓰다듬어 줘"],
+             ["헤헤", "좋아요~", "손 따뜻해요~"],
+             ["기분 최고!", "손 따뜻해요~", "헤헤, 또 해 줘"],
+             ["제일 좋아!", "계속 같이 있자", "♥ 행복해~"],
+             ["우리 평생 친구야 ♥", "사랑해요!", "세상에서 제일 좋아!"]]
+
+
+def season_today(now=None, birthday=None):
+    """Today's special day, if any: {"cap": hat to wear or None, "id": ..., "greet": what to say}."""
+    lt = time.localtime(now)
+    md = (lt.tm_mon, lt.tm_mday)
+    if birthday and f"{md[0]:02d}-{md[1]:02d}" == birthday:
+        return {"id": "birthday", "cap": "party", "greet": "생일 축하해요!! 🎂 오늘은 주인공이에요!"}
+    if (12, 20) <= md <= (12, 26):
+        return {"id": "christmas", "cap": "santa",
+                "greet": "메리 크리스마스! 🎄" if md in ((12, 24), (12, 25)) else "크리스마스가 다가와요~ 🎅"}
+    if (10, 25) <= md <= (10, 31):
+        return {"id": "halloween", "cap": "witch", "greet": "트릭 오어 트릿! 🎃" if md == (10, 31) else "할로윈 주간이에요~ 🎃"}
+    if md <= (1, 3):
+        return {"id": "newyear", "cap": "party", "greet": "새해 복 많이 받으세요! 올해도 잘 부탁해요 ✨"}
+    if md == (2, 14):
+        return {"id": "valentine", "cap": None, "greet": "오늘은 발렌타인데이! 초콜릿 대신 하트 받아요 ♥"}
+    if md == (4, 1):
+        return {"id": "aprilfools", "cap": None, "greet": "사실 저 오늘부터 고양이예요. …농담! 만우절이에요 헤헤"}
+    if md == (5, 5):
+        return {"id": "childrensday", "cap": "party", "greet": "어린이날이다! 오늘은 다 같이 신나게 놀아요!"}
+    return None
+
+
+def weather_now(lat, lon):
+    r = get_json(f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+                 "&current=temperature_2m,weather_code&timezone=auto")
+    return r["current"]["weather_code"], r["current"]["temperature_2m"]
+
+
+def weather_kind(code, temp):
+    if code in (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99):
+        return "rain"
+    if code in (71, 73, 75, 77, 85, 86):
+        return "snow"
+    if temp >= 29:
+        return "hot"
+    if temp <= 0:
+        return "cold"
+    return None
+
+
 FOOD_SKINS = {"도넛", "버거", "식빵"}  # they see a snack as one of their own
 FOOD_HELLO = ["안녕? 친구야?", "어… 너도 먹는 거야?", "반가워, 친구!", "안녕? 넌 어디서 왔어?"]
 FOOD_SHOCK = ["안 돼!! 내 친구를!!", "치, 친구를 먹었어…?!", "어떻게 그걸 먹어?!", "으아앙 친구야!!"]
@@ -973,7 +1044,8 @@ HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank t
     ("생활", "#8FD18A", ["날씨", "날씨 지역 서울", "소리 줄여", "다음 곡", "일시정지", "캡처"]),
     ("찾기 · 열기 · 계산", "#C9A7F0", ["검색 ○○", "유튜브 ○○", "다운로드 열어", "바로가기 ○○ C:\\폴더", "3*45+12"]),
     ("클로드", "#E8A87C", ["클로드 열어", "클로드한테 ○○ 물어봐"]),
-    ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와"]),
+    ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와", "친밀도",
+              "내 생일은 ○○월 ○○일"]),
     ("뭉치", "#B8B0A8", ["방해금지 1시간", "30분 숨어", "나와", "스킨 고양이", "설정 내보내기", "업데이트"]),
 ]
 HELP_TEXT = ("이렇게 말해 보세요\n"
@@ -1405,6 +1477,12 @@ def parse_command(text):
         return "weather_city", m.group(3)
     if re.match(r"^(오늘\s*|지금\s*|내일\s*)?날씨", t):
         return "weather", "tomorrow" if t.startswith("내일") else "today"
+    # birthday, friendship
+    m = re.search(r"생일\D*?(\d{1,2})\s*월\s*(\d{1,2})\s*일", t)
+    if m and 1 <= int(m.group(1)) <= 12 and 1 <= int(m.group(2)) <= 31:
+        return "birthday", f"{int(m.group(1)):02d}-{int(m.group(2)):02d}"
+    if re.match(r"^(친밀도|하트|우정|얼마나\s*친해|친한\s*정도)", t):
+        return "hearts", None
     # D-day
     if re.match(r"^(d-?day|디데이)\s*(목록|보여\s*줘|보여|뭐|확인|보기)?\s*[?]?$", t):
         return "dday_list", None
@@ -1615,6 +1693,8 @@ def load_skin_set(name):
     skin["cheeks"] = [(x / fw, y / fh) for x, y in spec.get("cheeks", [])] or skin["cheeks"]
     skin["look"] = base
     skin["head"] = head_of(skin["right"][0])
+    if spec.get("head"):  # where hats go, when the top of the picture is not the head (a raised trident)
+        skin["head"] = (float(spec["head"][0]), float(spec["head"][1]) * zoom)
     return skin
 
 
@@ -1704,6 +1784,8 @@ class Pet:
         self.friend_of = friend_of  # the main pet, when this one is its friend
         self.friends = []  # the friends, on the main pet (oldest first)
         self.skit_until = 0.0
+        self.slide_until, self.bob = 0.0, (0.0, 4, 0)  # a habit going on: sliding; bobbing (until, period, px)
+        self.last_bond = 0.0
         self.root = tk.Tk() if master is None else tk.Toplevel(master)
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
@@ -1805,6 +1887,8 @@ class Pet:
         self.city = saved_more.get("weather_city")  # [name, lat, lon]
         self.morning_after = time.time() + 20  # let the hello come first
         self.meet_at, self.meetup_last = None, {}
+        self.weather, self.next_weather = None, time.time() + 30  # (kind, code, temp) now
+        self.event_cap = None
         self.shutdown_at, self.shutdown_sent = None, False
         self.away_since, self.away_log = None, []
         self.clips, self.clip_seq = [], 0
@@ -1978,7 +2062,12 @@ class Pet:
         c.bind("<Motion>", self.on_hover)
         self.set_skin(skin, quiet=True)
         self.x = self.friend_of.x + random.choice([-1, 1]) * random.randint(120, 260)
-        self.say(random.choice(["친구 왔다!", "놀러 왔어요~", "안녕! 같이 놀자"]), force=True)
+        level = heart_level(self.hearts())
+        hello = (["보고 싶었어!!", "나 왔어~ 제일 친한 친구!", "기다렸지? 헤헤"] if level >= 3 else
+                 ["또 왔어요~", "반가워! 오늘도 놀자"] if level >= 1 else ["친구 왔다!", "놀러 왔어요~", "안녕! 같이 놀자"])
+        self.say(random.choice(hello), force=True)
+        if level >= 3:
+            self.set_local("love", 3)
         self.loop()
 
     @property
@@ -2207,6 +2296,8 @@ class Pet:
         if not alive:
             return
         kind = egg["finale"]
+        for p in alive:
+            p.bond(2)
         if kind == "cake":
             alive[0].drop_item("cake", 25)
             for p in alive:
@@ -2291,6 +2382,9 @@ class Pet:
 
     def act(self, kind, o):
         """Both have met: do the thing."""
+        if kind != "meet":
+            self.bond(1)
+            o.bond(1)
         for pet in (self, o):
             if pet.play:
                 pet.play["phase"], pet.play["until"] = "act", time.time() + 8
@@ -2877,6 +2971,13 @@ class Pet:
                 self.toggle_friend()
         elif action == "meetups":
             self.show_meetups()
+        elif action == "hearts":
+            self.show_hearts()
+        elif action == "birthday":
+            save_settings(birthday=arg)
+            mo, d = (int(x) for x in arg.split("-"))
+            self.set_local("love", 3)
+            self.say(f"{mo}월 {d}일! 꼭 기억할게요. 그날은 파티예요 🎂", 3, True)
         elif action == "friend":
             self.call_friend(arg)
         elif action == "skin":
@@ -3038,6 +3139,8 @@ class Pet:
             self.tag_target = None
             other.flee_until = 0
             self.set_local("party", 2.5, "잡았다!")
+            self.bond(1)
+            other.bond(1)
             other.set_local("oops", 2, "으앗, 잡혔다!")
             self.pause = 50
             return
@@ -3331,6 +3434,33 @@ class Pet:
             full = text + (("\n" + extra) if extra else "")
             self.say(full, 4 + 1.2 * full.count("\n"), not quiet)
         self.background(lambda: weather_report(name, lat, lon, day), done)
+
+    # ----- special days -----
+
+    def check_event(self, now):
+        if self.event_cap is None or self.tick % 1800 == 0:  # once a minute is plenty
+            settings = load_settings()
+            self.event = season_today(now, settings.get("birthday"))
+            self.event_cap = (self.event or {}).get("cap") or ""
+            self.event_told = settings.get("event_told", "")
+        ev = self.event
+        if ev is None or self.dnd() or self.hidden_by or now < self.morning_after:
+            return
+        today = time.strftime("%Y-%m-%d", time.localtime(now))
+        if self.event_told == today + ev["id"] or idle_seconds() > 60:
+            return
+        self.event_told = today + ev["id"]
+        save_settings(event_told=self.event_told)
+        if ev["id"] in ("birthday", "newyear", "childrensday"):
+            self.start_party(ev["greet"], 15)
+        else:
+            self.set_local("love" if ev["id"] == "valentine" else "party", 4)
+            self.hop(-8)
+            self.say(ev["greet"], 4, True)
+            if ev["id"] == "halloween":
+                for o in self.group():
+                    if o.skin_name == "데빌.png":
+                        self.root.after(1800, lambda o=o: (o.hop(-10), o.say("내 날이다~!! 크하하", 2.5, force=True)))
 
     # ----- turning the computer off later -----
 
@@ -3749,6 +3879,12 @@ class Pet:
         self.check_shutdown(now)
         if self.tick % 30 == 0:
             self.check_away(now)
+            self.check_event(now)
+            if self.city and now > self.next_weather:
+                self.next_weather = now + 30 * 60
+                name, lat, lon = self.city
+                self.background(lambda: weather_now(lat, lon),
+                                lambda r, e: setattr(self, "weather", (weather_kind(*r),) + tuple(r)) if e is None else None)
             if self.clip_on:
                 self.check_clipboard()
         if now >= self.next_battery:
@@ -4045,8 +4181,43 @@ class Pet:
             x_root, y_root = x, y
         self.on_menu(Spot())
 
+    def hearts(self):
+        if not self.skin_name:
+            return 0
+        return load_settings().get("affinity", {}).get(self.skin_name[:-4], 0)
+
+    def bond(self, points):
+        """Friendship grows with petting, snacks and play; a new heart is a little moment."""
+        if not self.skin_name:
+            return
+        name = self.skin_name[:-4]
+        aff = load_settings().get("affinity", {})
+        old = aff.get(name, 0)
+        aff[name] = old + points
+        save_settings(affinity=aff)
+        if heart_level(aff[name]) > heart_level(old):
+            def moment():
+                self.set_local("love", 3.5)
+                self.hop(-8)
+                self.say(f"♥ {name}{josa(name, '과', '와')} 더 친해졌어요! {hearts_text(aff[name])}", 3.5, True)
+            self.root.after(1400, moment)
+
+    def show_hearts(self):
+        aff = load_settings().get("affinity", {})
+        rows = [f"{n} {hearts_text(v)}" for n, v in sorted(aff.items(), key=lambda kv: -kv[1]) if v > 0]
+        if not rows:
+            self.say("아직 다들 수줍어해요. 쓰다듬고 같이 놀아 주면 하트가 쌓여요", 3.5, True)
+            return
+        self.say("친밀도\n" + "\n".join(rows[:8]), 4 + 0.6 * min(8, len(rows)), True)
+
     def pat(self):
-        self.set_local("love", 2.5, random.choice(["헤헤", "좋아요~", "♥", "더 쓰다듬어 줘"]))
+        level = heart_level(self.hearts())
+        self.set_local("love", 2.5, random.choice(PAT_WORDS[level]))
+        if level >= 3:
+            self.hop(-5)
+        if time.time() - self.last_bond > 8:
+            self.last_bond = time.time()
+            self.bond(2)
         if not self.soften():
             self.maybe_jealous()
 
@@ -4180,6 +4351,7 @@ class Pet:
             self.goal = None
             self.state, self.state_until = "eat", now + 2.6
             self.say(random.choice(["냠냠냠…", "우물우물…", "앙!"]), 2)
+            self.bond(3)
             for i, p in enumerate(o for o in self.others() if o.is_food() and getattr(o, "alive", True)):
                 self.root.after(500 + i * 700, lambda p=p: (p.set_local("oops", 2), p.hop(-6),
                                                             p.say(random.choice(FOOD_SHOCK), 2, force=True)))
@@ -4209,8 +4381,22 @@ class Pet:
 
     def antic(self, kind=None):
         """Something to do when it stops for a moment."""
-        kind = kind or random.choice(["sneeze", "dance", "confused", "yawn", "look"])
         if self.state not in ("walk", "rest"):
+            return
+        if kind is None:
+            main = self.friend_of or self
+            name = self.skin_name[:-4] if self.skin_name else ""
+            weather = main.weather[0] if main.weather else None
+            roll = random.random()
+            if heart_level(self.hearts()) >= 3 and roll < 0.15:
+                kind = "nuzzle"
+            elif weather and roll < 0.35:
+                kind = "weather"
+            elif name in QUIRKS and roll < 0.6:
+                kind = QUIRKS[name]
+            else:
+                kind = random.choice(["sneeze", "dance", "confused", "yawn", "look"])
+        if self.quirk(kind):
             return
         self.pause = max(self.pause, 80)
         if kind == "sneeze":
@@ -4223,6 +4409,83 @@ class Pet:
             self.set_local("confused", 2.5, random.choice(["어라? 여기 어디지?", "뭐 하려고 했더라…", "음…?"]))
         elif kind == "yawn":
             self.set_local("meh", 2.5, random.choice(["하암~", "심심해…", "뭐 재밌는 거 없나"]))
+
+    def quirk(self, kind):
+        """A skin's own habit, the weather, a close friend's nuzzle. True if it was one."""
+        now = time.time()
+        z = SKIN_ZOOM
+        if kind in ("slide", "roll"):
+            self.pause = 0
+            self.slide_until = now + 1.3
+            self.set_local("star" if kind == "slide" else "happy", 1.6,
+                           random.choice(["슈우웅~", "배로 미끄럼!"] if kind == "slide" else ["데굴데굴~", "굴러간다~"]))
+        elif kind == "poke":
+            near = [o for o in self.others() if o.state in ("walk", "rest") and abs(o.x - self.x) < 260]
+            if near:
+                o = min(near, key=lambda o: abs(o.x - self.x))
+                self.dir = 1 if o.x > self.x else -1
+                self.set_local("mischief", 2, "콕!")
+                self.root.after(500, lambda: (o.set_local("oops", 1.8), o.hop(-6),
+                                              o.say(random.choice(["앗 따가!", "야아~!", "찌르지 마!"]), 1.6, force=True)))
+                self.root.after(1500, lambda: self.say("히히히", 1.2, force=True))
+            else:
+                self.set_local("mischief", 2.5, random.choice(["히히… 누구 찌를까", "삼지창 반짝반짝"]))
+        elif kind == "leap":
+            self.state, self.platform = "fall", None
+            self.vy, self.vx = -14, self.dir * 4
+            self.say(random.choice(["개굴!", "폴짝~!", "개굴개굴!"]), 1.2)
+        elif kind == "waddle":
+            self.pause = 0
+            self.bob = (now + 3.5, 5, -z)
+            self.set_local("happy", 3.5, random.choice(["뒤뚱뒤뚱~", "꽥꽥 산책 중"]))
+        elif kind == "peck":
+            self.pause = max(self.pause, 70)
+            self.bob = (now + 2, 3, 2 * z)
+            self.set_local("mischief", 2, random.choice(["콕콕콕", "모이 어디 있지?"]))
+        elif kind == "loaf":
+            self.pause = max(self.pause, 160)
+            self.set_local("sleepy", 5, random.choice(["냐아~ 식빵 굽는 중", "골골골…"]))
+        elif kind == "sniff":
+            self.pause = max(self.pause, 90)
+            self.set_local("star", 2.5, random.choice(["킁킁… 꿀 냄새?", "어디서 달콤한 냄새가…"]))
+        elif kind == "oink":
+            self.hop(-6)
+            self.root.after(450, lambda: self.hop(-6))
+            self.set_local("happy", 2, random.choice(["꿀꿀!", "꿀꿀꿀~"]))
+        elif kind == "bunny_hop":
+            for i in range(3):
+                self.root.after(i * 420, lambda: self.state in ("walk", "rest") and (
+                    setattr(self, "state", "fall"), setattr(self, "platform", None),
+                    setattr(self, "vy", -7), setattr(self, "vx", self.dir * 3)))
+            self.say(random.choice(["깡총깡총~", "폴짝폴짝"]), 1.5)
+        elif kind == "sauce":
+            self.hop(-5)
+            self.set_local("mischief", 2.5, random.choice(["케첩 뿌릴까?", "치즈 추가요~"]))
+        elif kind == "toast":
+            self.pause = max(self.pause, 140)
+            self.set_local("sleepy", 4.5, random.choice(["노릇노릇 구워지는 중~", "따끈따끈…"]))
+        elif kind == "nuzzle":
+            mx, _ = cursor()
+            self.dir = 1 if mx > self.x + self.W / 2 else -1
+            self.pause = max(self.pause, 90)
+            self.set_local("love", 3, random.choice(["♥ 부비부비~", "같이 있어서 좋아", "헤헤 나 여기 있어요"]))
+        elif kind == "weather":
+            w = (self.friend_of or self).weather[0]
+            if w == "rain":
+                self.set_local("happy", 2.5, random.choice(["비 온다~ 우산 챙겼지롱", "빗소리 좋다…", "토독토독"]))
+            elif w == "snow":
+                self.hop(-8)
+                self.set_local("star", 2.5, random.choice(["눈이다~!", "눈사람 만들고 싶다!"]))
+            elif w == "hot":
+                self.pause = max(self.pause, 90)
+                self.set_local("meh", 3, random.choice(["헥헥… 더워", "녹을 것 같아…", "에어컨 틀어 줘~"]))
+            elif w == "cold":
+                self.pause = max(self.pause, 80)
+                self.bob = (now + 2, 2, z)
+                self.set_local("meh", 2.5, random.choice(["으슬으슬… 추워", "덜덜덜", "이불 속 들어가고 싶다"]))
+        else:
+            return False
+        return True
 
     def sneeze(self):
         if self.state in ("walk", "rest"):
@@ -4593,7 +4856,13 @@ class Pet:
                 self.flee(now, l, r)
             else:
                 pace = PACE.get(self.mood(), 0)
-                if self.pause > 0:
+                main = self.friend_of or self
+                if main.weather and main.weather[0] == "hot":
+                    pace *= 0.7  # too hot to hurry
+                if now < self.slide_until:
+                    self.x += self.dir * 6.5
+                    self.walk_edges(l, r)
+                elif self.pause > 0:
                     self.pause -= 1
                     if self.mood() in ("star", "party") and self.partying() or self.mood() == "star":
                         if self.pause % 45 == 0 and self.partying():
@@ -4730,15 +4999,23 @@ class Pet:
                 bounce = -SKIN_ZOOM if (self.tick // 25) % 2 else 0  # breathing
             if self.state == "held":
                 bounce = SKIN_ZOOM if (self.tick // 3) % 2 else -SKIN_ZOOM
+            elif time.time() < self.bob[0] and (self.tick // self.bob[1]) % 2:
+                bounce += self.bob[2]  # waddling, pecking, shivering
             cheeks = self.skin["cheeks"]
             if flip:
                 cheeks = [(1 - cx, cy) for cx, cy in cheeks]
             marks = tuple(skin_marks(mood, self.tick, self.W, self.skin["h"], SKIN_TOP, bounce,
                                      cheeks, pic is not None))
             hat = None
+            hx, hy = self.skin.get("head", (0.5, 0))
+            hx, hy = (1 - hx if flip else hx) * self.W, SKIN_TOP + bounce + hy + 2
+            main = self.friend_of or self
             if self.partying():
-                hx, hy = self.skin.get("head", (0.5, 0))
-                hat = ((1 - hx if flip else hx) * self.W, SKIN_TOP + bounce + hy + 2, (self.tick // 14) % 2, self.hat)
+                hat = ("party", hx, hy, (self.tick // 14) % 2, self.hat)
+            elif main.weather and main.weather[0] == "rain" and self.state in ("walk", "rest", "eat"):
+                hat = ("umbrella", hx, hy, 0, None)
+            elif main.event_cap:
+                hat = (main.event_cap, hx, hy, (self.tick // 14) % 2 if main.event_cap == "party" else 0, self.hat)
             # most frames look exactly like the last one (resting, breathing between beats):
             # then leave the canvas alone instead of clearing and drawing it again
             look_now = (id(frame), bounce, marks, hat, self.W, self.H)
@@ -4750,7 +5027,7 @@ class Pet:
             for x, y, w, h, color in marks:
                 self.canvas.create_rectangle(x, y, x + w, y + h, fill=color, width=0)
             if hat:
-                self.party_hat(hat[0], hat[1])
+                self.draw_prop(*hat)
             return
         for x, y, w, h, color in body(self.step, arms_up, dangling) + face(mood, blink):
             if flip:
@@ -4759,11 +5036,37 @@ class Pet:
         for x, y, w, h, color in extras(mood, self.level, self.tick):
             self.rect(x, y + dy, w, h, color)
 
+    def draw_prop(self, kind, cx, base, phase, colors):
+        """Something on the head: a party hat, a santa hat, a witch hat, an umbrella."""
+        if kind == "party":
+            self.party_hat(cx, base)
+            return
+        u = 3
+
+        def px(x, y, color, w=1, h=1):
+            self.canvas.create_rectangle(cx + x * u - u / 2, base + y * u, cx + (x + w) * u - u / 2, base + (y + h) * u,
+                                         fill=color, width=0)
+        if kind == "santa":
+            for j, (x0, w) in enumerate([(0, 2), (-1, 3), (-2, 4), (-2, 5), (-3, 6)]):
+                px(x0, -6 + j, "#D7263D", w)
+            px(-3, -1, "#FFFFFF", 7)
+            px(2, -7, "#FFFFFF", 2, 2)
+        elif kind == "witch":
+            for j, (x0, w) in enumerate([(0, 1), (-1, 2), (-1, 3), (-2, 4), (-2, 5)]):
+                px(x0, -7 + j, "#4B2E83", w)
+            px(-2, -2, "#F29C38", 5)
+            px(-5, -1, "#2A1B47", 11)
+        elif kind == "umbrella":
+            px(0, -5, "#5A4636", 1, 5)
+            for j, (x0, w) in enumerate([(-1, 3), (-3, 7), (-4, 9)]):
+                for i in range(w):
+                    px(x0 + i, -8 + j, "#FFFFFF" if (x0 + i) % 3 == 0 and j else "#4FA3E0")
+
     def party_hat(self, cx, base):
         """A striped cone sitting on the head, with a pompom; leans with the beat."""
         u = 3  # screen pixels per hat pixel
         lean = u if (self.tick // 14) % 2 else -u
-        main, stripe = self.hat
+        main, stripe = self.hat if self.hat else HAT[0]
         rows = 6
         for j in range(rows):  # top row j=0 is the narrowest
             half = (j + 1) // 2 + (1 if j == rows - 1 else 0)
