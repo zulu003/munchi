@@ -1,9 +1,9 @@
 {
- "version": "1.0.0",
- "notes": "자동 업데이트 시작",
+ "version": "1.0.1",
+ "notes": "업데이트 기능 점검",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "6392ff14dc72fd07271b5f6b68118b84c626cb2b80a1edab9508955ac8de22de",
+  "desktop/desktop_pet.pyw": "1f17322925f1c3be39eade9125ff0e2280677dcf3a27ae4989b54c1c89148755",
   "desktop/skins/강아지.json": "6d061ac9f49831901a790ffcb8406f598952fc846f221b8fae0cee8fc39e8536",
   "desktop/skins/강아지.png": "7a261b0b9f87123f967199d7315e8e4261a7b69e1a4cfc45c71604638dc3198a",
   "desktop/skins/강아지@아침.json": "1e4cad52c98e821d9fd334722437813d4fa6da2206ed6e4fa1d16cfc448ab73e",

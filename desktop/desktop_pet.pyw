@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.0"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.1"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/gomdori-pet"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
