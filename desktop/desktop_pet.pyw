@@ -30,10 +30,15 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.2"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.3"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
+PET_PYW = os.path.join(HERE, "desktop_pet.pyw")
+PREV_PYW = os.path.join(HERE, "desktop_pet.prev.pyw")  # the version before the last update
+TRIAL_FILE = os.path.join(HERE, "update_trial.json")  # there while a new version has yet to prove itself
+TRIAL_SECONDS = 15  # a new version that runs this long without trouble is kept
+WATCH_SECONDS = 60  # one that has not shown that by then is taken back
 STATE_FILE = os.path.join(HERE, "state.json")
 
 S = 3  # screen pixels per sprite pixel
@@ -69,7 +74,8 @@ kernel32 = ctypes.windll.kernel32
 # ---------- single instance ----------
 
 CONFETTI_RUN = sys.argv[1:2] == ["--confetti"]  # a helper process that only draws confetti
-if not CONFETTI_RUN:
+WATCH_RUN = sys.argv[1:2] == ["--watch-update"]  # the old version, watching the new one start
+if not CONFETTI_RUN and not WATCH_RUN:
     # after an update the old pet is still closing: wait for it a little instead of giving up
     for _ in range(40 if "--restart" in sys.argv else 1):
         _mutex = kernel32.CreateMutexW(None, False, "pixel-pet-munchi")
@@ -576,6 +582,8 @@ def download_update(force=False):
         new = str(info["version"])
         if version_tuple(new) <= version_tuple(VERSION):
             return "latest", new, ""
+        if load_settings().get("skip_version") == new:
+            return "skipped", new, ""
         got = {}
         for name, sha in dict(info.get("files", {})).items():
             target = update_target(name)
@@ -587,17 +595,55 @@ def download_update(force=False):
             if name.endswith(".pyw"):
                 compile(data.decode("utf-8-sig"), name, "exec")  # never swap in a broken pet
             got[target] = data
+        import shutil
+        shutil.copyfile(PET_PYW, PREV_PYW)  # the version that works, to come back to
         for target, data in got.items():
             os.makedirs(os.path.dirname(target), exist_ok=True)
-            if target.endswith("desktop_pet.pyw") and os.path.exists(target):
-                import shutil
-                shutil.copyfile(target, os.path.join(HERE, "desktop_pet.prev.pyw"))
             with open(target + ".new", "wb") as f:
                 f.write(data)
             os.replace(target + ".new", target)
         return "updated", new, str(info.get("notes", ""))
     except Exception as ex:
         return "failed", "", str(ex)
+
+
+def pythonw_exe():
+    exe = sys.executable
+    if exe.lower().endswith("python.exe") and os.path.exists(exe[:-10] + "pythonw.exe"):
+        exe = exe[:-10] + "pythonw.exe"
+    return exe
+
+
+def watch_update(old_pid, new_version):
+    """Run from the previous version's file: start the new version and keep it only if it
+    settles in. If it crashes or never says it is fine, put the previous version back."""
+    k32 = ctypes.windll.kernel32
+    k32.OpenProcess.restype = wt.HANDLE
+    h = k32.OpenProcess(0x00100000, False, old_pid)  # SYNCHRONIZE: wait for the old pet to close
+    if h:
+        k32.WaitForSingleObject(h, 20000)
+        k32.CloseHandle(h)
+    new = subprocess.Popen([pythonw_exe(), PET_PYW, "--restart"], cwd=HERE)
+    end = time.time() + WATCH_SECONDS
+    while time.time() < end:
+        if not os.path.exists(TRIAL_FILE):
+            return  # it said it is fine
+        if new.poll() is not None:
+            break  # it died
+        time.sleep(0.5)
+    try:
+        new.kill()
+    except OSError:
+        pass
+    import shutil
+    shutil.copyfile(PREV_PYW, PET_PYW)
+    try:
+        os.remove(TRIAL_FILE)
+    except OSError:
+        pass
+    save_settings(skip_version=new_version, rolled_back=new_version)
+    time.sleep(1)
+    subprocess.Popen([pythonw_exe(), PET_PYW, "--restart"], cwd=HERE)
 
 
 class Tray:
@@ -1606,6 +1652,13 @@ class Pet:
         elif os.path.exists(os.path.join(SKIN_DIR, DEFAULT_SKIN)):
             self.set_skin(DEFAULT_SKIN, quiet=True)
         self.start_tray()
+        self.tick_errors = 0
+        self.root.after(TRIAL_SECONDS * 1000, self.settle_in)
+        back = load_settings().get("rolled_back")
+        if back:
+            save_settings(rolled_back=None)
+            self.root.after(2500, lambda: self.say(f"새 버전 v{back}이 잘 안 켜져서 v{VERSION}으로 돌아왔어요.\n"
+                                                   "다음 새 버전이 나오면 다시 받을게요", 6, True))
         hello = greeting(time.localtime().tm_hour)
         extra = []
         if self.todos:
@@ -2590,7 +2643,7 @@ class Pet:
             return
         (status, new, notes), by_hand = self.update_result
         self.update_result = None
-        if status == "latest":
+        if status in ("latest", "skipped"):
             if by_hand:
                 self.say(f"지금이 최신이에요 (v{VERSION})", 2.5, True)
         elif status == "failed":
@@ -2599,16 +2652,26 @@ class Pet:
             print("update failed:", notes, file=sys.stderr)
         else:
             self.say(f"새 버전 v{new}으로 바뀌어요!" + (f"\n{notes}" if notes else ""), 3, True)
-            self.root.after(3200, self.restart)
+            self.root.after(3200, lambda: self.restart(new))
 
-    def restart(self):
-        """Start the new version, then leave: it waits until this one has gone."""
-        exe = sys.executable
-        if exe.lower().endswith("python.exe") and os.path.exists(exe[:-10] + "pythonw.exe"):
-            exe = exe[:-10] + "pythonw.exe"
-        subprocess.Popen([exe, os.path.join(HERE, "desktop_pet.pyw"), "--restart"], cwd=HERE,
+    def restart(self, new_version="?"):
+        """Hand over to the new version. The previous version's file watches it start (see
+        watch_update) and puts itself back if the new one does not settle in."""
+        with open(TRIAL_FILE, "w", encoding="utf-8") as f:
+            json.dump({"from": VERSION, "to": new_version, "at": time.time()}, f)
+        script = PREV_PYW if os.path.exists(PREV_PYW) else PET_PYW
+        args = ["--watch-update", str(os.getpid()), new_version] if script == PREV_PYW else ["--restart"]
+        subprocess.Popen([pythonw_exe(), script] + args, cwd=HERE,
                          creationflags=0x00000008 | 0x00000200)  # detached, own group
         self.quit()
+
+    def settle_in(self):
+        """A fresh version that has run a while without trouble tells the watcher it may go."""
+        if self.tick_errors < 10 and os.path.exists(TRIAL_FILE):
+            try:
+                os.remove(TRIAL_FILE)
+            except OSError:
+                pass
 
     def start_tray(self):
         try:
@@ -3494,6 +3557,7 @@ class Pet:
             self.step_world()
         except Exception as ex:  # keep the pet alive whatever happens
             print("tick failed:", ex, file=sys.stderr)
+            self.tick_errors = getattr(self, "tick_errors", 0) + 1
             self.state = "fall"
         # keep an even beat: aim at the next frame's time, not "30 ms from now"
         now = time.perf_counter()
@@ -3809,7 +3873,9 @@ class Pet:
 
 
 if __name__ == "__main__":
-    if CONFETTI_RUN:
+    if WATCH_RUN:
+        watch_update(int(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else "?")
+    elif CONFETTI_RUN:
         root = tk.Tk()
         root.withdraw()
         Confetti(root, seconds=float(sys.argv[2]), around=float(sys.argv[3]),
