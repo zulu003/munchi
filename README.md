@@ -21,5 +21,5 @@ Python이 없으면 설치 중에 자동으로 깔아요. 자세한 사용법은
 
 ## 그림 출처
 
-- 곰돌이·고양이·오리·돼지·개구리·도넛·버거·닭·데빌·펭귄: [CazBee](https://caz-bee.itch.io/) (무료, 수정 허용)
+- 곰돌이·고양이·오리·돼지·개구리·도넛·버거·식빵·닭·데빌·펭귄: [CazBee](https://caz-bee.itch.io/) (무료, 수정 허용)
 - 토끼: [Bunny Character by ToffeeCraft](https://toffeecraft.itch.io/bunny-character-pixel) (작가 허락을 받아 함께 배포)

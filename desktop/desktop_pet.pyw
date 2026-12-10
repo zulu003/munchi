@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.8"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.9"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1267,7 +1267,7 @@ def skin_in(text):
             return name
     aliases = {"곰": "곰돌이", "고양": "고양이", "냥": "고양이", 
                "오리": "오리", "돼지": "돼지", "개구리": "개구리", "토끼": "토끼",
-               "도너츠": "도넛", "햄버거": "버거", "치킨": "닭", "병아리": "닭", "악마": "데빌", "펭": "펭귄"}
+               "도너츠": "도넛", "햄버거": "버거", "치킨": "닭", "병아리": "닭", "악마": "데빌", "펭": "펭귄", "토스트": "식빵", "빵": "식빵"}
     for word, name in aliases.items():
         if word in text and name + ".png" in skin_files():
             return name + ".png"
