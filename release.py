@@ -43,7 +43,8 @@ def main():
         sys.exit(__doc__)
     notes = args[0]
     with open(os.path.join(REPO, "version.json"), encoding="utf-8") as f:
-        old = json.load(f)["version"]
+        before = json.load(f)
+    old = before["version"]
     if "--version" in args:
         version = args[args.index("--version") + 1]
     else:
@@ -76,8 +77,11 @@ def main():
             for name in sorted(names):
                 path = os.path.join(root, name)
                 files[os.path.relpath(path, REPO).replace(os.sep, "/")] = sha(path)
+    # files taken out: the pets delete them (the list grows, so a pet that skipped versions catches up)
+    remove = sorted((set(before.get("remove", [])) | set(before.get("files", {}))) - set(files))
     with open(os.path.join(REPO, "version.json"), "w", encoding="utf-8") as f:
-        json.dump({"version": version, "notes": notes, "files": files}, f, ensure_ascii=False, indent=1)
+        json.dump({"version": version, "notes": notes, "files": files, "remove": remove}, f,
+                  ensure_ascii=False, indent=1)
 
     # 4. publish
     subprocess.run(["git", "add", "-A"], cwd=REPO, check=True)

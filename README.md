@@ -23,4 +23,3 @@ Python이 없으면 설치 중에 자동으로 깔아요. 자세한 사용법은
 
 - 곰돌이·고양이·오리·돼지·개구리: [CazBee](https://caz-bee.itch.io/) (무료, 수정 허용)
 - 토끼: [Bunny Character by ToffeeCraft](https://toffeecraft.itch.io/bunny-character-pixel) (작가 허락을 받아 함께 배포)
-- 강아지: [Dog Spritesheets by Jason of GDN](https://opengameart.org/content/dog-spritesheets) (CC0)

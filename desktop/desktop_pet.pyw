@@ -30,11 +30,12 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.6"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.7"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
 PET_PYW = os.path.join(HERE, "desktop_pet.pyw")
+RETIRED_SKINS = ("강아지",)  # skins taken out: their files are deleted wherever they are left
 PREV_PYW = os.path.join(HERE, "desktop_pet.prev.pyw")  # the version before the last update
 TRIAL_FILE = os.path.join(HERE, "update_trial.json")  # there while a new version has yet to prove itself
 TRIAL_SECONDS = 15  # a new version that runs this long without trouble is kept
@@ -68,7 +69,18 @@ FRAME_MS = 30
 PRANK_EVERY = (90, 300)  # seconds between pranks, at random
 
 user32 = ctypes.windll.user32
-ctypes.windll.winmm.timeBeginPeriod(1)  # 1 ms timers: Windows' default 15.6 ms makes frames uneven
+_fine_timer = [False]
+
+
+def set_fine_timer(on):
+    """1 ms timers while moving (Windows' default 15.6 ms makes frames uneven), the default
+    while resting: fine timers keep the whole computer awake more often."""
+    if on != _fine_timer[0]:
+        _fine_timer[0] = on
+        (ctypes.windll.winmm.timeBeginPeriod if on else ctypes.windll.winmm.timeEndPeriod)(1)
+
+
+set_fine_timer(True)
 kernel32 = ctypes.windll.kernel32
 
 # ---------- single instance ----------
@@ -542,6 +554,15 @@ class Item:
             self.win.destroy()
 
 
+def drop_retired_skins():
+    try:
+        for name in os.listdir(os.path.join(HERE, "skins")):
+            if name.split("@")[0].split("_")[0].split(".")[0] in RETIRED_SKINS:
+                os.remove(os.path.join(HERE, "skins", name))
+    except OSError:
+        pass
+
+
 def version_tuple(v):
     return tuple(int(x) for x in re.findall(r"\d+", str(v))[:3])
 
@@ -597,6 +618,10 @@ def download_update(force=False):
             got[target] = data
         import shutil
         shutil.copyfile(PET_PYW, PREV_PYW)  # the version that works, to come back to
+        for name in info.get("remove", []):  # files the new version no longer has
+            target = update_target(name)
+            if target and os.path.isfile(target) and not target.endswith(".pyw"):
+                os.remove(target)
         for target, data in got.items():
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with open(target + ".new", "wb") as f:
@@ -874,7 +899,7 @@ SUGGESTIONS = [
     "간식", "공", "파티", "춤춰", "따라와", "재워", "친구 불러", "친구 토끼", "친구 보내", "수다 떨어", "싸워", "화해해",
     "소리 줄여", "소리 키워", "음소거", "다음 곡", "일시정지", "검색 ", "유튜브 ", "네이버 검색 ", "캡처",
     "날씨", "내일 날씨", "날씨 지역 ", "D-day ", "D-day 시험 12월 20일", "D-day 목록", "D-day 1번 지워",
-    "스킨 강아지", "스킨 곰돌이", "클로드 열어", "클로드한테 ", "설정 내보내기", "설정 불러오기", "지금 몇 시야", "?",
+    "스킨 고양이", "스킨 곰돌이", "클로드 열어", "클로드한테 ", "설정 내보내기", "설정 불러오기", "지금 몇 시야", "?",
 ]
 HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank to fill in
     ("알림", "#F2A0A8", ["30분 뒤에 빨래", "3시에 회의", "매일 9시에 약 먹기", "평일 10시 회의", "알림 목록", "알림 1번 취소"]),
@@ -1240,7 +1265,7 @@ def skin_in(text):
     for name in sorted(skin_files(), key=len, reverse=True):
         if name[:-4] and name[:-4] in text:
             return name
-    aliases = {"곰": "곰돌이", "고양": "고양이", "냥": "고양이", "멍": "강아지", "개": "강아지", "강쥐": "강아지",
+    aliases = {"곰": "곰돌이", "고양": "고양이", "냥": "고양이", 
                "오리": "오리", "돼지": "돼지", "개구리": "개구리", "토끼": "토끼"}
     for word, name in aliases.items():
         if word in text and name + ".png" in skin_files():
@@ -1270,6 +1295,21 @@ def parse_command(text):
         return "hide", n * 60 if m.group(2) == "시간" else n
     if t in ("나와", "나와 줘", "다시 나와", "다시 보여", "보여 줘", "어디 있어", "어디야"):
         return "unhide", None
+    # turning the computer off later
+    if re.search(r"(컴퓨터|pc|피시|노트북)\s*(꺼|끄|종료)", t) or re.match(r"^(끄기|종료|셧다운)\s*(예약\s*)?(취소|안\s*해|그만)", t):
+        if re.search(r"(취소|안\s*꺼|끄지\s*마|하지\s*마|그만|말아)", t):
+            return "shutdown_cancel", None
+        when = when_in(t)
+        return "shutdown", when[0] if when else None
+    # clipboard history
+    if re.match(r"^(클립보드|복사)\s*(기록)?\s*(켜|켜\s*줘|시작)", t):
+        return "clip_on", None
+    if re.match(r"^(클립보드|복사)\s*(기록)?\s*(꺼|꺼\s*줘|그만|끄기)", t):
+        return "clip_off", None
+    if re.match(r"^(클립보드|복사)\s*(기록)?\s*(지워|비워|삭제)", t):
+        return "clip_clear", None
+    if re.match(r"^(클립보드|복사\s*기록|복사한\s*(거|것|글))", t):
+        return "clip_show", None
     # sound and music
     m = re.match(r"^(소리|볼륨|음량)\s*(좀\s*)?(많이\s*)?(줄여|낮춰|작게|내려|키워|높여|크게|올려)", t)
     if m:
@@ -1693,6 +1733,11 @@ class Pet:
         self.ddays = [x for x in saved_more.get("ddays", []) if isinstance(x, dict) and "date" in x]
         self.city = saved_more.get("weather_city")  # [name, lat, lon]
         self.morning_after = time.time() + 20  # let the hello come first
+        self.shutdown_at, self.shutdown_sent = None, False
+        self.away_since, self.away_log = None, []
+        self.clips, self.clip_seq = [], 0
+        self.clip_on = bool(saved_more.get("clip_history", False))
+        self.quiet_frames = 0
         self.update_result = None  # filled by the update thread
         self.tray = None
         self.ask_history, self.ask_pos = [], 0
@@ -1727,6 +1772,10 @@ class Pet:
         self.keys_menu = keys
         self.settings_menu.add_cascade(label="말 걸기 단축키", menu=keys)
         self.settings_menu.add_cascade(label="더블클릭하면…", menu=double)
+        self.clip_var = tk.BooleanVar(value=bool(load_settings().get("clip_history", False)))
+        self.settings_menu.add_checkbutton(label="클립보드 기록 (복사한 글 10개 기억, 끄면 잊어요)", variable=self.clip_var,
+                                           command=lambda: self.run_command("클립보드 기록 켜" if self.clip_var.get()
+                                                                            else "클립보드 기록 꺼"))
         self.auto_update_var = tk.BooleanVar(value=load_settings().get("auto_update", True))
         self.settings_menu.add_checkbutton(label="자동 업데이트", variable=self.auto_update_var,
                                            command=lambda: save_settings(auto_update=self.auto_update_var.get()))
@@ -2408,6 +2457,36 @@ class Pet:
             self.add_reminder(at, what)
         elif action == "update":
             self.check_update(by_hand=True)
+        elif action == "shutdown":
+            if arg is None:
+                self.say("언제 끌까요? '30분 뒤에 컴퓨터 꺼', '11시에 컴퓨터 꺼'처럼 말해 주세요", 3.5, True)
+            elif arg - time.time() < 90:
+                self.say("너무 금방이에요. 2분 뒤부터 예약할 수 있어요", 3, True)
+            else:
+                self.shutdown_at, self.shutdown_sent = arg, False
+                self.say(f"{when_text(arg)}에 컴퓨터를 끌게요. 1분 전에 알려 드려요\n('끄기 취소'라고 하면 멈춰요)", 4, True)
+        elif action == "shutdown_cancel":
+            if self.shutdown_at is None:
+                self.say("예약된 끄기가 없어요", 2, True)
+            else:
+                if self.shutdown_sent:
+                    subprocess.run(["shutdown", "/a"], creationflags=0x08000000)
+                self.shutdown_at, self.shutdown_sent = None, False
+                self.set_local("happy", 2.5, "컴퓨터 끄기를 취소했어요!")
+        elif action == "clip_on":
+            self.clip_on = True
+            save_settings(clip_history=True)
+            self.clip_seq = user32.GetClipboardSequenceNumber()
+            self.say("이제 복사한 글 10개를 기억해요 (뭉치를 끄면 잊어요).\n'클립보드'라고 하면 보여 드려요", 4, True)
+        elif action == "clip_off":
+            self.clip_on, self.clips = False, []
+            save_settings(clip_history=False)
+            self.say("클립보드 기록을 껐어요. 기억하던 것도 지웠어요", 3, True)
+        elif action == "clip_clear":
+            self.clips = []
+            self.say("클립보드 기록을 지웠어요", 2, True)
+        elif action == "clip_show":
+            self.show_clips()
         elif action == "media":
             key, times = arg
             press_media(key, times)
@@ -2760,6 +2839,9 @@ class Pet:
     # ----- announcing: run to the middle of the screen and say it -----
 
     def announce(self, text, mood="party", urgent=False):
+        main = self.friend_of or self
+        if main.away_since is not None:
+            main.away_log.append(text)
         if self.hidden_by:
             self.missed.append(text)
             if urgent and not self.dnd():
@@ -2996,6 +3078,123 @@ class Pet:
             self.say(full, 4 + 1.2 * full.count("\n"), not quiet)
         self.background(lambda: weather_report(name, lat, lon, day), done)
 
+    # ----- turning the computer off later -----
+
+    def check_shutdown(self, now):
+        if self.shutdown_at is None or self.shutdown_sent:
+            return
+        if now >= self.shutdown_at - 60:
+            # Windows counts the last minute itself, with its own notice; 'shutdown /a' stops it
+            self.shutdown_sent = True
+            subprocess.run(["shutdown", "/s", "/t", "60", "/c", "뭉치: 예약한 대로 1분 뒤에 컴퓨터를 꺼요"],
+                           creationflags=0x08000000)
+            self.announce("1분 뒤에 컴퓨터를 꺼요! 멈추려면 '끄기 취소'", "oops", urgent=True)
+
+    # ----- what happened while the person was away -----
+
+    def check_away(self, now):
+        idle = idle_seconds()
+        if self.away_since is None:
+            if idle >= 30 * 60:
+                self.away_since, self.away_log = now - idle, []
+        elif idle < 5:  # back
+            gone, log = now - self.away_since, self.away_log
+            self.away_since, self.away_log = None, []
+            if log:
+                mins = int(gone // 60)
+                when = f"{mins // 60}시간 {mins % 60}분" if mins >= 60 else f"{mins}분"
+                items = list(dict.fromkeys(log))
+                text = f"어서 와요! {when} 동안 있었던 일 {len(log)}개:\n" + "\n".join("· " + x for x in items[:4])
+                if len(items) > 4:
+                    text += f"\n… 그리고 {len(items) - 4}개 더"
+                self.root.after(600, lambda: self.say(text, 5 + 1.5 * min(4, len(items)), True))
+
+    # ----- clipboard history (off unless switched on; kept in memory only) -----
+
+    def check_clipboard(self):
+        seq = user32.GetClipboardSequenceNumber()
+        if seq == self.clip_seq:
+            return
+        self.clip_seq = seq
+        try:
+            text = self.root.clipboard_get()
+        except tk.TclError:
+            return  # not text (a picture, files)
+        text = text.strip()
+        if not text or len(text) > 5000:
+            return
+        self.clips = [text] + [c for c in self.clips if c != text]
+        self.clips = self.clips[:10]
+
+    def show_clips(self):
+        if not self.clip_on:
+            self.say("클립보드 기록이 꺼져 있어요. '클립보드 기록 켜'라고 하면 복사한 글을 기억해요", 3.5, True)
+            return
+        if not self.clips:
+            self.say("아직 기억한 글이 없어요. 뭔가 복사해 보세요", 2.5, True)
+            return
+        self.close_help()
+        bg, chip_bg, chip_hover, text_fg, dim = "#2B2522", "#3A322E", "#4E433D", "#F4EDE8", "#A89A90"
+        card = tk.Toplevel(self.root)
+        card.overrideredirect(True)
+        card.attributes("-topmost", True)
+        card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        top = tk.Frame(card, bg=bg)
+        top.pack(fill="x", padx=12, pady=(10, 2))
+        tk.Label(top, text="최근에 복사한 글", bg=bg, fg=text_fg, font=("Malgun Gothic", 11, "bold")).pack(side="left")
+        close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Malgun Gothic", 11), cursor="hand2")
+        close.pack(side="right")
+        close.bind("<Button-1>", lambda e: self.close_help())
+        tk.Label(card, text="누르면 다시 복사돼요. Ctrl+V로 붙여 넣으세요", bg=bg, fg=dim,
+                 font=("Malgun Gothic", 8)).pack(anchor="w", padx=12, pady=(0, 6))
+        for i, clip in enumerate(self.clips, 1):
+            one = " ".join(clip.split())
+            shown = one if len(one) <= 46 else one[:45] + "…"
+            row = tk.Label(card, text=f"{i}.  {shown}", bg=chip_bg, fg=text_fg, font=("Malgun Gothic", 9),
+                           anchor="w", padx=8, pady=3, cursor="hand2", width=50)
+            row.pack(fill="x", padx=12, pady=1)
+            row.bind("<Enter>", lambda e, c=row: c.config(bg=chip_hover))
+            row.bind("<Leave>", lambda e, c=row: c.config(bg=chip_bg))
+            row.bind("<Button-1>", lambda e, c=clip: self.copy_back(c))
+        tk.Frame(card, bg=bg, height=8).pack()
+        card.bind("<Escape>", lambda e: self.close_help())
+        card.bind("<FocusOut>", lambda e: self.root.after(200, self.close_help_if_unfocused))
+        self.help_card = card
+        card.update_idletasks()
+        cw, ch = card.winfo_reqwidth(), card.winfo_reqheight()
+        l, t, r, b = self.where()
+        x = max(l + 4, min(r - cw - 4, int(self.x + self.W / 2 - cw / 2)))
+        y = int(self.y) - ch - 44
+        if y < t:
+            y = int(self.y + self.H + 6)
+        card.geometry(f"+{x}+{max(t + 4, min(b - ch - 4, y))}")
+        card.lift()
+        take_keyboard(card)
+        card.focus_force()
+
+    def copy_back(self, text):
+        self.close_help()
+        self.root.clipboard_clear()
+        self.root.clipboard_append(text)
+        self.root.update()  # hand it to Windows now
+        self.clip_seq = user32.GetClipboardSequenceNumber()
+        self.clips = [text] + [c for c in self.clips if c != text]
+        self.set_local("happy", 2, "복사했어요! Ctrl+V로 붙여 넣으세요")
+
+    # ----- quiet frames: a resting pet need not wake 33 times a second -----
+
+    def quiet(self):
+        """Standing still or asleep, with nothing going on around it."""
+        if self.hidden_by is not None:
+            return True
+        if self.state not in ("walk", "rest") or self.items or self.goal is not None or self.play is not None:
+            return False
+        if self.sulk is not None or self.tag_target is not None or time.time() < self.flee_until:
+            return False
+        if self.ask_box is not None or getattr(self, "help_card", None) is not None or self.partying():
+            return False
+        return self.state == "rest" or self.pause > 0 or not PACE.get(self.mood(), 0)
+
     def morning_note(self, now):
         """Once a day, the first time someone is at the computer between 6 and noon:
         today's weather and the D-days coming up."""
@@ -3012,6 +3211,18 @@ class Pet:
             save_settings(ddays=self.ddays)
         soon = [dday_text(x, now) for x in self.ddays if dday_left(x["date"], now) <= 60][:3]
         extra = " · ".join(soon)
+        if lt.tm_wday == 0:  # Monday: what this week holds
+            week_end = time.strftime("%Y-%m-%d", time.localtime(now + 6 * 86400))
+            due = [x for x in self.todos if x.get("due") and today <= x["due"] <= week_end]
+            due.sort(key=lambda x: x["due"])
+            lines = ["이번 주 할 일: " + ", ".join(
+                f"{x['text']}({WEEKDAYS[time.localtime(time.mktime(tuple(int(v) for v in x['due'].split('-')) + (12, 0, 0, 0, 0, -1))).tm_wday]})"
+                for x in due[:5])] if due else []
+            repeats = [r for r in self.reminders if r.get("repeat")]
+            if repeats:
+                lines.append(f"반복 알림 {len(repeats)}개가 이번 주에도 울려요")
+            if lines:
+                extra = "\n".join(lines + ([extra] if extra else []))
         if self.city:
             self.tell_weather("today", extra, quiet=True)
         elif extra:
@@ -3281,6 +3492,11 @@ class Pet:
     def check_clock(self, now):
         self.check_waiting(now)
         self.check_reminders(now)
+        self.check_shutdown(now)
+        if self.tick % 30 == 0:
+            self.check_away(now)
+            if self.clip_on:
+                self.check_clipboard()
         if now >= self.next_battery:
             self.next_battery = now + 30
             self.check_battery()
@@ -3950,15 +4166,23 @@ class Pet:
     def loop(self):
         if not getattr(self, "alive", True):
             return
+        # a resting pet does three frames at a time: the same ticks, a third of the wake-ups
+        main = self.friend_of or self
+        calm = self.quiet() and (main.friend is None or main.friend.quiet()) and main.quiet()
+        self.quiet_frames = self.quiet_frames + 1 if calm else 0
+        frames = 3 if self.quiet_frames > 30 else 1
+        if self.friend_of is None:
+            set_fine_timer(frames == 1)
         try:
-            self.step_world()
+            for _ in range(frames):
+                self.step_world()
         except Exception as ex:  # keep the pet alive whatever happens
             print("tick failed:", ex, file=sys.stderr)
             self.tick_errors = getattr(self, "tick_errors", 0) + 1
             self.state = "fall"
         # keep an even beat: aim at the next frame's time, not "30 ms from now"
         now = time.perf_counter()
-        self.next_frame += FRAME_MS / 1000
+        self.next_frame += frames * FRAME_MS / 1000
         if self.next_frame < now - 0.1:  # fell far behind (sleep, a stall): start over
             self.next_frame = now
         self.root.after(max(1, round((self.next_frame - now) * 1000)), self.loop)
@@ -4280,4 +4504,5 @@ if __name__ == "__main__":
         root.after(30000, root.destroy)  # never linger
         root.mainloop()
     else:
+        drop_retired_skins()
         Pet().root.mainloop()
