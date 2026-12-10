@@ -30,8 +30,8 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.1"  # release.py raises it; the updater compares it with the one on GitHub
-REPO = "zulu003/gomdori-pet"
+VERSION = "1.0.2"  # release.py raises it; the updater compares it with the one on GitHub
+REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
 STATE_FILE = os.path.join(HERE, "state.json")
@@ -551,7 +551,7 @@ def file_sha(path):
 
 def fetch(url, timeout=15):
     import urllib.request
-    req = urllib.request.Request(url, headers={"User-Agent": "gomdori-pet-updater", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(url, headers={"User-Agent": "munchi-updater", "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
 
@@ -1567,7 +1567,7 @@ class Pet:
         self.dnd_menu.add_separator()
         self.dnd_menu.add_command(label="방해 금지 끄기", command=lambda: self.set_dnd(0))
         self.menu.add_cascade(label="방해 금지", menu=self.dnd_menu)
-        self.menu.add_command(label="30분 숨기 (트레이 곰돌이로 불러와요)", command=lambda: self.hide_for(30))
+        self.menu.add_command(label="30분 숨기 (트레이 아이콘으로 불러와요)", command=lambda: self.hide_for(30))
         self.friend_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_friend_menu)
         self.menu.add_cascade(label="친구", menu=self.friend_menu)
         pranks = tk.Menu(self.menu, tearoff=0)
@@ -1953,7 +1953,7 @@ class Pet:
     def export_settings(self):
         self.last_asked = time.time()
         data = load_settings()
-        data["_뭉치"] = "곰돌이 펫 설정 (설정 불러오기로 되살려요)"
+        data["_뭉치"] = "뭉치 설정 (설정 불러오기로 되살려요)"
         name = time.strftime("뭉치-설정-%Y%m%d.json")
         path = os.path.join(desktop_dir(), name)
         try:
@@ -2558,7 +2558,7 @@ class Pet:
 
     def hide_for(self, minutes):
         self.user_hide_until = time.time() + minutes * 60
-        self.say(f"{minutes}분 동안 숨어 있을게요. 트레이 곰돌이를 누르면 나와요", 2.5, True)
+        self.say(f"{minutes}분 동안 숨어 있을게요. 트레이의 뭉치 아이콘을 누르면 나와요", 2.5, True)
         self.root.after(2600, lambda: self.check_hiding(time.time()))
 
     def tray_commands(self, hidden):

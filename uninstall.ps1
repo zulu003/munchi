@@ -1,4 +1,4 @@
-﻿# 곰돌이 펫 지우기: 제거하기.cmd를 더블클릭하면 이 스크립트가 실행돼요.
+﻿# 뭉치 지우기: 제거하기.cmd를 더블클릭하면 이 스크립트가 실행돼요.
 param(
     [string]$Root = $env:USERPROFILE,  # 설치된 사용자 폴더
     [switch]$NoTask,                   # 시험용: 켜져 있는 펫과 자동 실행은 건드리지 않음
@@ -9,25 +9,27 @@ $ErrorActionPreference = 'Stop'
 $claudeDir = Join-Path $Root '.claude'
 $modDir = Join-Path $claudeDir 'mods\pixel-pet'
 $petDir = Join-Path $claudeDir 'pixel-pet'
-$taskName = '뭉치 곰돌이 펫'
+$taskName = '뭉치'
 function Say($text) { Write-Host "  $text" }
 
 Write-Host ''
-Write-Host '곰돌이 펫을 지울게요.' -ForegroundColor Yellow
+Write-Host '뭉치를 지울게요.' -ForegroundColor Yellow
 Write-Host ''
 if (-not (Test-Path $petDir) -and -not (Test-Path $modDir)) {
-    Say '설치된 곰돌이 펫이 없어요.'
+    Say '설치된 뭉치가 없어요.'
     exit 0
 }
 
-# 1. 켜져 있는 곰돌이 끄기, 로그인할 때 자동 실행 해제
+# 1. 켜져 있는 뭉치 끄기, 로그인할 때 자동 실행 해제
 if (-not $NoTask) {
     Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
         Where-Object { $_.CommandLine -like '*desktop_pet*' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-    if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
-        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
-        Say "자동 실행을 껐어요: 작업 스케줄러 '$taskName'"
+    foreach ($name in @($taskName, '뭉치 곰돌이 펫')) {  # the second: its name before 1.0.2
+        if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) {
+            Unregister-ScheduledTask -TaskName $name -Confirm:$false
+            Say "자동 실행을 껐어요: 작업 스케줄러 '$name'"
+        }
     }
     Start-Sleep -Milliseconds 500
 }
@@ -51,7 +53,7 @@ if (Test-Path $settings) {
     }
 }
 
-# 3. Claude 설정에서 입력창 곰돌이(모드) 등록 빼기 (다른 설정은 그대로)
+# 3. Claude 설정에서 입력창 뭉치(모드) 등록 빼기 (다른 설정은 그대로)
 $claudeSettings = Join-Path $claudeDir 'settings.json'
 if (Test-Path $claudeSettings) {
     $raw = [IO.File]::ReadAllText($claudeSettings)
@@ -66,7 +68,7 @@ if (Test-Path $claudeSettings) {
             else { $env_.Value.PSObject.Properties.Remove('CLAUDE_CODE_PLUGIN_DIRS') }
             if (-not @($env_.Value.PSObject.Properties).Count) { $obj.PSObject.Properties.Remove('env') }
             [IO.File]::WriteAllText($claudeSettings, ($obj | ConvertTo-Json -Depth 32), (New-Object Text.UTF8Encoding $false))
-            Say "Claude 설정에서 입력창 곰돌이를 뺐어요: $claudeSettings"
+            Say "Claude 설정에서 입력창 뭉치를 뺐어요: $claudeSettings"
         }
     }
 }

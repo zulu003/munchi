@@ -1,4 +1,4 @@
-﻿# 곰돌이 펫 설치: 바탕화면 곰돌이 + Claude 입력창 위 곰돌이(모드)
+﻿# 뭉치 설치: 바탕화면 뭉치 + Claude 입력창 위 뭉치(모드)
 # 설치하기.cmd를 더블클릭하면 이 스크립트가 실행돼요.
 param(
     [string]$Root = $env:USERPROFILE,  # 설치할 사용자 폴더
@@ -10,9 +10,9 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $claudeDir = Join-Path $Root '.claude'
 $modDir = Join-Path $claudeDir 'mods\pixel-pet'
 $petDir = Join-Path $claudeDir 'pixel-pet'
-$taskName = '뭉치 곰돌이 펫'
+$taskName = '뭉치'
 $updating = Test-Path (Join-Path $petDir 'desktop_pet.pyw')
-# Claude(데스크톱 앱이나 Claude Code)가 있을 때만 입력창 곰돌이(모드)를 설치해요
+# Claude(데스크톱 앱이나 Claude Code)가 있을 때만 입력창 뭉치(모드)를 설치해요
 $hasClaude = (-not $NoClaude) -and ((Test-Path "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc") -or
     (Test-Path "$env:LOCALAPPDATA\AnthropicClaude") -or
     [bool](Get-Command claude -ErrorAction SilentlyContinue) -or
@@ -20,11 +20,11 @@ $hasClaude = (-not $NoClaude) -and ((Test-Path "$env:LOCALAPPDATA\Packages\Claud
 
 function Say($text) { Write-Host "  $text" }
 Write-Host ''
-if ($updating) { Write-Host '곰돌이 펫을 새 버전으로 업데이트할게요. (고른 스킨과 설정은 그대로예요)' -ForegroundColor Yellow }
-else { Write-Host '곰돌이 펫을 설치할게요.' -ForegroundColor Yellow }
+if ($updating) { Write-Host '뭉치를 새 버전으로 업데이트할게요. (고른 스킨과 설정은 그대로예요)' -ForegroundColor Yellow }
+else { Write-Host '뭉치를 설치할게요.' -ForegroundColor Yellow }
 Write-Host ''
 
-# 1. Python 찾기 (바탕화면 곰돌이에 필요). 없으면 winget으로 설치해요.
+# 1. Python 찾기 (바탕화면 뭉치에 필요). 없으면 winget으로 설치해요.
 function Find-Python {
     $tries = @()
     foreach ($cmd in @('py', 'python')) {
@@ -67,13 +67,13 @@ Say "Python: $pythonw"
 # 2. 파일 복사 (기존 설정과 상태 파일은 그대로 둬요)
 New-Item -ItemType Directory -Force $petDir | Out-Null
 Copy-Item (Join-Path $here 'desktop\*') $petDir -Recurse -Force
-Say "바탕화면 곰돌이: $petDir"
+Say "바탕화면 뭉치: $petDir"
 if ($hasClaude) {
 New-Item -ItemType Directory -Force $modDir | Out-Null
 # 예전 버전에만 있던 파일 정리
 Remove-Item (Join-Path $modDir 'hooks\bear.ts') -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $here 'mod\pixel-pet\*') $modDir -Recurse -Force
-Say "입력창 곰돌이 모드: $modDir"
+Say "입력창 뭉치 모드: $modDir"
 
 # 3. 모든 대화에서 모드를 불러오도록 Claude 설정에 등록
 $settingsFile = Join-Path $claudeDir 'settings.json'
@@ -97,19 +97,23 @@ if (-not $current) {
 [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 32), (New-Object Text.UTF8Encoding $false))
 Say "Claude 설정에 등록: $settingsFile"
 } else {
-    Say 'Claude가 없어서 입력창 곰돌이(모드)는 건너뛰었어요. 바탕화면 곰돌이만 설치해요.'
-    Say '(곰돌이를 더블클릭하면 말 걸기 칸이 열려요)'
+    Say 'Claude가 없어서 입력창 뭉치(모드)는 건너뛰었어요. 바탕화면 뭉치만 설치해요.'
+    Say '(뭉치를 더블클릭하면 말 걸기 칸이 열려요)'
 }
 
 if ($NoTask) { Write-Host ''; Say '(시험 모드: 자동 실행 등록은 건너뛰었어요)'; exit 0 }
 
-# 4. 로그인할 때 바탕화면 곰돌이가 켜지도록 등록하고 지금 켜기
+# 4. 로그인할 때 바탕화면 뭉치가 켜지도록 등록하고 지금 켜기
 $script = Join-Path $petDir 'desktop_pet.pyw'
 $action = New-ScheduledTaskAction -Execute $pythonw -Argument "`"$script`"" -WorkingDirectory $petDir
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
+# 예전 이름으로 등록된 자동 실행은 지워요
+if (Get-ScheduledTask -TaskName '뭉치 곰돌이 펫' -ErrorAction SilentlyContinue) {
+    Unregister-ScheduledTask -TaskName '뭉치 곰돌이 펫' -Confirm:$false
+}
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $set -Force `
-    -Description '바탕화면 곰돌이 펫을 로그인할 때 켭니다' | Out-Null
+    -Description '바탕화면 뭉치를 로그인할 때 켭니다' | Out-Null
 Say "로그인할 때 자동 실행: 작업 스케줄러 '$taskName'"
 
 Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
@@ -120,10 +124,10 @@ Start-ScheduledTask -TaskName $taskName
 
 Write-Host ''
 if ($updating) {
-    Write-Host '업데이트 끝! 새 곰돌이가 화면 위에서 떨어질 거예요.' -ForegroundColor Green
-    if ($hasClaude) { Say 'Claude 입력창 위 곰돌이는 Claude를 다시 켜거나 새 대화를 열면 새 버전이 나와요.' }
+    Write-Host '업데이트 끝! 새 뭉치가 화면 위에서 떨어질 거예요.' -ForegroundColor Green
+    if ($hasClaude) { Say 'Claude 입력창 위 뭉치는 Claude를 다시 켜거나 새 대화를 열면 새 버전이 나와요.' }
 } else {
-    Write-Host '설치 끝! 곰돌이가 화면 위에서 떨어질 거예요.' -ForegroundColor Green
-    if ($hasClaude) { Say 'Claude 입력창 위 곰돌이는 Code·Cowork 칸에서 새로 연 대화부터 나와요.' }
+    Write-Host '설치 끝! 뭉치가 화면 위에서 떨어질 거예요.' -ForegroundColor Green
+    if ($hasClaude) { Say 'Claude 입력창 위 뭉치는 Code·Cowork 칸에서 새로 연 대화부터 나와요.' }
 }
 Write-Host ''
