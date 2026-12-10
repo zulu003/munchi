@@ -99,13 +99,17 @@
   - Claude가 20초 넘게 걸린 일을 끝내면 뭉치가 화면 가운데로 달려와 알려 줘요
 
 스킨 바꾸기
-  바탕화면 뭉치를 우클릭 → 스킨 → 곰돌이 / 고양이 / 오리 / 돼지 / 개구리 / 토끼
+  바탕화면 뭉치를 우클릭 → 스킨 → 곰돌이 / 고양이 / 오리 / 돼지 / 개구리 / 토끼 /
+  도넛 / 버거 / 닭 / 데빌 / 펭귄  ("스킨 펭귄", "치킨 친구"처럼 말해도 돼요)
   (Claude 입력창 위 펫도 같은 스킨으로 바뀌어요)
 
 그림 출처 (표정은 추가로 그림)
   CazBee 작품 (무료·수정 허용):
   곰돌이 https://caz-bee.itch.io/little-bear   고양이 https://caz-bee.itch.io/kitty
   오리   https://caz-bee.itch.io/ducky         돼지   https://caz-bee.itch.io/piggy
-  개구리 https://caz-bee.itch.io/froggy
+  개구리 https://caz-bee.itch.io/froggy        도넛   https://caz-bee.itch.io/donut
+  버거   https://caz-bee.itch.io/burger        닭     https://caz-bee.itch.io/blocky-chicken
+  데빌   https://caz-bee.itch.io/double-devil-guys
+  펭귄   https://caz-bee.itch.io/cute-penguin-sprite-idle-run-attack
   토끼   Bunny Character (무료 데모) by ToffeeCraft, 작가 허락을 받아 함께 배포
          https://toffeecraft.itch.io/bunny-character-pixel
