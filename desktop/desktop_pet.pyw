@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.3"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.4"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -872,6 +872,8 @@ SUGGESTIONS = [
     "다운로드 열어", "바탕화면 열어", "문서 열어", "바로가기", "바로가기 이름 C:\\경로",
     "방해금지 1시간", "방해금지 꺼", "30분 숨어 있어", "나와",
     "간식", "공", "파티", "춤춰", "따라와", "재워", "친구 불러", "친구 토끼", "친구 보내", "수다 떨어", "싸워", "화해해",
+    "소리 줄여", "소리 키워", "음소거", "다음 곡", "일시정지", "검색 ", "유튜브 ", "네이버 검색 ", "캡처",
+    "날씨", "내일 날씨", "날씨 지역 ", "D-day ", "D-day 시험 12월 20일", "D-day 목록", "D-day 1번 지워",
     "스킨 강아지", "스킨 곰돌이", "클로드 열어", "클로드한테 ", "설정 내보내기", "설정 불러오기", "지금 몇 시야", "?",
 ]
 HELP_TEXT = ("이렇게 말해 보세요\n"
@@ -882,6 +884,7 @@ HELP_TEXT = ("이렇게 말해 보세요\n"
              "계산  3*45+12 · 1.5시간은 몇 분\n"
              "클로드  클로드 열어 · 클로드한테 ○○ 물어봐\n"
              "놀기  간식 · 공 · 파티 · 친구 토끼 · 수다 · 싸워 · 방해금지 1시간\n"
+             "생활  소리 줄여 · 다음 곡 · 일시정지 · 검색 ○○ · 유튜브 ○○ · 캡처 · 날씨 · D-day 시험 12월 20일\n"
              "기타  30분 숨어 · 나와 · 설정 내보내기 · 설정 불러오기 · Tab 자동완성")
 DEFAULT_SHORTCUTS = {
     "다운로드": os.path.join(os.path.expanduser("~"), "Downloads"),
@@ -1056,6 +1059,111 @@ def as_todo(x):
     return {"text": str(x), "due": None, "told": []}
 
 
+MEDIA_KEYS = {"down": 0xAE, "up": 0xAF, "mute": 0xAD, "next": 0xB0, "prev": 0xB1, "play": 0xB3}
+
+
+def press_media(key, times=1):
+    """The keyboard's media keys: volume, mute, play/pause, next/previous track. They act on
+    whatever plays (YouTube, Spotify, Windows Media Player)."""
+    vk = MEDIA_KEYS[key]
+    for _ in range(times):
+        user32.keybd_event(vk, 0, 0, 0)
+        user32.keybd_event(vk, 0, 2, 0)  # key up
+
+
+def open_url(url):
+    try:
+        os.startfile(url)
+        return True
+    except OSError:
+        return False
+
+
+def search_url(engine, words):
+    import urllib.parse
+    q = urllib.parse.quote_plus(words)
+    return {"youtube": f"https://www.youtube.com/results?search_query={q}",
+            "naver": f"https://search.naver.com/search.naver?query={q}"}.get(engine, f"https://www.google.com/search?q={q}")
+
+
+CITIES = {  # the big ones, so a short name always finds the right place
+    "서울": (37.5665, 126.978), "부산": (35.1796, 129.0756), "대구": (35.8714, 128.6014),
+    "인천": (37.4563, 126.7052), "광주": (35.1595, 126.8526), "대전": (36.3504, 127.3845),
+    "울산": (35.5384, 129.3114), "세종": (36.48, 127.289), "제주": (33.4996, 126.5312),
+    "수원": (37.2636, 127.0286), "성남": (37.4201, 127.1265), "고양": (37.6584, 126.832),
+    "용인": (37.2411, 127.1776), "창원": (35.2281, 128.6811), "청주": (36.6424, 127.489),
+    "전주": (35.8242, 127.148), "천안": (36.8151, 127.1139), "포항": (36.019, 129.3435),
+    "춘천": (37.8813, 127.7298), "강릉": (37.7519, 128.8761), "원주": (37.3422, 127.9202),
+}
+WEATHER_WORDS = [((0,), "맑음"), ((1,), "대체로 맑음"), ((2,), "구름 조금"), ((3,), "흐림"), ((45, 48), "안개"),
+                 ((51, 53, 55, 56, 57), "이슬비"), ((61, 63, 65), "비"), ((66, 67), "얼어붙는 비"),
+                 ((71, 73, 75, 77), "눈"), ((80, 81, 82), "소나기"), ((85, 86), "눈보라"), ((95, 96, 99), "뇌우")]
+
+
+def weather_word(code):
+    for codes, word in WEATHER_WORDS:
+        if code in codes:
+            return word
+    return "알 수 없음"
+
+
+def get_json(url):
+    return json.loads(fetch(url, timeout=10).decode("utf-8"))
+
+
+def find_city(name):
+    """'서울', '해운대구', '춘천시' -> (shown name, latitude, longitude), or None."""
+    import urllib.parse
+    name = name.strip()
+    short = re.sub(r"(특별시|광역시|특별자치시|특별자치도|시)$", "", name)
+    if short in CITIES:
+        return (short,) + CITIES[short]
+    for q in [name, short + "특별시", short + "광역시", short + "시", short + "군", short + "구"]:
+        r = get_json("https://geocoding-api.open-meteo.com/v1/search?"
+                     + urllib.parse.urlencode({"name": q, "count": 10, "language": "ko", "countryCode": "KR"}))
+        found = sorted(r.get("results") or [], key=lambda x: -(x.get("population") or 0))
+        if found and (found[0].get("population") or q == name):
+            x = found[0]
+            return x.get("name", q), x["latitude"], x["longitude"]
+    return None
+
+
+def weather_report(city, lat, lon, day="today"):
+    r = get_json(f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+                 "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,"
+                 "temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2")
+    d, i = r["daily"], (1 if day == "tomorrow" else 0)
+    lo, hi = round(d["temperature_2m_min"][i]), round(d["temperature_2m_max"][i])
+    rain = d["precipitation_probability_max"][i] or 0
+    word = weather_word(d["weather_code"][i])
+    head = (f"{city} 내일: {word}, {lo}~{hi}°" if i else
+            f"{city} 지금 {round(r['current']['temperature_2m'])}° {weather_word(r['current']['weather_code'])}"
+            f"\n오늘 {word}, {lo}~{hi}°")
+    tips = []
+    if rain >= 50 or d["weather_code"][i] in (61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99):
+        tips.append(f"비 올 확률 {rain}%, 우산 챙기세요!")
+    elif d["weather_code"][i] in (71, 73, 75, 77, 85, 86):
+        tips.append("눈 소식이 있어요. 미끄럼 조심!")
+    if lo <= -5:
+        tips.append("많이 추워요. 따뜻하게 입어요")
+    elif hi >= 30:
+        tips.append("더워요. 물 많이 마셔요")
+    return head + ("\n" + " ".join(tips) if tips else "")
+
+
+def dday_left(date, now=None):
+    now = time.time() if now is None else now
+    y, mo, d = (int(x) for x in date.split("-"))
+    lt = time.localtime(now)
+    today = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 12, 0, 0, 0, 0, -1))
+    return round((time.mktime((y, mo, d, 12, 0, 0, 0, 0, -1)) - today) / 86400)
+
+
+def dday_text(x, now=None):
+    left = dday_left(x["date"], now)
+    return f"{x['text']} D-day!" if left == 0 else f"{x['text']} D-{left}" if left > 0 else f"{x['text']} (지남)"
+
+
 def calc_in(text):
     """'3*45+12', '100/7', '2^10', '(3+4)×2=', '1.5시간은 몇 분', '90분은 몇 시간' -> answer text or None."""
     t = text.strip().rstrip("?=").strip()
@@ -1152,6 +1260,44 @@ def parse_command(text):
         return "hide", n * 60 if m.group(2) == "시간" else n
     if t in ("나와", "나와 줘", "다시 나와", "다시 보여", "보여 줘", "어디 있어", "어디야"):
         return "unhide", None
+    # sound and music
+    m = re.match(r"^(소리|볼륨|음량)\s*(좀\s*)?(많이\s*)?(줄여|낮춰|작게|내려|키워|높여|크게|올려)", t)
+    if m:
+        return "media", ("down" if m.group(4) in ("줄여", "낮춰", "작게", "내려") else "up", 10 if m.group(3) else 5)
+    if re.match(r"^(음소거|뮤트|소리\s*(꺼|끄|켜)|음소거\s*(해제|풀어))", t):
+        return "media", ("mute", 1)
+    if re.match(r"^다음\s*(곡|노래|음악|영상|트랙)", t):
+        return "media", ("next", 1)
+    if re.match(r"^이전\s*(곡|노래|음악|영상|트랙)", t):
+        return "media", ("prev", 1)
+    if re.match(r"^(일시\s*정지|재생|다시\s*재생|(노래|음악)\s*(틀어|멈춰|꺼|다시))", t):
+        return "media", ("play", 1)
+    # screen capture
+    if re.match(r"^(화면\s*)?(캡처|캡쳐|스크린\s*샷|스샷)", t):
+        return "capture", None
+    # web search
+    m = re.match(r"^유튜브(?:에서)?\s*(.*?)\s*(검색해\s*줘|검색해|검색|찾아\s*줘|찾아\s*봐|틀어\s*줘|틀어|열어\s*줘|열어)?$", t)
+    if m and (m.group(1) or m.group(2) or t == "유튜브"):
+        return "search", ("youtube", m.group(1))
+    m = re.match(r"^(?:(구글|네이버)(?:에서|에)?\s*)?검색\s+(.+)$", t) or \
+        re.match(r"^(?:(구글|네이버)(?:에서|에)?\s*)?(.+?)\s*검색\s*(해\s*줘|해|해\s*봐)?$", t)
+    if m and m.group(2).strip():
+        return "search", ({"네이버": "naver"}.get(m.group(1), "google"), m.group(2).strip())
+    # weather
+    m = re.match(r"^(날씨|지역)\s*(지역|도시)?\s*(?:을|를)?\s*(.+?)\s*(?:으로|로)?\s*(바꿔\s*줘|바꿔|설정|정해)?$", t)
+    if m and (m.group(2) or m.group(1) == "지역") and m.group(3) not in ("어때", "알려 줘", "알려줘"):
+        return "weather_city", m.group(3)
+    if re.match(r"^(오늘\s*|지금\s*|내일\s*)?날씨", t):
+        return "weather", "tomorrow" if t.startswith("내일") else "today"
+    # D-day
+    if re.match(r"^(d-?day|디데이)\s*(목록|보여\s*줘|보여|뭐|확인|보기)?\s*[?]?$", t):
+        return "dday_list", None
+    m = re.match(r"^(d-?day|디데이)\s*(\d+)\s*번?\s*(지워|삭제|취소|빼)", t)
+    if m:
+        return "dday_del", int(m.group(2))
+    m = re.match(r"^(d-?day|디데이)\s+(.+)$", t)
+    if m:
+        return "dday_add", text.strip()[len(m.group(1)):].strip()
     # reminders
     if re.match(r"^(알림|리마인더)\s*(목록|보여|뭐|있어|확인)?\s*[?]?$", t):
         return "remind_list", None
@@ -1533,6 +1679,10 @@ class Pet:
         self.battery_told, self.next_battery = 100, 0.0
         self.hidden_by, self.user_hide_until, self.missed = None, 0.0, []
         self.next_update_check = time.time() + 90
+        saved_more = load_settings()
+        self.ddays = [x for x in saved_more.get("ddays", []) if isinstance(x, dict) and "date" in x]
+        self.city = saved_more.get("weather_city")  # [name, lat, lon]
+        self.morning_after = time.time() + 20  # let the hello come first
         self.update_result = None  # filled by the update thread
         self.tray = None
         self.ask_history, self.ask_pos = [], 0
@@ -2126,6 +2276,49 @@ class Pet:
             self.add_reminder(at, what)
         elif action == "update":
             self.check_update(by_hand=True)
+        elif action == "media":
+            key, times = arg
+            press_media(key, times)
+            self.set_local("happy", 1.5, {"down": "소리 줄였어요", "up": "소리 키웠어요", "mute": "음소거 바꿨어요",
+                                         "next": "다음 곡!", "prev": "이전 곡!", "play": "재생/일시정지!"}[key])
+        elif action == "capture":
+            if open_url("ms-screenclip:"):
+                self.set_local("happy", 2, "찰칵! 캡처할 곳을 끌어 보세요")
+            else:
+                self.say("캡처 도구를 못 열었어요. Win+Shift+S를 눌러 보세요", 3, True)
+        elif action == "search":
+            engine, words = arg
+            url = search_url(engine, words) if words else "https://www.youtube.com/"
+            if open_url(url):
+                self.set_local("happy", 2, f"'{words}' 찾아볼게요!" if words else "유튜브 열었어요")
+            else:
+                self.say("브라우저를 못 열었어요", 2.5, True)
+        elif action == "weather_city":
+            self.say(f"'{arg}' 찾아볼게요…", 2, True)
+            self.background(lambda: find_city(arg), self.got_city)
+        elif action == "weather":
+            self.tell_weather(arg)
+        elif action == "dday_add":
+            what, date = due_in(arg + "까지")
+            if not date:
+                self.say("이렇게 말해 주세요: D-day 시험 12월 20일\n(내일, 금요일, 3일 뒤도 돼요)", 4, True)
+            else:
+                self.ddays = sorted(self.ddays + [{"text": what, "date": date}], key=lambda x: x["date"])
+                save_settings(ddays=self.ddays)
+                self.set_local("happy", 3, f"등록했어요! {dday_text({'text': what, 'date': date})}")
+        elif action == "dday_list":
+            if not self.ddays:
+                self.say("등록한 D-day가 없어요. 'D-day 시험 12월 20일'처럼 말해 주세요", 3, True)
+            else:
+                lines = [f"{i}. {dday_text(x)}  ({x['date'][5:].replace('-', '/')})" for i, x in enumerate(self.ddays, 1)]
+                self.say("\n".join(["D-day"] + lines), 3 + 1.5 * len(lines), True)
+        elif action == "dday_del":
+            if 1 <= arg <= len(self.ddays):
+                gone = self.ddays.pop(arg - 1)
+                save_settings(ddays=self.ddays)
+                self.say(f"'{gone['text']}' D-day를 지웠어요", 2.5, True)
+            else:
+                self.say(f"{arg}번 D-day는 없어요", 2, True)
         elif action == "export":
             self.export_settings()
         elif action == "import":
@@ -2621,6 +2814,77 @@ class Pet:
 
     # ----- updates from GitHub -----
 
+    # ----- weather, D-day, the morning note -----
+
+    def background(self, work, done):
+        """Run slow work (the internet) on a thread; done(result, error) back on the Tk thread."""
+        import threading
+        box = {}
+
+        def run():
+            try:
+                box["r"] = work()
+            except Exception as ex:
+                box["e"] = ex
+        threading.Thread(target=run, daemon=True).start()
+
+        def check():
+            if "r" in box or "e" in box:
+                done(box.get("r"), box.get("e"))
+            else:
+                self.root.after(200, check)
+        self.root.after(200, check)
+
+    def got_city(self, found, error):
+        if error is not None:
+            self.say("날씨 정보에 못 들어갔어요. 인터넷을 확인해 주세요", 3, True)
+        elif not found:
+            self.say("그 지역을 못 찾았어요. '날씨 지역 수원'처럼 시·군 이름으로 말해 주세요", 3.5, True)
+        else:
+            self.city = list(found)
+            save_settings(weather_city=self.city)
+            self.say(f"날씨 지역을 {found[0]}(으)로 정했어요!", 2.5, True)
+            self.tell_weather("today")
+
+    def tell_weather(self, day="today", extra="", quiet=False):
+        if not self.city:
+            if not quiet:
+                self.say("어느 지역 날씨를 볼까요? '날씨 지역 서울'처럼 한 번 알려 주세요", 3.5, True)
+            return
+        name, lat, lon = self.city
+
+        def done(text, error):
+            if error is not None:
+                if not quiet:
+                    self.say("날씨를 못 가져왔어요. 인터넷을 확인해 주세요", 3, True)
+                elif extra:
+                    self.say(extra, 5)
+                return
+            full = text + (("\n" + extra) if extra else "")
+            self.say(full, 4 + 1.2 * full.count("\n"), not quiet)
+        self.background(lambda: weather_report(name, lat, lon, day), done)
+
+    def morning_note(self, now):
+        """Once a day, the first time someone is at the computer between 6 and noon:
+        today's weather and the D-days coming up."""
+        lt = time.localtime(now)
+        today = time.strftime("%Y-%m-%d", lt)
+        if not (6 <= lt.tm_hour < 12) or now < self.morning_after or idle_seconds() > 300:
+            return
+        if load_settings().get("morning_told") == today:
+            return
+        save_settings(morning_told=today)
+        kept = [x for x in self.ddays if dday_left(x["date"], now) >= 0]
+        if kept != self.ddays:
+            self.ddays = kept
+            save_settings(ddays=self.ddays)
+        soon = [dday_text(x, now) for x in self.ddays if dday_left(x["date"], now) <= 60][:3]
+        extra = " · ".join(soon)
+        if self.city:
+            self.tell_weather("today", extra, quiet=True)
+        elif extra:
+            self.say(extra, 5)
+
     def check_update(self, by_hand=False):
         if getattr(self, "updating", False):
             return
@@ -2890,6 +3154,7 @@ class Pet:
             self.check_battery()
             if idle_seconds() < 300:  # tell about deadlines when someone is there
                 self.check_deadlines(now)
+            self.morning_note(now)
         if self.focus_until and now >= self.focus_until:
             kind, self.focus_until = self.focus_kind, 0.0
             if kind == "focus":
