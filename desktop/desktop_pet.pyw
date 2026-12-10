@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.4"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.5"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -876,6 +876,16 @@ SUGGESTIONS = [
     "날씨", "내일 날씨", "날씨 지역 ", "D-day ", "D-day 시험 12월 20일", "D-day 목록", "D-day 1번 지워",
     "스킨 강아지", "스킨 곰돌이", "클로드 열어", "클로드한테 ", "설정 내보내기", "설정 불러오기", "지금 몇 시야", "?",
 ]
+HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank to fill in
+    ("알림", "#F2A0A8", ["30분 뒤에 빨래", "3시에 회의", "매일 9시에 약 먹기", "평일 10시 회의", "알림 목록", "알림 1번 취소"]),
+    ("할 일 · D-day", "#F4C542", ["할 일 보고서 금요일까지", "할 일", "1번 끝", "D-day 시험 12월 20일", "D-day"]),
+    ("집중 타이머", "#7FC4F0", ["타이머 25", "쉬자 10", "5분 더", "남은 시간", "오늘 얼마나 집중했어?"]),
+    ("생활", "#8FD18A", ["날씨", "날씨 지역 서울", "소리 줄여", "다음 곡", "일시정지", "캡처"]),
+    ("찾기 · 열기 · 계산", "#C9A7F0", ["검색 ○○", "유튜브 ○○", "다운로드 열어", "바로가기 ○○ C:\\폴더", "3*45+12"]),
+    ("클로드", "#E8A87C", ["클로드 열어", "클로드한테 ○○ 물어봐"]),
+    ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와"]),
+    ("뭉치", "#B8B0A8", ["방해금지 1시간", "30분 숨어", "나와", "스킨 고양이", "설정 내보내기", "업데이트"]),
+]
 HELP_TEXT = ("이렇게 말해 보세요\n"
              "알림  30분 뒤에 빨래 · 3시에 회의 · 매일 9시에 약 먹기 · 평일 10시 회의 · 알림 목록\n"
              "할 일  할 일 보고서 금요일까지 · 할 일 · 1번 끝 · 할 일 다 지워\n"
@@ -1697,6 +1707,7 @@ class Pet:
         self.claude_here = has_claude()
         self.double_var = tk.StringVar(value=load_settings().get("double", "auto"))
         self.menu.add_command(label="말 걸기…", command=self.open_ask)
+        self.menu.add_command(label="할 수 있는 말 보기", command=self.show_help)
         if self.claude_here:
             self.menu.add_command(label="클로드 열기", command=self.call_claude)
         double = tk.Menu(self.menu, tearoff=0)
@@ -2070,7 +2081,7 @@ class Pet:
         box.overrideredirect(True)
         box.attributes("-topmost", True)
         box.configure(bg="#2B2522", highlightthickness=1, highlightbackground="#7A6A60")
-        tk.Label(box, text=f"뭉치에게 말하기  ·  ? 도움말  ·  Esc 닫기", bg="#2B2522", fg="#A89A90",
+        tk.Label(box, text=f"뭉치에게 말하기  ·  ?  할 수 있는 말  ·  Esc 닫기", bg="#2B2522", fg="#A89A90",
                  font=("Malgun Gothic", 8), anchor="w").pack(fill="x", padx=8, pady=(5, 0))
         entry = tk.Entry(box, width=26, bg="#3A322E", fg="#F4EDE8", insertbackground="#F4EDE8",
                          relief="flat", font=("Malgun Gothic", 10))
@@ -2224,6 +2235,100 @@ class Pet:
         self.say(f"설정을 불러왔어요! 할 일 {len(self.todos)}개, 알림 {len(self.reminders)}개, "
                  f"바로가기 {len(self.shortcuts)}개", 4, True)
 
+    # ----- the help card -----
+
+    def show_help(self):
+        """A small card of everything 뭉치 understands, grouped, each example a button:
+        clicking one puts it in the talk box (a ○○ blank comes selected, ready to type over)."""
+        self.close_help()
+        self.last_asked = time.time()
+        bg, chip_bg, chip_hover, text_fg, dim = "#2B2522", "#3A322E", "#4E433D", "#F4EDE8", "#A89A90"
+        card = tk.Toplevel(self.root)
+        card.overrideredirect(True)
+        card.attributes("-topmost", True)
+        card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        top = tk.Frame(card, bg=bg)
+        top.pack(fill="x", padx=12, pady=(10, 2))
+        tk.Label(top, text="뭉치에게 이렇게 말해 보세요", bg=bg, fg=text_fg,
+                 font=("Malgun Gothic", 11, "bold")).pack(side="left")
+        close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Malgun Gothic", 11), cursor="hand2")
+        close.pack(side="right")
+        close.bind("<Button-1>", lambda e: self.close_help())
+        tk.Label(card, text="예시를 누르면 입력칸에 들어가요. Enter로 보내요", bg=bg, fg=dim,
+                 font=("Malgun Gothic", 8)).pack(anchor="w", padx=12, pady=(0, 6))
+        grid = tk.Frame(card, bg=bg)
+        grid.pack(padx=8, pady=(0, 10))
+        groups = [g for g in HELP_GROUPS if g[0] != "클로드" or self.claude_here]
+        for i, (title, colour, examples) in enumerate(groups):
+            box = tk.Frame(grid, bg=bg)
+            box.grid(row=i // 2, column=i % 2, sticky="nw", padx=6, pady=5)
+            tk.Label(box, text=title, bg=bg, fg=colour, font=("Malgun Gothic", 9, "bold")).pack(anchor="w")
+            row, used = None, 99
+            for ex in examples:
+                width = len(ex) + 3
+                if used + width > 30:  # wrap: about 30 characters a line
+                    row, used = tk.Frame(box, bg=bg), 0
+                    row.pack(anchor="w", pady=1)
+                used += width
+                chip = tk.Label(row, text=ex, bg=chip_bg, fg=text_fg, font=("Malgun Gothic", 9),
+                                padx=6, pady=1, cursor="hand2")
+                chip.pack(side="left", padx=(0, 4))
+                chip.bind("<Enter>", lambda e, c=chip: c.config(bg=chip_hover))
+                chip.bind("<Leave>", lambda e, c=chip: c.config(bg=chip_bg))
+                chip.bind("<Button-1>", lambda e, t=ex: self.use_example(t))
+        card.bind("<Escape>", lambda e: self.close_help())
+        card.bind("<FocusOut>", lambda e: self.root.after(200, self.close_help_if_unfocused))
+        self.help_card = card
+        card.update_idletasks()
+        cw, ch = card.winfo_reqwidth(), card.winfo_reqheight()
+        l, t, r, b = self.where()
+        x = int(self.x + self.W / 2 - cw / 2)
+        y = int(self.y) - ch - 44
+        if y < t:
+            y = int(self.y + self.H + 6)
+        x = max(l + 4, min(r - cw - 4, x))
+        y = max(t + 4, min(b - ch - 4, y))
+        card.geometry(f"+{x}+{y}")
+        self.set_local("happy", 2, "이런 걸 할 수 있어요!")
+        card.lift()
+        take_keyboard(card)
+        card.focus_force()
+        card.after(60000, lambda: self.close_help() if self.help_card is card else None)
+
+    def use_example(self, text):
+        self.close_help()
+        self.open_ask()
+        entry = self.ask_entry
+        entry.delete(0, "end")
+        entry.insert(0, text.replace("○○", "○○ "))
+        blank = text.find("○○")
+        if blank >= 0:  # select the blank so typing replaces it
+            entry.selection_range(blank, blank + 3)
+            entry.icursor(blank + 3)
+        else:
+            entry.icursor("end")
+        entry.focus_force()
+
+    def close_help_if_unfocused(self):
+        card = getattr(self, "help_card", None)
+        if card is None:
+            return
+        try:
+            focused = card.focus_get()
+        except (KeyError, tk.TclError):
+            focused = None
+        if focused is None:
+            self.close_help()
+
+    def close_help(self):
+        card = getattr(self, "help_card", None)
+        if card is not None:
+            self.help_card = None
+            try:
+                card.destroy()
+            except tk.TclError:
+                pass
+
     def close_if_unfocused(self):
         if self.ask_box is None:
             return
@@ -2268,9 +2373,7 @@ class Pet:
                 self.say("친구가 없어요. '친구 불러'라고 해 보세요", 3)
             return friend is not None
         if action == "help":
-            help_text = HELP_TEXT if self.claude_here else chr(10).join(
-                line for line in HELP_TEXT.split(chr(10)) if not line.startswith("클로드"))
-            self.say(help_text, 14, True)
+            self.show_help()
         elif action == "remind":
             at, what = arg
             self.add_reminder(at, what)
