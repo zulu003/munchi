@@ -1,9 +1,9 @@
 {
- "version": "1.0.9",
- "notes": "새 스킨: 식빵 (CazBee)",
+ "version": "1.0.10",
+ "notes": "친구 최대 3마리, 한 번에 한 대화, 숨은 모임들, 빵 친구들의 비밀",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "1b5acc51a71255e8fd84f107e4cc0a6095634d943714911f6adefa6d7b929575",
+  "desktop/desktop_pet.pyw": "516a0b2d9d0ae457e7a918c3294bdc68bf58d0f43a04b03bcfc69e09cfbaeccf",
   "desktop/skins/개구리.json": "983816e05913f5dba81bdebe953154eb1d1133d292e2b7349a70132192b85e3c",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",

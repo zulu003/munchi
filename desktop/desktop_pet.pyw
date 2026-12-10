@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.9"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.10"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -339,6 +339,71 @@ FIGHTS = [
 ]
 MAKEUPS = [("아까는… 미안해", "나도 미안해!"), ("우리 화해할까?", "응! 다시 친구 하자"),
            ("내가 너무했어…", "아니야, 나도 잘못했어")]
+FOOD_SKINS = {"도넛", "버거", "식빵"}  # they see a snack as one of their own
+FOOD_HELLO = ["안녕? 친구야?", "어… 너도 먹는 거야?", "반가워, 친구!", "안녕? 넌 어디서 왔어?"]
+FOOD_SHOCK = ["안 돼!! 내 친구를!!", "치, 친구를 먹었어…?!", "어떻게 그걸 먹어?!", "으아앙 친구야!!"]
+FOOD_CRY = ["흑흑… 좋은 친구였는데", "잘 가, 친구야…", "훌쩍… 다음엔 먹지 마…"]
+MAX_FRIENDS = 3  # friends at once, besides the pet itself
+
+# friends who have something in common put on a little show when they meet
+#   roles: lines go round the members in order; with "must", that skin always speaks first
+#   finale: what everyone does at the end
+MEETUPS = [
+    {"id": "bakery", "name": "빵집 개업", "members": {"도넛", "버거", "식빵"}, "need": 2,
+     "lines": [("오늘 빵집 문 열었어요~", "happy"), ("갓 구운 냄새 솔솔!", "star"), ("손님 어서 오세요!", "happy"),
+               ("개업 기념 케이크 하나 서비스!", "love")], "finale": "cake"},
+    {"id": "birds", "name": "날지 못하는 새들", "members": {"오리", "닭", "펭귄"}, "need": 2,
+     "lines": [("우리 다 날개 있지?", "happy"), ("하나 둘 셋 하면 날아 보자!", "star"), ("하나, 둘, 셋!", "party")],
+     "finale": "fly"},
+    {"id": "farm", "name": "농장 밴드", "members": {"돼지", "닭", "오리"}, "need": 3,
+     "lines": [("꿀꿀!", "happy"), ("꼬꼬댁!", "happy"), ("꽥꽥!", "happy"), ("우리 농장 밴드 결성이다!", "party")],
+     "finale": "dance"},
+    {"id": "pond", "name": "연못 수영 대회", "members": {"개구리", "오리", "펭귄"},
+     "must": "개구리", "need": 2,
+     "lines": [("연못 가고 싶다~", "happy"), ("수영 시합 할래?", "star"), ("개굴! 내가 일등!", "mischief"),
+               ("반칙이야~!", "angry")], "finale": "hop"},
+    {"id": "fluffy", "name": "포근 털뭉치 모임", "members": {"곰돌이", "고양이", "토끼"},
+     "need": 2, "lines": [("보송보송한 친구들이다~", "love"), ("서로 기대면 따뜻해…", "sleepy"),
+                          ("우리 같이 낮잠 잘까?", "sleepy")], "finale": "nap"},
+    {"id": "devil", "name": "데빌의 간식 습격", "members": {"데빌", "도넛", "버거", "식빵"},
+     "must": "데빌", "need": 2,
+     "lines": [("히히… 너 맛있어 보인다", "mischief"), ("안 돼! 나 먹는 거 아니야!", "oops"), ("잡았다 요놈~!", "mischief")],
+     "finale": "chase"},
+    {"id": "cat", "name": "냥이의 사냥 본능", "members": {"고양이", "오리", "닭", "펭귄"},
+     "must": "고양이", "need": 2,
+     "lines": [("냥… 저건 새잖아?", "mischief"), ("으악! 고양이다!", "oops"), ("놀자는 거야~ 냥!", "happy")],
+     "finale": "chase"},
+    {"id": "twins", "name": "거울 속 쌍둥이", "twins": True, "need": 2,
+     "lines": [("어? 거울인가?", "confused"), ("너 왜 나랑 똑같이 생겼어?", "confused"), ("따라 하지 마!", "angry"),
+               ("따라 하지 마!", "angry")], "finale": "twins"},
+]
+
+
+def find_meetup(skins, found=()):
+    """The meetup these skins make, and who is in it (a list of indexes, the one who starts first)."""
+    best = None
+    for egg in MEETUPS:
+        if egg.get("twins"):
+            for name in set(skins):
+                who = [i for i, n in enumerate(skins) if n == name]
+                if len(who) >= 2 and best is None:
+                    best = (egg, who[:2], (2, egg["id"] not in found))
+            continue
+        who = [i for i, n in enumerate(skins) if n in egg["members"]]
+        names = {skins[i] for i in who}
+        if len(names) < egg["need"] or (egg.get("must") and egg["must"] not in names):
+            continue
+        firsts = {}
+        for i in who:  # one of each kind
+            firsts.setdefault(skins[i], i)
+        who = sorted(firsts.values(), key=lambda i: (skins[i] != egg.get("must"), i))
+        # a fuller meetup wins over a smaller one; an unfound one wins a tie
+        score = (len(who), egg["id"] not in found)
+        if best is None or score > best[2]:
+            best = (egg, who, score)
+    return best[:2] if best else None
+
+
 CHATS = [
     [("오늘 뭐 했어?", "happy"), ("주인님 일하는 거 구경했지!", "star"), ("우와 멋지다~", "love")],
     [("배고프지 않아?", "meh"), ("간식 먹고 싶다…", "cry"), ("주인님한테 졸라 보자!", "mischief")],
@@ -1419,10 +1484,14 @@ def parse_command(text):
         if off:
             return "timer_off", None
         return "rest", minutes_in(t)
+    if has("도감", "이스터에그", "이스터 에그") or (has("모임") and has("보여", "목록", "뭐", "찾은")):
+        return "meetups", None
     if has("친구"):
         if has("보내", "가라", "잘 가", "잘가", "그만", "안녕히", "집에"):
-            return "friend_off", None
+            return "friend_off", skin_in(t)
         return "friend", skin_in(t)
+    if has("보내", "집에 가", "잘 가", "잘가") and skin_in(t):
+        return "friend_off", skin_in(t)
     if has("스킨", "변신", "옷", "모습", "바꿔") and (skin_in(t) or has("원래", "기본")):
         return "skin", skin_in(t)
     if has("화해", "미안", "사과해", "사과하"):
@@ -1633,7 +1702,8 @@ class Pet:
     def __init__(self, master=None, friend_of=None, skin=None):
         self.W, self.H, self.FOOT = DEFAULT_SIZE
         self.friend_of = friend_of  # the main pet, when this one is its friend
-        self.friend = None  # the friend, on the main pet
+        self.friends = []  # the friends, on the main pet (oldest first)
+        self.skit_until = 0.0
         self.root = tk.Tk() if master is None else tk.Toplevel(master)
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
@@ -1734,6 +1804,7 @@ class Pet:
         self.ddays = [x for x in saved_more.get("ddays", []) if isinstance(x, dict) and "date" in x]
         self.city = saved_more.get("weather_city")  # [name, lat, lon]
         self.morning_after = time.time() + 20  # let the hello come first
+        self.meet_at, self.meetup_last = None, {}
         self.shutdown_at, self.shutdown_sent = None, False
         self.away_since, self.away_log = None, []
         self.clips, self.clip_seq = [], 0
@@ -1897,7 +1968,7 @@ class Pet:
             plays.add_command(label=label, command=lambda k=kind: self.start_play(k, self))
         self.menu.add_cascade(label="같이 놀기", menu=plays)
         self.menu.add_separator()
-        self.menu.add_command(label="친구 보내기", command=self.friend_of.toggle_friend)
+        self.menu.add_command(label="집에 보내기", command=lambda: self.friend_of.send_home(self))
         self.skin, self.skin_name = None, None
         c = self.canvas
         c.bind("<ButtonPress-1>", self.on_press)
@@ -1906,54 +1977,109 @@ class Pet:
         c.bind("<Button-3>", self.on_menu)
         c.bind("<Motion>", self.on_hover)
         self.set_skin(skin, quiet=True)
-        self.x = self.friend_of.x + random.choice([-1, 1]) * 150
-        self.say(random.choice(["친구 왔다!", "놀러 왔어요~", "안녕! 같이 놀자"]))
+        self.x = self.friend_of.x + random.choice([-1, 1]) * random.randint(120, 260)
+        self.say(random.choice(["친구 왔다!", "놀러 왔어요~", "안녕! 같이 놀자"]), force=True)
         self.loop()
 
-    def others(self):
+    @property
+    def friend(self):
+        """The first friend: what the one-friend code talks to."""
+        return self.friends[0] if self.friends else None
+
+    def group(self):
         main = self.friend_of or self
-        return [p for p in (main, main.friend) if p is not None and p is not self]
+        return [main] + [f for f in main.friends if getattr(f, "alive", True)]
+
+    def others(self):
+        return [p for p in self.group() if p is not self]
+
+    def talk_key(self, now):
+        """Who this pet is talking with: pets in the same game may talk over each other."""
+        if self.skit_until > now:
+            return "skit"
+        if self.play is not None:
+            return frozenset((id(self), id(self.play["partner"])))
+        if self.partying():
+            return "party"
+        if self.sulk is not None:  # the quarrel's last words
+            return frozenset((id(self), id(self.sulk["with"])))
+        if self.tag_target is not None:
+            return frozenset((id(self), id(self.tag_target)))
+        chaser = next((o for o in self.others() if o.tag_target is self), None)
+        if chaser is not None:
+            return frozenset((id(self), id(chaser)))
+        return None
+
+    def floor_taken(self):
+        """With three pets or more, one conversation at a time: someone else is talking about something else."""
+        group = self.group()
+        if len(group) < 3:
+            return False
+        now = time.time()
+        main = group[0]
+        if now - self.last_touch < 3 or (self is main and now - main.last_asked < 3):
+            return False  # an answer to the person
+        if self.talk_key(now) is not None:
+            return False  # its lines in a game or a show always come out
+        return any(o.bubble_until > now for o in self.others())
 
     def fill_friend_menu(self):
         m = self.friend_menu
         m.delete(0, "end")
-        if self.friend is None:
+        if not self.friends:
             m.add_command(label="아무나 불러 줘", command=lambda: self.call_friend(None))
             m.add_separator()
             for name in skin_files():
                 m.add_command(label=name[:-4] + " 부르기", command=lambda n=name: self.call_friend(n))
-            return
-        m.add_command(label=f"지금 친구: {self.friend.skin_name[:-4] if self.friend.skin_name else '?'}", state="disabled")
-        for kind, label in PLAYS.items():
-            m.add_command(label=label, command=lambda k=kind: self.start_play(k, self))
+        else:
+            names = ", ".join(f.skin_name[:-4] if f.skin_name else "?" for f in self.friends)
+            m.add_command(label=f"지금 친구 ({len(self.friends)}/{MAX_FRIENDS}): {names}", state="disabled")
+            for kind, label in PLAYS.items():
+                m.add_command(label=label, command=lambda k=kind: self.start_play(k, self))
+            m.add_separator()
+            more = tk.Menu(m, tearoff=0)
+            for name in skin_files():
+                more.add_command(label=name[:-4], command=lambda n=name: self.call_friend(n))
+            full = len(self.friends) >= MAX_FRIENDS
+            m.add_cascade(label="친구 더 부르기" + (" (가장 먼저 온 친구가 돌아가요)" if full else ""), menu=more)
+            home = tk.Menu(m, tearoff=0)
+            for f in self.friends:
+                home.add_command(label=f.skin_name[:-4] if f.skin_name else "?", command=lambda f=f: self.send_home(f))
+            m.add_cascade(label="한 명 보내기", menu=home)
+            m.add_command(label="모두 보내기", command=self.toggle_friend)
         m.add_separator()
-        change = tk.Menu(m, tearoff=0)
-        for name in skin_files():
-            change.add_command(label=name[:-4], command=lambda n=name: self.call_friend(n))
-        m.add_cascade(label="다른 친구로 바꾸기", menu=change)
-        m.add_command(label="친구 보내기", command=self.toggle_friend)
+        m.add_command(label="모임 도감 (이스터에그)", command=self.show_meetups)
 
     def call_friend(self, name):
         self.last_asked = time.time()
-        if self.friend is not None:  # swap: the old friend goes home first
-            old, self.friend = self.friend, None
-            old.say("다음에 또 놀자~", 1.2)
+        if len(self.friends) >= MAX_FRIENDS:  # full: the one who came first goes home
+            old = self.friends.pop(0)
+            old.say("다음에 또 놀자~", 1.2, force=True)
             old.root.after(900, old.destroy)
         if name is None:
-            names = [n for n in skin_files() if n != self.skin_name] or skin_files()
+            here = {self.skin_name} | {f.skin_name for f in self.friends}
+            names = [n for n in skin_files() if n not in here] or skin_files()
             if not names:
                 self.say("부를 친구가 없어요…", 2)
                 return
             name = random.choice(names)
-        self.friend = Pet(self.root, friend_of=self, skin=name)
+        self.friends.append(Pet(self.root, friend_of=self, skin=name))
         self.next_tag = time.time() + random.uniform(10, 20)
+        self.meet_at = time.time() + 6  # a new face: see whether a meetup happens
+
+    def send_home(self, f):
+        if f not in self.friends:
+            return
+        self.friends.remove(f)
+        f.end_play()
+        f.say("안녕~ 또 올게!", 1.5, force=True)
+        f.root.after(1200, f.destroy)
 
     def toggle_friend(self):
-        if self.friend is not None:
-            f, self.friend = self.friend, None
-            f.say("안녕~ 또 올게!", 1.5)
-            f.root.after(1200, f.destroy)
-            self.say("친구 갔다…", 1.5)
+        if self.friends:
+            for f in list(self.friends):
+                self.send_home(f)
+            self.say("친구들 갔다…" if len(self.group()) == 1 else "친구 갔다…", 1.5)
             return
         self.call_friend(None)
 
@@ -1962,16 +2088,15 @@ class Pet:
     def start_party(self, cheer, seconds=15):
         main = self.friend_of or self
         main.last_asked = time.time()
-        if main.friend is None:  # a party needs a friend, even in do-not-disturb: the person asked for it
+        if not main.friends:  # a party needs a friend, even in do-not-disturb: the person asked for it
             main.call_friend(None)
             main.friend.say("파티? 나도 갈래!", 2)
         now = time.time()
+        everyone = main.group()
         if main.confetti is None or main.confetti.poll() is not None:
-            mid = main.x + main.W / 2
-            if main.friend is not None:
-                mid = (mid + main.friend.x + main.friend.W / 2) / 2
+            mid = sum(p.x + p.W / 2 for p in everyone) / len(everyone)
             main.confetti = start_confetti(min(10, seconds), mid, main.y + main.H / 2)
-        for i, pet in enumerate(p for p in (main, main.friend) if p is not None):
+        for i, pet in enumerate(everyone):
             pet.party_until = now + seconds
             pet.hat = random.choice(HAT)
             pet.release_cursor() if pet is main else None
@@ -1996,21 +2121,28 @@ class Pet:
 
     def free(self):
         return (getattr(self, "alive", True) and self.state in ("walk", "rest") and not self.goal and self.play is None
-                and self.sulk is None
+                and self.sulk is None and self.skit_until <= time.time()
                 and self.tag_target is None and time.time() >= self.flee_until)
 
     def start_play(self, kind, asked_by=None):
         """Start a game with the friend. asked_by: the pet whose menu asked (it talks first)."""
         main = self.friend_of or self
-        a, b = main, main.friend
-        if b is None:
+        everyone = main.group()
+        if len(everyone) < 2:
             return False
         if asked_by is not None:
             main.last_asked = time.time()
-            a, b = asked_by, (b if asked_by is a else a)
+            a = asked_by
+            rest = [p for p in everyone if p is not a]
+            b = next((p for p in sorted(rest, key=lambda p: random.random()) if p.free()), rest[0])
             for p in (a, b):  # the person asked: drop what they were doing
                 if p.state == "walk":
                     p.goal, p.tag_target, p.flee_until, p.play = None, None, 0.0, None
+        else:
+            pair = [p for p in everyone if p.free()]
+            if len(pair) < 2:
+                return False
+            a, b = random.sample(pair, 2)
         if not (a.free() and b.free()):
             if asked_by is not None:
                 asked_by.say("지금은 바빠요~", 1.5)
@@ -2025,6 +2157,106 @@ class Pet:
         if kind == "leap":
             b.say(random.choice(["엎드려 있을게!", "넘어 봐~"]), 1.5)
         return True
+
+    def start_meetup(self, first_time=False):
+        """Friends who have something in common meet: a little show, and a page in the meetup book."""
+        main = self.friend_of or self
+        everyone = main.group()
+        if len(everyone) < 2 or main.dnd() or any(p.skit_until > time.time() for p in everyone):
+            return False
+        found = load_settings().get("meetups_found", [])
+        skins = [p.skin_name[:-4] if p.skin_name else "" for p in everyone]
+        hit = find_meetup(skins, found)
+        if hit is None:
+            return first_time  # nothing in common: nothing to wait for
+        egg, who = hit
+        cast = [everyone[i] for i in who]
+        if not all(p.free() for p in cast):
+            return False
+        last = main.meetup_last.get(egg["id"], 0)
+        if time.time() - last < (3 if first_time else 20) * 60:
+            return False
+        main.meetup_last[egg["id"]] = time.time()
+        now = time.time()
+        lines = egg["lines"]
+        length = 3.5 + len(lines) * 1.8 + 4
+        anchor = cast[0]
+        for i, p in enumerate(cast):  # gather round the one who starts
+            p.skit_until = now + length
+            if p is not anchor:
+                p.play = {"kind": "meet", "partner": anchor, "phase": "go", "until": now + 3.5, "gap": 0.8 + 0.7 * i}
+        later = main.root.after
+        start = 3500
+        for i, (text, mood) in enumerate(lines):
+            who_says = cast[i % len(cast)]
+            later(start + i * 1800, lambda w=who_says, t=text, m=mood: w.set_local(m, 2.4, t))
+        for p in cast:  # stand still for the show
+            later(start - 200, lambda p=p: setattr(p, "pause", int((len(lines) * 1.8 + 1) * 1000 / FRAME_MS)))
+        end = start + len(lines) * 1800
+        later(end, lambda: self.meetup_finale(egg, cast, everyone))
+        if egg["id"] not in found:
+            found = found + [egg["id"]]
+            save_settings(meetups_found=found)
+            later(end + 2600, lambda: main.say(f"✨ 새 모임 발견: {egg['name']}! (모임 도감 {len(found)}/{len(MEETUPS)})", 4, True))
+        return True
+
+    def meetup_finale(self, egg, cast, everyone):
+        main = self.friend_of or self
+        later = main.root.after
+        alive = [p for p in cast if getattr(p, "alive", True)]
+        if not alive:
+            return
+        kind = egg["finale"]
+        if kind == "cake":
+            alive[0].drop_item("cake", 25)
+            for p in alive:
+                p.hop(-7)
+        elif kind == "fly":
+            for i, p in enumerate(alive):
+                later(i * 120, lambda p=p: (p.set_local("star", 1.5), p.hop(-13)))
+            later(1700, lambda: alive[0].set_local("meh", 2.5, "…아무도 못 나네"))
+            later(3600, lambda: alive[-1].set_local("happy", 2.5, "그래도 점프는 최고야!"))
+        elif kind == "dance":
+            for p in alive:
+                p.pause = 160
+                p.set_local("star", 5)
+            later(500, lambda: alive[-1].say("♪ 둠칫둠칫 농장 리듬~", 2.5))
+        elif kind == "hop":
+            for i, p in enumerate(alive):
+                later(i * 300, lambda p=p: p.hop(-9))
+        elif kind == "nap":
+            for p in alive:
+                p.pause = 600
+                p.set_local("sleepy", 20)
+            later(800, lambda: alive[-1].say("쿨쿨…", 2))
+        elif kind == "chase" and len(alive) >= 2:
+            self.start_tag(alive[0], alive[1])
+        elif kind == "twins" and len(alive) >= 2:
+            for p in alive[:2]:
+                p.hop(-10)
+                p.set_local("happy", 3)
+            later(700, lambda: alive[0].say("헤헤, 우리 쌍둥이다!", 2.5))
+        # every member of a three-kind meetup here: the full set
+        kinds = egg.get("members", set())
+        here = {p.skin_name[:-4] for p in everyone if p.skin_name}
+        if len(kinds) == 3 and kinds <= here and not egg.get("must"):
+            def full():
+                if main.confetti is None or main.confetti.poll() is not None:
+                    mid = sum(p.x + p.W / 2 for p in alive) / len(alive)
+                    main.confetti = start_confetti(5, mid, main.y + main.H / 2)
+                alive[0].say("완전체다~!!", 2.5, True)
+            later(2400, full)
+
+    def show_meetups(self):
+        found = set(load_settings().get("meetups_found", []))
+        names = [egg["name"] for egg in MEETUPS if egg["id"] in found]
+        if not names:
+            self.say("모임 도감이 아직 비어 있어요. 친구들이랑 놀다 보면 뭔가 생길지도…?", 4, True)
+            return
+        left = len(MEETUPS) - len(names)
+        rows = [f"모임 도감 {len(names)}/{len(MEETUPS)}"] + ["✨ " + n for n in names]
+        rows.append(f"아직 숨은 모임이 {left}개 더 있어요" if left else "전부 찾았어요! 대단해요!")
+        self.say("\n".join(rows), 6 + len(names), True)
 
     def end_play(self):
         p = self.play
@@ -2042,7 +2274,7 @@ class Pet:
         if p["phase"] in ("wait", "act", "ready"):
             self.dir = 1 if ox > cx else -1  # face the friend
             return
-        close = {"boop": 0.55, "leap": 0.9}.get(p["kind"], 0.95) * (self.W + o.W) / 2
+        close = {"boop": 0.55, "leap": 0.9}.get(p["kind"], 0.95) * (self.W + o.W) / 2 * p.get("gap", 1)
         if abs(ox - cx) > close:
             self.dir = 1 if ox > cx else -1
             self.x = max(l, min(r - self.W, self.x + self.dir * 3.6))
@@ -2052,6 +2284,8 @@ class Pet:
         self.dir = 1 if ox > cx else -1
         p["phase"] = "ready"
         theirs = o.play["phase"] if o.play else "wait"
+        if p["kind"] == "meet":
+            return  # gathered: the show starts on its own clock
         if theirs in ("ready", "wait") or p["kind"] == "share":
             self.act(p["kind"], o)
 
@@ -2104,6 +2338,13 @@ class Pet:
                 who = self if i % 2 == 0 else o
                 later(i * 1700, lambda w=who, t=text, m=mood: w.set_local(m, 2.2, t))
             later(len(lines) * 1700, lambda: self.quarrel_end(o, pusher=self if len(lines) % 2 else o))
+            watchers = [w for w in self.others() if w is not o and w.free()]
+            for i, w in enumerate(watchers):  # the rest look on, and one says something when it is over
+                later(600 + i * 400, lambda w=w: w.set_local("oops", len(lines) * 1.7))
+            if watchers:
+                w = random.choice(watchers)
+                later(len(lines) * 1700 + 2200, lambda: w.free() and (w.set_local("cry", 2.5), w.say(
+                    random.choice(["싸우지 마~", "얘들아 화해해…", "둘 다 진정해!"]), 2.5, force=True)))
         elif kind == "jealous":
             self.end_play()
             self.set_local("cry", 2, "나도 쓰다듬어 줘!")
@@ -2540,8 +2781,8 @@ class Pet:
         elif action == "unhide":
             self.user_hide_until = 0.0
             self.check_hiding(time.time())
-            if self.friend is not None:
-                self.friend.check_hiding(time.time())
+            for f in self.friends:
+                f.check_hiding(time.time())
             self.say("여기 있어요!", 2, True)
         elif action == "remind_repeat":
             every, hour, minute, what = arg
@@ -2626,18 +2867,29 @@ class Pet:
         elif action == "friend_off":
             if friend is None:
                 self.say("지금 친구가 없어요", 2)
+            elif arg:
+                who = [f for f in self.friends if f.skin_name == arg]
+                if who:
+                    self.send_home(who[-1])
+                else:
+                    self.say(f"{arg[:-4]}는 지금 없어요", 2)
             else:
                 self.toggle_friend()
+        elif action == "meetups":
+            self.show_meetups()
         elif action == "friend":
             self.call_friend(arg)
         elif action == "skin":
             self.set_skin(arg)
+            self.meet_at = time.time() + 5
         elif action == "makeup":
             if self.sulk is not None:
                 self.soften()
-            elif friend is not None and friend.sulk is not None:
-                friend.soften()
-            elif any(q.play and q.play["kind"] == "fight" for q in (self, friend) if q is not None):
+            elif any(f.sulk is not None for f in self.friends):
+                for f in self.friends:
+                    if f.sulk is not None:
+                        f.soften()
+            elif any(q.play and q.play["kind"] == "fight" for q in self.group()):
                 self.say("지금 한창 싸우는 중이에요… 조금 이따가요", 2.5)
             else:
                 self.say("우린 안 싸웠는데요? 헤헤", 2)
@@ -2848,9 +3100,10 @@ class Pet:
             if urgent and not self.dnd():
                 self.toast(text)
             return
-        if mood == "party" and self.friend is not None and not self.dnd() and self.friend.free():
-            f = self.friend
-            self.root.after(1500, lambda: (f.set_local("party", 4, random.choice(["축하해~!", "수고했어!", "와아~"])), f.hop(-9)))
+        if mood == "party" and not self.dnd():
+            for i, f in enumerate(o for o in self.others() if o.free()):
+                self.root.after(1500 + i * 500, lambda f=f, i=i: (
+                    f.set_local("party", 4, random.choice(["축하해~!", "수고했어!", "와아~"]) if i == 0 else None), f.hop(-9)))
         if self.dnd():
             if urgent:
                 self.set_local(mood, 5, None)
@@ -3299,8 +3552,8 @@ class Pet:
         self.last_asked = time.time()
         if cmd == "come":
             self.user_hide_until = 0.0
-            for pet in (self, self.friend):
-                if pet is not None and pet.hidden_by == "user":
+            for pet in self.group():
+                if pet.hidden_by == "user":
                     pet.unhide()
             if self.hidden_by:
                 return  # something is fullscreen here: stay hidden
@@ -3602,6 +3855,8 @@ class Pet:
     def say(self, text, seconds=3.0, force=False):
         if self.hidden_by:
             return
+        if not force and self.floor_taken():
+            return  # someone else is talking about something else: keep it to itself
         if self.dnd() and not force:
             now = time.time()
             main = self.friend_of or self
@@ -3811,6 +4066,9 @@ class Pet:
             if o.free() and not self.dnd() and random.random() < 0.5:
                 o.play = {"kind": "jealous", "partner": self, "phase": "go", "until": time.time() + 8}
 
+    def is_food(self):
+        return bool(self.skin_name) and self.skin_name[:-4] in FOOD_SKINS
+
     def drop_item(self, kind, seconds, on_click=None):
         """Drop a thing from the top of the screen a little way off, and go after it."""
         if self.goal:
@@ -3822,18 +4080,35 @@ class Pet:
             x = self.x + self.W / 2 - side * random.uniform(120, 320)
         item = Item(self.root, kind, max(l, min(r - 30, x)), t, on_click)
         self.items.append(item)
+        edible = kind != "ball"
         self.goal, self.goal_until = item, time.time() + seconds
+        friends_of_food = []
         for other in self.others():
-            if other.state in ("walk", "rest", "fall"):
+            if edible and other.is_food():
+                friends_of_food.append(other)
+            elif other.state in ("walk", "rest", "fall"):
                 other.goal, other.goal_until, other.kicks = item, time.time() + seconds, 0
+        if edible and self.is_food():
+            self.goal = None
+            friends_of_food.insert(0, self)
+        for i, p in enumerate(friends_of_food):  # bread does not eat a snack: it says hello
+            self.root.after(900 + i * 1300, lambda p=p: (p.set_local("love", 2.5), p.say(random.choice(FOOD_HELLO), 2.2, force=True)))
+        if edible and all(p.is_food() for p in self.group()):  # nobody to eat it: it goes on its way
+            def bye(item=item, p=friends_of_food[0] if friends_of_food else self):
+                if item.alive:
+                    item.destroy()
+                    p.set_local("happy", 2.5)
+                    p.say("친구야 잘 가~ 또 놀러 와!", 2.2, force=True)
+            self.root.after(int(min(seconds, 15) * 1000), bye)
         self.last_touch = time.time()
-        if self.state in ("climb", "hang", "rest"):
+        if self.state in ("climb", "hang", "rest") and self.goal is not None:
             self.state, self.vy = "fall", 0
         return item
 
     def snack(self):
         self.drop_item(random.choice(["honey", "cookie", "apple"]), 30)
-        self.set_local("star", 2, random.choice(["앗! 간식이다!", "냄새 난다… 킁킁", "내 거다!"]))
+        if not self.is_food():
+            self.set_local("star", 2, random.choice(["앗! 간식이다!", "냄새 난다… 킁킁", "내 거다!"]))
 
     def play_ball(self):
         self.drop_item("ball", 45, self.poke_ball)
@@ -3905,6 +4180,10 @@ class Pet:
             self.goal = None
             self.state, self.state_until = "eat", now + 2.6
             self.say(random.choice(["냠냠냠…", "우물우물…", "앙!"]), 2)
+            for i, p in enumerate(o for o in self.others() if o.is_food() and getattr(o, "alive", True)):
+                self.root.after(500 + i * 700, lambda p=p: (p.set_local("oops", 2), p.hop(-6),
+                                                            p.say(random.choice(FOOD_SHOCK), 2, force=True)))
+                self.root.after(2800 + i * 700, lambda p=p: (p.set_local("cry", 4), p.say(random.choice(FOOD_CRY), 2.5, force=True)))
 
     def give_way(self, item, cx, ix, l, r):
         """Two pets after one ball: the one nearer the ball plays it, the other keeps a body
@@ -4005,8 +4284,8 @@ class Pet:
         self.close_ask()
         if self.confetti is not None and self.confetti.poll() is None:
             self.confetti.kill()
-        if self.friend is not None:
-            self.friend.destroy()
+        for f in self.friends:
+            f.destroy()
         self.root.destroy()
 
     # ----- pranks -----
@@ -4169,7 +4448,7 @@ class Pet:
             return
         # a resting pet does three frames at a time: the same ticks, a third of the wake-ups
         main = self.friend_of or self
-        calm = self.quiet() and (main.friend is None or main.friend.quiet()) and main.quiet()
+        calm = all(p.quiet() for p in main.group())
         self.quiet_frames = self.quiet_frames + 1 if calm else 0
         frames = 3 if self.quiet_frames > 30 else 1
         if self.friend_of is None:
@@ -4220,22 +4499,29 @@ class Pet:
                 self.items.remove(item)
         if self.friend_of is None:
             self.check_clock(now)
-            friend = self.friend
-            if (friend is not None and not self.dnd() and now > self.next_tag and self.free() and friend.free()
-                    and self.platform is None and friend.platform is None and self.mood() == "idle"):
-                self.next_tag = now + random.uniform(20, 45)
+            if self.meet_at and now > self.meet_at and self.tick % 15 == 0:
+                if self.start_meetup(first_time=True):
+                    self.meet_at = None
+                elif now > self.meet_at + 60:
+                    self.meet_at = None  # they never got free together
+            free = []
+            if self.friends and now > self.next_tag and self.tick % 10 == 0 and not self.dnd():
+                free = [p for p in self.group() if p.free() and p.platform is None and p.mood() == "idle"]
+            if len(free) >= 2:
+                self.next_tag = now + random.uniform(20, 45) / (1 + 0.25 * (len(self.group()) - 2))
                 hour = time.localtime().tm_hour
                 if hour >= 23 or hour < 5 or now - self.last_touch > 1800:
                     kinds = ["nap", "nap", "chat", "boop"]
                 else:
-                    kinds = ["tag", "tag", "boop", "chat", "chat", "dance", "leap", "fight"]
+                    kinds = ["tag", "tag", "boop", "chat", "chat", "dance", "leap", "fight", "meetup"]
                 kind = random.choice(kinds)
-                if kind == "tag":
-                    pair = [self, friend]
-                    random.shuffle(pair)
-                    self.start_tag(*pair)
+                a, b = random.sample(free, 2)
+                if kind == "meetup":
+                    self.start_meetup()
+                elif kind == "tag":
+                    self.start_tag(a, b)
                 else:
-                    self.start_play(kind, random.choice([self, friend]))
+                    self.start_play(kind, a)
         if (self.friend_of is None and not self.dnd() and now - self.last_touch > 600 and now > self.next_lonely
                 and self.state == "walk" and not self.goal and self.mood() == "idle" and not self.focus_until):
             self.next_lonely = now + 600
