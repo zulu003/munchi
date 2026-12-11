@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.30"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.31"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -2635,6 +2635,8 @@ def load_skin_set(name):
         if os.path.exists(path):
             skin["moods"][act] = load_skin(path, zoom)
             skin["acts"].append(act)
+    skin["loops"] = set(spec.get("loops", []))  # played round and round (the donut rolling)
+    skin["bare"] = set(spec.get("bare", []))    # moves the clothes can't follow: off for a moment
     # a look of its own while resting in a mood (the cat sleeps curled up in a ball): {"sleepy": "curl"}
     skin["poses"] = {}
     for mood, pose in spec.get("poses", {}).items():
@@ -6449,7 +6451,11 @@ class Pet:
         if kind in ("slide", "roll"):
             self.pause = 0
             self.slide_until = now + 1.3
-            self.set_local("star" if kind == "slide" else "happy", 1.6,
+            move = "slide" if kind == "slide" else "roll"
+            own = bool(self.skin) and move in self.skin.get("acts", ())  # on its tummy; rolling over and over
+            if own:
+                self.act_t0 = now
+            self.set_local(move if own else "star" if kind == "slide" else "happy", 1.4 if own else 1.6,
                            random.choice(["슈우웅~", "배로 미끄럼!"] if kind == "slide" else ["데굴데굴~", "굴러간다~"]))
         elif kind == "poke":
             near = [o for o in self.others() if o.state in ("walk", "rest") and abs(o.x - self.x) < 260]
@@ -6500,8 +6506,14 @@ class Pet:
                     setattr(self, "vy", -7), setattr(self, "vx", self.dir * 3)))
             self.say(random.choice(["깡총깡총~", "폴짝폴짝"]), 1.5)
         elif kind == "sauce":
-            self.hop(-5)
-            self.set_local("mischief", 2.5, random.choice(["케첩 뿌릴까?", "치즈 추가요~"]))
+            if self.skin and "lid" in self.skin.get("acts", ()):  # lifts its lid to peek at the sauce
+                self.act_t0 = now
+                self.pause = max(self.pause, 50)
+                self.set_local("lid", 1.1, random.choice(["케첩 뿌릴까?", "치즈 추가요~", "뚜껑 열고 소스 확인!"]))
+                self.root.after(1100, lambda: self.set_local("mischief", 1.4))
+            else:
+                self.hop(-5)
+                self.set_local("mischief", 2.5, random.choice(["케첩 뿌릴까?", "치즈 추가요~"]))
         elif kind == "toast":
             self.pause = max(self.pause, 140)
             self.set_local("sleepy", 4.5, random.choice(["노릇노릇 구워지는 중~", "따끈따끈…"]))
@@ -7105,8 +7117,9 @@ class Pet:
             if look == "eat" and pic:
                 fi = (self.tick // 6) % len(frames)  # chewing
             acting = pic is not None and look in self.skin.get("acts", ())
-            if acting:  # once through, then hold the last picture
-                fi = min(len(frames) - 1, int((time.time() - getattr(self, "act_t0", 0)) / 0.14))
+            if acting:  # once through, then hold the last picture (or round and round)
+                n = int((time.time() - getattr(self, "act_t0", 0)) / (0.1 if look in self.skin.get("loops", ()) else 0.14))
+                fi = n % len(frames) if look in self.skin.get("loops", ()) else min(len(frames) - 1, n)
             posing = (not moving and not acting and self.state in ("walk", "rest")
                       and look in self.skin.get("poses", {}))
             if posing:
@@ -7148,7 +7161,8 @@ class Pet:
             self.last_drawn = look_now
             self.canvas.delete("all")
             self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
-            if self.outfit and not posing:  # curled up: the clothes would float where the head was
+            if self.outfit and not posing and not (acting and look in self.skin.get("bare", ())):
+                # curled up or rolling: the clothes would float where the head was
                 z = self.skin["zoom"]
                 for layer, pair in enumerate(outfit_images(self.skin, self.outfit)):
                     if pair and (layer or not hat or hat[0] not in ("party", "umbrella")):
