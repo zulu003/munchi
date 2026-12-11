@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.12"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.13"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -408,6 +408,334 @@ def weather_kind(code, temp):
     if temp <= 0:
         return "cold"
     return None
+
+
+# ---------- the wardrobe and its clothes ----------
+# Pictures in the CazBee way: an outline in a deep shade of the thing's own colour, a darker
+# side bottom-right, a glint top-left, and a white ring round the outside. Clothes are placed
+# from where each skin's head, eyes and neck are (the "wear" spots in its .json).
+
+CLOSET_COLORS = {'a': '#FFFFFF', 'b': '#4A2A17', 'c': '#F0B880', 'd': '#9C6136', 'e': '#D9995E', 'f': '#B0703F', 'g': '#8A5430', 'h': '#E6AD75', 'i': '#C27D48', 'j': '#7A4524', 'k': '#C98850', 'l': '#F4C542', 'm': '#1E120C', 'n': '#4A3020', 'o': '#3B2618', 'p': '#2C1C12', 'q': '#C9B28A', 'r': '#8A2F52', 's': '#1C2557', 't': '#7A5A12', 'u': '#FFD6E5', 'v': '#B5C4F5', 'w': '#FFF2B0', 'x': '#D45F8A', 'y': '#4A63C9', 'z': '#E0B030', 'A': '#D94A4A', 'B': '#6B4A30'}
+CLOSET_ART = {
+    "closed": [
+        "................................",
+        "...........aaaaaaaaaa...........",
+        "..........abbbbbbbbbba..........",
+        "....aaaaaaabbbbbbbbbbaaaaaaa....",
+        "...abbbbbbbbbbbbbbbbbbbbbbbba...",
+        "...abccddddddddddddddddddddba...",
+        "...abbbbbbbbbbbbbbbbbbbbbbbba...",
+        "....abbbbbbbbbbbbbbbbbbbbbba....",
+        "....abeefffffffffffffffffgba....",
+        "....abfbbbbbbbbbbbbbbbbbbgba....",
+        "....abfbhhiiiidbbhhiiiidbgba....",
+        "....abfbijjjjjdbbijjjjjdbgba....",
+        "....abfbijkkdjdbbijkkdjdbgba....",
+        "....abfbijffdjdbbijffdjdbgba....",
+        "....abfbijffdjdbbijffdjdbgba....",
+        "....abfbijdddjdbbijdddjdbgba....",
+        "....abfbijjjjjdbbijjjjjdbgba....",
+        "....abfbiiiiiidbbiiiiiidbgba....",
+        "....abfbiiiiiidbbiiiiiidbgba....",
+        "....abfbijjjjjdbbijjjjjdbgba....",
+        "....abfbijkkdjlbbljkkdjdbgba....",
+        "....abfbijffdjdbbijffdjdbgba....",
+        "....abfbijffdjdbbijffdjdbgba....",
+        "....abfbijdddjdbbijdddjdbgba....",
+        "....abfbijjjjjdbbijjjjjdbgba....",
+        "....abfbiiiiiidbbiiiiiidbgba....",
+        "....abfbiiiiiidbbiiiiiidbgba....",
+        "....abfbiiiiiidbbiiiiiidbgba....",
+        "....abfbiiiiiidbbiiiiiidbgba....",
+        "....abfbdddddddbbdddddddbgba....",
+        "....abfbbbbbbbbbbbbbbbbbbgba....",
+        "....abggggggggggggggggggggba....",
+        "....abbbbbbbbbbbbbbbbbbbbbba....",
+        ".....abbbaaaaaaaaaaaaaabbba.....",
+        ".....abbba............abbba.....",
+        "......aaa..............aaa......",
+        "................................",
+    ],
+    "open": [
+        "................................",
+        "...........aaaaaaaaaa...........",
+        "..........abbbbbbbbbba..........",
+        "....aaaaaaabbbbbbbbbbaaaaaaa....",
+        "...abbbbbbbbbbbbbbbbbbbbbbbba...",
+        "...abccddddddddddddddddddddba...",
+        "...abbbbbbbbbbbbbbbbbbbbbbbba...",
+        "....abbbbbbbbbbbbbbbbbbbbbba....",
+        "..aaabeefffffffffffffffffgbaaa..",
+        ".abbbbfmmmmmmmmmmmmmmmmmmgbbbba.",
+        ".abhhbfmnnooooooooooooopmgbhhba.",
+        ".abidbfmqqqqqqqqqqqqqqqqmgbidba.",
+        ".abidbfmoooqooooqooooqopmgbidba.",
+        ".abidbfmorrrrrssssstttttmgbidba.",
+        ".abidbfmooruroosvsootwtpmgbidba.",
+        ".abidbfmooruroosvsootwtpmgbidba.",
+        ".abidbfmoorxroosysootztpmgbidba.",
+        ".abidbfmoorxroosysootztpmgbidba.",
+        ".abidbfmoorrroosssootttpmgbidba.",
+        ".abidbfmooooooooooooooopmgbidba.",
+        ".abidbfmooooooooooooooopmgbidba.",
+        ".abidbfmooooooooooooooopmgbidba.",
+        ".abidbfmooooooooooooooopmgbidba.",
+        ".abidbfmooooooooooooooopmgbidba.",
+        ".abidbfmooooooooooooooopmgbidba.",
+        ".abidbfmooooooooooooooopmgbidba.",
+        ".abidbfmooAAooooooooAAopmgbidba.",
+        ".abidbfmBBBBBBBBBBBBBBBBmgbidba.",
+        ".abidbfmooooooooooooooopmgbidba.",
+        ".abddbfmppppppppppppppppmgbddba.",
+        ".abbbbfmmmmmmmmmmmmmmmmmmgbbbba.",
+        "..aaabggggggggggggggggggggbaaa..",
+        "....abbbbbbbbbbbbbbbbbbbbbba....",
+        ".....abbbaaaaaaaaaaaaaabbba.....",
+        ".....abbba............abbba.....",
+        "......aaa..............aaa......",
+        "................................",
+    ],
+}
+
+
+def _rect(x0, y0, w, h):
+    return {(x, y) for x in range(x0, x0 + w) for y in range(y0, y0 + h)}
+
+
+def _shade(mask, out, base, shade, hi):
+    px = {}
+    for (x, y) in mask:
+        if any((x + a, y + b) not in mask for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            px[(x, y)] = out
+        elif (x + 2, y) not in mask or (x, y + 2) not in mask or (x + 1, y + 1) not in mask:
+            px[(x, y)] = shade
+        else:
+            px[(x, y)] = base
+    for q in sorted((q for q in mask if px[q] != out), key=lambda q: (q[1], q[0]))[:2]:
+        px[q] = hi
+    return px
+
+
+def _rows(rows, pal, dx, dy):
+    return {(dx + i, dy + j): pal[ch] for j, row in enumerate(rows) for i, ch in enumerate(row) if ch in pal}
+
+
+def wear_ribbon(a):
+    hx, hy = a["head"]
+    return _rows([".oo...oo.", "ohbo.ohbo", "obbsokbso", "obso.obso", ".oo...oo."],
+                 {"o": "#8A2F52", "b": "#F28BB0", "s": "#D45F8A", "h": "#FFD6E5", "k": "#B8406E"},
+                 hx + max(0, a["head_w"] // 2 - 7), hy - 3)
+
+
+def wear_flower(a):
+    hx, hy = a["head"]
+    return _rows(["..o..", ".opo.", "opcpo", ".opo.", "..o.."], {"o": "#C2577A", "p": "#FFB3CF", "c": "#FFD84A"},
+                 hx - a["head_w"] // 2, hy - 1)
+
+
+def wear_beanie(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    m = {(hx - ww // 2 + i, hy - 3 + j) for j, ww in enumerate([w - 6, w - 2, w]) for i in range(ww)}
+    px = _shade(m, "#5C1A22", "#D94A4A", "#A8323A", "#F28080")
+    for i in range(w + 2):  # ribbed band
+        x = hx - (w + 2) // 2 + i
+        px[(x, hy)] = "#5C1A22" if i in (0, w + 1) else ("#F2ECE4" if i % 2 else "#D8CFC4")
+        px[(x, hy + 1)] = "#5C1A22"
+    for q in [(hx - 1, hy - 5), (hx, hy - 5), (hx - 2, hy - 4), (hx + 1, hy - 4)]:
+        px[q] = "#8A7A5A"
+    px[(hx - 1, hy - 4)], px[(hx, hy - 4)] = "#FFFFFF", "#FFF4D8"
+    return px
+
+
+def wear_scarf(a):
+    nx, ny = a["neck"]
+    w = a["neck_w"]
+    px = _shade(_rect(nx - w // 2, ny, w, 3) | _rect(nx + w // 2 - 4, ny + 3, 3, 3), "#1F4D3A", "#3FA36B", "#2C7A50", "#7FD6A0")
+    for q in list(px):
+        if px[q] != "#1F4D3A" and (q[0] + q[1]) % 4 == 0:
+            px[q] = "#F2ECE4"
+    return px
+
+
+def wear_glasses(a):
+    px = {}
+    (lx, ly), (rx, ry) = a["eyes"]
+    for cx, cy in ((lx, ly), (rx, ry)):
+        x0, y0 = round(cx - 1.5), round(cy - 1.5)
+        for i in range(4):
+            for j in range(4):
+                if (i in (0, 3)) != (j in (0, 3)):
+                    px[(x0 + i, y0 + j)] = "#2B1D1D"
+        px[(x0 + 2, y0 + 1)] = "#FFFFFF"
+    for x in range(round(lx + 2.5), round(rx - 1.5)):
+        px[(x, round(ly - 0.5))] = "#2B1D1D"
+    return px
+
+
+def wear_bowtie(a):
+    nx, ny = a["neck"]
+    return _rows(["oo...oo", "obbobho", "obsksbo", "osbobso", "oo...oo"],
+                 {"o": "#1C2557", "b": "#4A63C9", "s": "#33479B", "k": "#1C2557", "h": "#8FA3EE"}, nx - 3, ny - 1)
+
+
+def wear_gradcap(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    px = _shade(_rect(hx - w // 2 - 1, hy - 4, w + 2, 2), "#15151C", "#3A3A48", "#2A2A33", "#5A5A6E")
+    px.update(_shade(_rect(hx - w // 2 + 2, hy - 2, w - 4, 3), "#15151C", "#2A2A33", "#22222A", "#3A3A48"))
+    px[(hx, hy - 4)] = "#F4C542"
+    for j in range(4):
+        px[(hx + w // 2 - 1 + (1 if j else 0), hy - 3 + j)] = "#F4C542" if j < 3 else "#D39A2A"
+    return px
+
+
+def wear_crown(a):
+    hx, hy = a["head"]
+    return _rows(["o..o..o..", "oo.oho.oo", "obhobboso", "obbbrbbso", "osbbbbsso", "ooooooooo"],
+                 {"o": "#7A4A12", "b": "#F4C542", "s": "#D39A2A", "h": "#FFF2B0", "r": "#E5485F"}, hx - 4, hy - 5)
+
+
+def wear_collar(a):
+    nx, ny = a["neck"]
+    w = a["neck_w"]
+    px = _shade(_rect(nx - w // 2 - 1, ny + 1, w + 2, 2), "#5E1414", "#C0392B", "#8F2222", "#E86A5C")
+    for i in range(w + 2):  # ermine trim
+        px[(nx - (w + 2) // 2 + i, ny)] = "#2B1D1D" if i % 3 == 1 else ("#FFFFFF" if i % 2 else "#E8E4EE")
+    px[(nx, ny + 1)], px[(nx - 1, ny + 1)] = "#F4C542", "#D39A2A"
+    return px
+
+
+# name: (on the head, on the face and body)
+OUTFITS = {"러블리": ((wear_ribbon, wear_flower), ()),
+           "겨울": ((wear_beanie,), (wear_scarf,)),
+           "똑똑이": ((wear_gradcap,), (wear_glasses, wear_bowtie)),
+           "왕실": ((wear_crown,), (wear_collar,))}
+OUTFIT_WORDS = {"러블리": "러블리|리본|꽃", "겨울": "겨울|비니|목도리|털모자", "똑똑이": "똑똑이|안경|학사모|나비\\s*넥타이",
+                "왕실": "왕실|왕관|망토|공주|왕자"}
+
+
+def outfit_pixels(anchors, key, layer, solid=lambda x, y: False):
+    """{(x, y): colour} in skin pixels, with the white ring outside the skin."""
+    px = {}
+    for item in OUTFITS[key][layer]:
+        px.update(item(anchors))
+    for (x, y) in list(px):
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if q not in px and not solid(*q):
+                px[q] = "#FFFFFF"
+    return px
+
+
+OUTFIT_SAY = {"러블리": ["리본 달았어요~ 어때요?", "꽃단장 완료!", "오늘은 러블리하게~"],
+              "겨울": ["따뜻하다~ 포근포근", "겨울 준비 끝!", "털모자 최고!"],
+              "똑똑이": ["에헴, 똑똑해 보이죠?", "오늘부터 박사님이에요", "안경 쓰니까 잘 보여요!"],
+              "왕실": ["짐이 왔노라~!", "오늘부터 왕이에요 👑", "다들 인사하거라~"]}
+OUTFIT_PAD = 12  # skin pixels of room round a skin for its clothes
+
+
+def wear_spots(skin, spec):
+    """Where clothes go on this skin, in its own pixels."""
+    w = spec.get("wear")
+    if w:
+        return {"head": tuple(w["head"]), "head_w": int(w["head_w"]), "eyes": [tuple(e) for e in w["eyes"]],
+                "neck": tuple(w["neck"]), "neck_w": int(w["neck_w"])}
+    z = skin["zoom"]
+    fw, fh = skin["w"] // z, skin["h"] // z
+    hx, top = int(skin["head"][0] * fw), int(skin["head"][1] // z)
+    ey = int(top + fh * 0.35)
+    return {"head": (hx, top + 1), "head_w": max(8, min(16, fw - 6)), "eyes": [(hx - 3.5, ey), (hx + 3.5, ey)],
+            "neck": (hx, ey + 4), "neck_w": max(6, min(14, fw - 8))}
+
+
+def outfit_images(skin, key):
+    """The clothes as pictures over the skin: [head layer, body layer], each (facing right, facing left) or None."""
+    cache = skin.setdefault("outfits", {})
+    if key not in cache:
+        z, frame = skin["zoom"], skin["right"][0]
+        fw, fh = frame.width() // z, frame.height() // z
+
+        def solid(x, y):
+            return 0 <= x < fw and 0 <= y < fh and not frame.transparency_get(x * z + z // 2, y * z + z // 2)
+        P = OUTFIT_PAD
+        layers = []
+        for layer in (0, 1):
+            px = outfit_pixels(skin["wear"], key, layer, solid)
+            if not px:
+                layers.append(None)
+                continue
+            pair = []
+            for mirror in (False, True):
+                img = tk.PhotoImage(width=(fw + 2 * P) * z, height=(fh + 2 * P) * z)
+                for (x, y), color in px.items():
+                    if mirror:
+                        x = fw - 1 - x
+                    if -P <= x < fw + P and -P <= y < fh + P:
+                        img.put(color, to=((x + P) * z, (y + P) * z, (x + P + 1) * z, (y + P + 1) * z))
+                pair.append(img)
+            layers.append(pair)
+        cache[key] = layers
+    return cache[key]
+
+
+class Closet:
+    """The wardrobe: falls from the top of the screen, opens, shakes while someone changes inside."""
+    Z = 3
+
+    def __init__(self, root, x, y):
+        self.w, self.h = len(CLOSET_ART["closed"][0]) * self.Z, len(CLOSET_ART["closed"]) * self.Z
+        self.win = tk.Toplevel(root)
+        self.win.overrideredirect(True)
+        self.win.attributes("-topmost", True)
+        self.win.attributes("-transparentcolor", KEY)
+        self.win.configure(bg=KEY)
+        self.canvas = tk.Canvas(self.win, width=self.w, height=self.h, bg=KEY, highlightthickness=0)
+        self.canvas.pack()
+        self.x, self.y, self.vy = float(x), float(y), 0.0
+        self.landed, self.alive, self.shaking = False, True, False
+        self.user, self.look, self.n = None, None, 0
+        self.show("closed")
+        self.place()
+
+    def show(self, look):
+        if look == self.look or not self.alive:
+            return
+        self.look = look
+        self.canvas.delete("all")
+        z = self.Z
+        for j, row in enumerate(CLOSET_ART[look]):
+            i = 0
+            while i < len(row):  # one rectangle for each run of a colour
+                k = i
+                while k < len(row) and row[k] == row[i]:
+                    k += 1
+                if row[i] in CLOSET_COLORS:
+                    self.canvas.create_rectangle(i * z, j * z, k * z, (j + 1) * z, fill=CLOSET_COLORS[row[i]], width=0)
+                i = k
+
+    def step(self, l, t, r, b):
+        """True on the frame it lands."""
+        self.n += 1
+        thud = False
+        if not self.landed:
+            self.vy = min(self.vy + GRAVITY, 30)
+            self.y += self.vy
+            if self.y >= b - self.h:
+                self.y, self.vy, self.landed, thud = b - self.h, 0.0, True, True
+        self.place()
+        return thud
+
+    def place(self):
+        jig = (self.Z if (self.n // 3) % 2 else -self.Z) if self.shaking else 0
+        at = f"{self.w}x{self.h}+{int(self.x) + jig}+{int(self.y)}"
+        if at != getattr(self, "at", None):
+            self.win.geometry(at)
+            self.at = at
+
+    def destroy(self):
+        if self.alive:
+            self.alive = False
+            self.win.destroy()
 
 
 FOOD_SKINS = {"도넛", "버거", "식빵"}  # they see a snack as one of their own
@@ -1045,7 +1373,7 @@ HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank t
     ("찾기 · 열기 · 계산", "#C9A7F0", ["검색 ○○", "유튜브 ○○", "다운로드 열어", "바로가기 ○○ C:\\폴더", "3*45+12"]),
     ("클로드", "#E8A87C", ["클로드 열어", "클로드한테 ○○ 물어봐"]),
     ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와", "친밀도",
-              "내 생일은 ○○월 ○○일"]),
+              "내 생일은 ○○월 ○○일", "옷장", "리본 입어", "옷 벗어"]),
     ("뭉치", "#B8B0A8", ["방해금지 1시간", "30분 숨어", "나와", "스킨 고양이", "설정 내보내기", "업데이트"]),
 ]
 HELP_TEXT = ("이렇게 말해 보세요\n"
@@ -1477,6 +1805,14 @@ def parse_command(text):
         return "weather_city", m.group(3)
     if re.match(r"^(오늘\s*|지금\s*|내일\s*)?날씨", t):
         return "weather", "tomorrow" if t.startswith("내일") else "today"
+    # the wardrobe
+    if re.match(r"^옷\s*장", t) or re.search(r"옷\s*(갈아\s*입|바꿔|골라)", t):
+        return "closet", None
+    if re.search(r"옷\s*(벗|빼)|기본\s*옷|맨몸", t):
+        return "undress", None
+    for key, words in OUTFIT_WORDS.items():
+        if re.search(rf"({words}).*(입|써|껴|해\s*줘|달아|할래)", t):
+            return "closet", key
     # birthday, friendship
     m = re.search(r"생일\D*?(\d{1,2})\s*월\s*(\d{1,2})\s*일", t)
     if m and 1 <= int(m.group(1)) <= 12 and 1 <= int(m.group(2)) <= 31:
@@ -1695,6 +2031,7 @@ def load_skin_set(name):
     skin["head"] = head_of(skin["right"][0])
     if spec.get("head"):  # where hats go, when the top of the picture is not the head (a raised trident)
         skin["head"] = (float(spec["head"][0]), float(spec["head"][1]) * zoom)
+    skin["wear"] = wear_spots(skin, spec)
     return skin
 
 
@@ -1779,11 +2116,13 @@ def skin_files():
 # ---------- the pet ----------
 
 class Pet:
+    outfit = None  # the clothes it has on, a key of OUTFITS
     def __init__(self, master=None, friend_of=None, skin=None):
         self.W, self.H, self.FOOT = DEFAULT_SIZE
         self.friend_of = friend_of  # the main pet, when this one is its friend
         self.friends = []  # the friends, on the main pet (oldest first)
         self.skit_until = 0.0
+        self.dress, self.closet = None, None  # going to change clothes; the wardrobe out on the screen
         self.slide_until, self.bob = 0.0, (0.0, 4, 0)  # a habit going on: sliding; bobbing (until, period, px)
         self.last_bond = 0.0
         self.root = tk.Tk() if master is None else tk.Toplevel(master)
@@ -1943,6 +2282,7 @@ class Pet:
         self.menu.add_separator()
         self.menu.add_command(label="간식 주기", command=self.snack)
         self.menu.add_command(label="공 던져주기", command=self.play_ball)
+        self.menu.add_command(label="옷장 부르기", command=self.summon_closet)
         self.menu.add_command(label="춤춰!", command=lambda: self.antic("dance"))
         self.menu.add_command(label="쓰다듬기", command=self.pat)
         self.menu.add_command(label="따라와!", command=self.follow)
@@ -2210,6 +2550,7 @@ class Pet:
 
     def free(self):
         return (getattr(self, "alive", True) and self.state in ("walk", "rest") and not self.goal and self.play is None
+                and self.dress is None
                 and self.sulk is None and self.skit_until <= time.time()
                 and self.tag_target is None and time.time() >= self.flee_until)
 
@@ -2971,6 +3312,14 @@ class Pet:
                 self.toggle_friend()
         elif action == "meetups":
             self.show_meetups()
+        elif action == "closet":
+            self.summon_closet(arg)
+        elif action == "undress":
+            if self.outfit:
+                self.wear(None)
+                self.set_local("happy", 2.5, "원래대로~ 가벼워!")
+            else:
+                self.say("지금 아무것도 안 입었어요~", 2)
         elif action == "hearts":
             self.show_hearts()
         elif action == "birthday":
@@ -3344,6 +3693,8 @@ class Pet:
         for item in self.items:
             item.destroy()
         self.items, self.goal = [], None
+        if self.closet is not None:
+            self.closet.destroy()
         self.release_cursor()
         if self.state not in ("walk", "rest"):
             self.state, self.vx, self.vy = "fall", 0, 0
@@ -3572,6 +3923,8 @@ class Pet:
         if self.hidden_by is not None:
             return True
         if self.state not in ("walk", "rest") or self.items or self.goal is not None or self.play is not None:
+            return False
+        if self.dress is not None or self.closet is not None:
             return False
         if self.sulk is not None or self.tag_target is not None or time.time() < self.flee_until:
             return False
@@ -4410,6 +4763,135 @@ class Pet:
         elif kind == "yawn":
             self.set_local("meh", 2.5, random.choice(["하암~", "심심해…", "뭐 재밌는 거 없나"]))
 
+    def wear(self, key):
+        self.outfit = key
+        if self.skin_name:
+            worn = load_settings().get("outfits", {})
+            worn[self.skin_name[:-4]] = key
+            save_settings(outfits={k: v for k, v in worn.items() if v})
+        self.last_drawn = None
+
+    def summon_closet(self, want=None):
+        """The wardrobe drops in; everyone goes in one by one and comes out in something new."""
+        if self.closet is not None and self.closet.alive:
+            self.say("옷장 벌써 나와 있어요~", 2)
+            return
+        if self.hidden_by:
+            return
+        l, t, r, b = self.where()
+        side = random.choice([-1, 1])
+        x = self.x + self.W / 2 + side * random.uniform(150, 260)
+        if not l + 80 < x < r - 80:
+            x = self.x + self.W / 2 - side * random.uniform(150, 260)
+        w = len(CLOSET_ART["closed"][0]) * Closet.Z
+        self.closet = c = Closet(self.root, max(l, min(r - w, x - w / 2)), t - 40)
+        now = time.time()
+        self.next_prank = max(self.next_prank, now + 120)
+        line = [p for p in self.group() if p.skin and p.state not in ("held",)]
+        for i, p in enumerate(line):
+            key = want if (want and p is self) else random.choice([k for k in OUTFITS if k != p.outfit])
+            p.dress = {"closet": c, "outfit": key, "until": now + 30 + 12 * len(line)}
+            p.skit_until = now + 30 + 12 * len(line)
+            p.play, p.goal = None, None
+        self.set_local("star", 2.5, random.choice(["옷장이다~!", "옷 갈아입을 시간!", "뭐 입지?"]))
+        for i, p in enumerate(o for o in line if o is not self):
+            self.root.after(900 + 500 * i, lambda p=p: p.say(random.choice(["나도 나도!", "두근두근", "내 차례도 있지?"]), 1.6, force=True))
+        if not line:
+            self.say("스킨을 입어야 옷을 입을 수 있어요~", 3)
+            self.root.after(3000, c.destroy)
+
+    def tend_closet(self, now):
+        c = self.closet
+        if not c.alive:
+            self.closet = None
+            return
+        if c.step(*area_at(c.x + c.w / 2, c.y + c.h / 2)):
+            self.say("쿵!", 1, force=True)
+            for p in self.group():
+                if p.state in ("walk", "rest") and abs(p.x + p.W / 2 - c.x - c.w / 2) < 320:
+                    p.hop(-5)
+        if c.landed and c.user is None and not any(p.dress for p in self.group()) and not getattr(c, "leaving", False):
+            c.leaving = True
+            self.root.after(1500, c.destroy)
+
+    def run_dress(self, now, l, r):
+        d = self.dress
+        c = d["closet"]
+        self.dress_walking = False
+        if not c.alive or now > d["until"]:
+            self.dress = None
+            return
+        if not c.landed:
+            return
+        gap = (c.x + c.w / 2) - (self.x + self.W / 2)
+        if c.user is not None and c.user is not self and abs(gap) < c.w / 2 + self.W / 2 + 8:
+            self.dir = 1 if gap > 0 else -1  # someone is changing: wait by the door
+            return
+        if c.user is self:
+            return
+        if abs(gap) > 4:
+            if self.platform is not None:  # the wardrobe is down there
+                self.platform, self.state, self.vy, self.vx = None, "fall", -6, (1 if gap > 0 else -1) * 2
+                return
+            self.dir = 1 if gap > 0 else -1
+            self.x = max(l, min(r - self.W, self.x + self.dir * min(3.2, abs(gap))))
+            self.dress_walking = True
+            if self.tick % 5 == 0:
+                self.step += 1
+            return
+        if c.user is None:
+            c.user = self
+            self.go_in(c)
+
+    def go_in(self, c):
+        c.show("open")
+        self.say(random.choice(["갈아입고 올게!", "잠깐만~", "기대해!"]), 1.2, force=True)
+
+        def inside():
+            if not getattr(self, "alive", True) or not c.alive or self.dress is None or self.state != "walk":
+                c.user = None
+                c.show("closed")
+                return
+            self.state = "dress"
+            self.x = c.x + c.w / 2 - self.W / 2
+            user32.ShowWindow(self.frame_hwnd(), 0)
+            c.show("closed")
+            c.shaking = True
+            self.say(random.choice(["부스럭부스럭…", "영차영차…", "이거 어때? 아니 이거!"]), 2, force=True)
+            self.root.after(2200, come_out)
+
+        def come_out():
+            c.shaking = False
+            if not getattr(self, "alive", True):
+                c.user = None
+                return
+            key = self.dress["outfit"] if self.dress else self.outfit
+            self.dress = None
+            self.wear(key)
+            self.state, self.win_at = "walk", None
+            if c.alive:
+                c.show("open")
+                self.x = c.x + c.w / 2 - self.W / 2
+            if not self.hidden_by:
+                user32.ShowWindow(self.frame_hwnd(), 4)  # SW_SHOWNOACTIVATE
+                self.root.attributes("-topmost", True)
+            self.dir = random.choice([-1, 1])
+            self.pause = 0
+            self.hop(-8)
+            self.set_local("star", 2.5, "짠!")
+            self.root.after(1100, lambda: self.say(random.choice(OUTFIT_SAY.get(key, ["어때요?"])), 2.2, force=True))
+            watcher = next((o for o in self.group() if o is not self and o.state in ("walk", "rest") and o.dress is None), None)
+            if watcher is not None:
+                self.root.after(2300, lambda: (watcher.set_local("love", 2),
+                                               watcher.say(random.choice(["잘 어울려~!", "우와 멋지다!", "나도 그거 입을래!"]), 1.8, force=True)))
+            self.bond(1)
+
+            def release():
+                c.user = None
+                c.show("closed")
+            self.root.after(900, release)
+        self.root.after(450, inside)
+
     def quirk(self, kind):
         """A skin's own habit, the weather, a close friend's nuzzle. True if it was one."""
         now = time.time()
@@ -4532,6 +5014,8 @@ class Pet:
                 return
             self.skin, self.skin_name = skin, name
             self.W, self.H = skin["w"], skin["h"] + SKIN_TOP
+            worn = load_settings().get("outfits", {}).get(name[:-4])
+            self.outfit = worn if worn in OUTFITS else None
             self.FOOT = self.H
         self.canvas.config(width=self.W, height=self.H)
         if self.friend_of is None:
@@ -4755,6 +5239,8 @@ class Pet:
             when = self.skin["look"].rsplit("@", 1)[-1]
             self.set_local("star", 3, {"아침": "아침이다! 까망이로 변신", "점심": "점심이다! 갈색으로 변신",
                                        "저녁": "저녁이다! 하양이로 변신"}.get(when, "변신!"))
+        if self.closet is not None:
+            self.tend_closet(now)
         for item in list(self.items):
             if item.alive:
                 item.step(*area_at(item.x + item.size / 2, item.y + item.size / 2))
@@ -4796,6 +5282,8 @@ class Pet:
 
         if self.state in ("chase", "bite", "shove", "stomp", "hide"):
             self.run_prank(now)
+        elif self.state == "dress":
+            pass  # changing in the wardrobe, out of sight
         elif self.state == "rush":
             self.run_rush(now)
         elif self.state == "follow":
@@ -4821,7 +5309,7 @@ class Pet:
             if self.y < t - self.H:
                 self.y, self.vy = t - self.H, max(self.vy, 0)
             # land on a window's top edge
-            if self.vy > 0:
+            if self.vy > 0 and self.dress is None:  # on the way to the wardrobe: straight down to it
                 cx = self.x + self.W / 2
                 for hwnd, (wl, wt_, wr, wb) in self.platforms:
                     if wl + 10 < cx < wr - 10 and prev_foot <= wt_ <= self.y + self.FOOT and wt_ > t + 20:
@@ -4844,6 +5332,8 @@ class Pet:
             self.stick_to_platform(floor)
             if self.state != "walk":
                 pass
+            elif self.dress is not None:
+                self.run_dress(now, l, r)
             elif self.goal:
                 self.seek_goal(now, l, r, b)
             elif self.sulk is not None:
@@ -4984,6 +5474,7 @@ class Pet:
             walking = self.state == "walk" and (self.goal is not None or self.tag_target is not None
                                                 or (self.play is not None and self.play["phase"] == "go")
                                                 or (self.sulk is not None and getattr(self, "sulk_walking", False))
+                                                or (self.dress is not None and getattr(self, "dress_walking", False))
                                                 or time.time() < self.flee_until
                                                 or (self.pause == 0 and PACE.get(mood, 0)))
             moving = (walking or self.state in ("chase", "bite", "follow", "climb", "hide", "rush")) and len(frames) > 1
@@ -5014,16 +5505,22 @@ class Pet:
                 hat = ("party", hx, hy, (self.tick // 14) % 2, self.hat)
             elif main.weather and main.weather[0] == "rain" and self.state in ("walk", "rest", "eat"):
                 hat = ("umbrella", hx, hy, 0, None)
-            elif main.event_cap:
+            elif main.event_cap and not (self.outfit and OUTFITS[self.outfit][0]):
                 hat = (main.event_cap, hx, hy, (self.tick // 14) % 2 if main.event_cap == "party" else 0, self.hat)
             # most frames look exactly like the last one (resting, breathing between beats):
             # then leave the canvas alone instead of clearing and drawing it again
-            look_now = (id(frame), bounce, marks, hat, self.W, self.H)
+            look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit)
             if look_now == getattr(self, "last_drawn", None):
                 return
             self.last_drawn = look_now
             self.canvas.delete("all")
             self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
+            if self.outfit:
+                z = self.skin["zoom"]
+                for layer, pair in enumerate(outfit_images(self.skin, self.outfit)):
+                    if pair and (layer or not hat or hat[0] not in ("party", "umbrella")):
+                        self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z, anchor="nw",
+                                                 image=pair[1 if flip else 0])
             for x, y, w, h, color in marks:
                 self.canvas.create_rectangle(x, y, x + w, y + h, fill=color, width=0)
             if hat:
