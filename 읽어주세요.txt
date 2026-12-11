@@ -138,5 +138,4 @@
   버거   https://caz-bee.itch.io/burger        닭     https://caz-bee.itch.io/blocky-chicken
   데빌   https://caz-bee.itch.io/double-devil-guys   식빵   https://caz-bee.itch.io/bread
   펭귄   https://caz-bee.itch.io/cute-penguin-sprite-idle-run-attack
-  토끼   Bunny Character (무료 데모) by ToffeeCraft, 작가 허락을 받아 함께 배포
-         https://toffeecraft.itch.io/bunny-character-pixel
+  토끼   CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요

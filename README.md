@@ -75,5 +75,4 @@
 ## 그림 출처
 
 - 곰돌이·고양이·오리·돼지·개구리·도넛·버거·식빵·닭·데빌·펭귄: [CazBee](https://caz-bee.itch.io/) (무료, 수정 허용)
-- 토끼: [Bunny Character by ToffeeCraft](https://toffeecraft.itch.io/bunny-character-pixel) (작가 허락을 받아 함께 배포, 밀짚모자를 지워서 사용)
-- 옷, 옷장, 뭉치 집: 뭉치용으로 새로 그렸어요
+- 토끼, 옷, 옷장, 뭉치 집: CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요
