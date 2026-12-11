@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.28"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.29"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -2628,6 +2628,13 @@ def load_skin_set(name):
     # how far the head rises in each frame, in skin pixels (the devil on top hops off its friend):
     # hats and glasses go up with it
     skin["lift"] = [int(v) for v in spec.get("lift", [])]
+    # moves of its own, played once through (the devil's pitchfork jab): name_poke.png
+    skin["acts"] = []
+    for act in spec.get("acts", []):
+        path = os.path.join(SKIN_DIR, f"{base}_{act}.png")
+        if os.path.exists(path):
+            skin["moods"][act] = load_skin(path, zoom)
+            skin["acts"].append(act)
     return skin
 
 
@@ -6440,15 +6447,24 @@ class Pet:
                            random.choice(["슈우웅~", "배로 미끄럼!"] if kind == "slide" else ["데굴데굴~", "굴러간다~"]))
         elif kind == "poke":
             near = [o for o in self.others() if o.state in ("walk", "rest") and abs(o.x - self.x) < 260]
+            jab = bool(self.skin) and "poke" in self.skin.get("acts", ())
+            if jab:  # up goes the pitchfork, back, and a jab about 0.3s in
+                self.act_t0 = now
+                self.pause = max(self.pause, 50)
             if near:
                 o = min(near, key=lambda o: abs(o.x - self.x))
                 self.dir = 1 if o.x > self.x else -1
-                self.set_local("mischief", 2, "콕!")
-                self.root.after(500, lambda: (o.set_local("oops", 1.8), o.hop(-6),
-                                              o.say(random.choice(["앗 따가!", "야아~!", "찌르지 마!"]), 1.6, force=True)))
+                self.set_local("poke" if jab else "mischief", 1.1 if jab else 2, "콕!")
+                if jab:
+                    self.root.after(1100, lambda: self.set_local("mischief", 1.2))
+                self.root.after(450 if jab else 500, lambda: (o.set_local("oops", 1.8), o.hop(-6),
+                                                              o.say(random.choice(["앗 따가!", "야아~!", "찌르지 마!"]), 1.6, force=True)))
                 self.root.after(1500, lambda: self.say("히히히", 1.2, force=True))
             else:
-                self.set_local("mischief", 2.5, random.choice(["히히… 누구 찌를까", "삼지창 반짝반짝"]))
+                self.set_local("poke" if jab else "mischief", 1.1 if jab else 2.5,
+                               random.choice(["히히… 누구 찌를까", "삼지창 반짝반짝", "얍! 얍!"]))
+                if jab:
+                    self.root.after(1100, lambda: self.set_local("mischief", 1.4))
         elif kind == "leap":
             self.state, self.platform = "fall", None
             self.vy, self.vx = -14, self.dir * 4
@@ -7082,8 +7098,11 @@ class Pet:
             fi = 1 + self.step % (len(frames) - 1) if moving else 0
             if look == "eat" and pic:
                 fi = (self.tick // 6) % len(frames)  # chewing
+            acting = pic is not None and look in self.skin.get("acts", ())
+            if acting:  # once through, then hold the last picture
+                fi = min(len(frames) - 1, int((time.time() - getattr(self, "act_t0", 0)) / 0.14))
             frame = frames[fi]
-            lift = self.skin.get("lift") or []
+            lift = [] if acting else (self.skin.get("lift") or [])
             lift = lift[fi] * self.skin["zoom"] if fi < len(lift) else 0
             bounce = 0
             if len(frames) == 1 and self.state == "walk" and PACE.get(mood, 0):
