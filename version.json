@@ -1,9 +1,9 @@
 {
- "version": "1.0.18",
- "notes": "스킨마다 성격이 생겼어요: 걷는 속도, 말, 좋아하는 놀이, 삐짐과 화해, 쓰다듬기·간식 반응이 달라요",
+ "version": "1.0.19",
+ "notes": "말을 걸면 대답해요: 너네 왜 자?, 토끼야 배고파?, 나 왔어, 나 힘들어처럼 일상 대화를 상황과 성격에 맞게 받아 줘요",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "be8eecdb4a1c569b15f5d2a93dff185c1eed16553c9b574405767ad82cb87812",
+  "desktop/desktop_pet.pyw": "65f9c3e03b8ec6178341c8ad0c4baf756f635b881d5f72311eab0304e8e87cf1",
   "desktop/skins/개구리.json": "98a251e5ca826201f5142ab5bb3fd55dbc8f5bd29e5bbb9ca0e6cf556119fd2f",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",

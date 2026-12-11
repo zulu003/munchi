@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.18"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.19"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -374,6 +374,153 @@ PERSONA = {
     "식빵": {"name": "소심 · 순둥", "speed": 0.9, "talk": 0.6, "sulk": 0.8, "sorry": 0.8, "peace": True, "plays": ["boop"],
            "says": ["…", "(수줍)", "나… 나도 끼워 줄래?"], "pat": ["(얼굴 빨개짐)", "고, 고마워…"]},
 }
+
+# everyday talk: what was said -> a topic; each pet answers by its own state and nature
+TALK_TOPICS = [
+    ("sleep", r"(왜|벌써|지금|혹시|너|너네|다들|또)?\s*(자니|자\?|자요\?|자고\s*있|잠\s*자\?|졸려\?|졸리|잠\s*와\?|잠\s*오)"),
+    ("hungry", r"배\s*고프|배고파\?|배\s*고파\?|밥\s*(먹었|은\s*먹|먹었)|뭐\s*먹(고\s*싶|을래)|배\s*불러\?"),
+    ("bored", r"심심(해|하니|하지)?\?|안\s*심심|뭐\s*하고\s*놀|놀고\s*싶|놀래\?"),
+    ("play", r"놀자|놀아\s*줘|놀아줘|같이\s*놀"),
+    ("feel", r"기분\s*(어때|좋아|괜찮|이\s*어때)|괜찮아\?|행복해\?|잘\s*지냈|어떻게\s*지내|오늘\s*(어땠|어때)"),
+    ("morning", r"좋은\s*아침|굿\s*모닝|good\s*morning|일어났(어|니)|잘\s*잤(어|니)"),
+    ("night", r"굿\s*나잇|good\s*night|(나|이제)\s*잘게|자러\s*갈게|먼저\s*잘게"),
+    ("home", r"다녀왔|퇴근했|나\s*왔어|집\s*왔|돌아왔|나\s*왔다"),
+    ("leave", r"다녀올게|갔다\s*올게|나갔다\s*올게|출근|학교\s*갈게|나\s*갈게|나갈게"),
+    ("tired", r"힘들|피곤|지쳤|지친다|우울|슬퍼|속상|짜증|울고\s*싶|외로|스트레스"),
+    ("missed", r"보고\s*싶었|그리웠|보고싶었"),
+    ("fight", r"싸우지\s*마|싸웠(어|니)|왜\s*싸|사이\s*좋게|화해했"),
+    ("likes", r"뭐\s*좋아해|좋아하는\s*(거|것|게|음식)|취미"),
+    ("praise", r"잘했어|잘\s*했어|수고했|고생했|대견|기특"),
+    ("laugh", r"ㅋㅋ|ㅎㅎ|하하|웃겨|재밌어"),
+    ("cold", r"(나\s*)?(추워|춥다|추운)"),
+    ("hot", r"(나\s*)?(더워|덥다|더운)"),
+    ("love", r"나\s*좋아해\?|나\s*사랑해\?|나\s*좋아\?|날\s*좋아"),
+]
+TALK_ALL = r"^(너네|너희|얘들아|애들아|다들|모두|여러분|친구들)"
+
+TALK = {
+    "sleep_yes": {"_": ["졸려서요… 음냐", "쿨쿨… 5분만…", "꿈에서 놀고 있었어요"],
+                  "돼지": ["음냐… 배불러서…", "꿀꿀… 밥 먹고 자는 게 최고야"],
+                  "고양이": ["낮잠은 고양이의 일이야", "…깨우지 마"],
+                  "펭귄": ["느긋하게 자는 중~", "스르르…"],
+                  "토끼": ["혼자 자면 무서워서… 같이 자요", "(꼬옥) 졸려…"],
+                  "닭": ["꼬… 꼬… 쿨쿨", "안 잤어! …조금 잤어"],
+                  "데빌": ["자는 척한 거야, 히히", "쉿, 장난 준비 중이야"]},
+    "sleep_no": {"_": ["안 자는데요?", "눈 말똥말똥해요!", "아직 안 졸려요~"],
+                 "고양이": ["안 자거든?", "눈 감고 생각한 거야"],
+                 "닭": ["나는 안 자! 근데 있잖아~", "자긴 누가 자! 꼬꼬댁!"],
+                 "개구리": ["잠이 안 와! 뛰고 싶어!", "개굴! 쌩쌩해!"],
+                 "데빌": ["자는 척하면 놀래 줄 수 있는데~", "안 자지롱~"],
+                 "돼지": ["아직… 근데 곧 잘 것 같아", "밥 먹으면 잘 거야"],
+                 "오리": ["안 자요! 오늘 너무 신나서!", "꽥! 쌩쌩해요!"]},
+    "hungry": {"_": ["조금 배고파요", "간식 주면 좋겠다~", "아까 먹어서 괜찮아요!"],
+               "곰돌이": ["완전 배고파! 꿀 있어?", "배에서 꼬르륵 소리 나…"],
+               "돼지": ["언제나 배고파! 꿀꿀", "밥! 밥! 간식도!"],
+               "고양이": ["흥, 츄르 주면 생각해 볼게", "…조금"],
+               "펭귄": ["생선 있으면 먹을래~", "천천히 먹어도 돼~"],
+               "도넛": ["나는 괜찮아, 친구들 먼저 줘!", "다들 밥은 먹었어?"],
+               "버거": ["내가 버거인데 뭘 먹어? 히히", "치즈 추가해 주면 먹을래"],
+               "식빵": ["…조, 조금", "(꼬르륵) …들었어?"]},
+    "hungry_eat": {"_": ["지금 먹는 중이에요! 냠냠", "냠냠… 맛있어요!"]},
+    "bored": {"_": ["조금 심심해요… 놀아 줄래요?", "같이 놀아요!", "괜찮아요, 친구들이랑 놀고 있었어요"],
+              "개구리": ["너무 심심해! 술래잡기 하자!", "뛰어놀자 개굴!"],
+              "고양이": ["심심한 거 아니거든? …조금만 놀아 줘", "(꼬리 살랑)"],
+              "닭": ["심심하면 내 얘기 들어 볼래?", "수다 떨자!"],
+              "데빌": ["심심하면 장난쳐야지~ 히히", "누구 놀릴까?"],
+              "펭귄": ["심심해도 좋아~ 평화롭잖아", "멍때리는 중~"],
+              "돼지": ["심심하면 자면 돼~", "간식 먹으면 안 심심해!"]},
+    "play": {"_": ["좋아요! 놀자~!", "와아 신난다!", "뭐 하고 놀까요?"],
+             "고양이": ["…조금만 놀아 줄게", "흥, 심심했던 건 아니야"], "개구리": ["술래잡기! 술래잡기!", "개굴! 신난다!"],
+             "데빌": ["히히, 장난 준비 완료!"], "돼지": ["놀고… 간식 먹고… 자자"], "펭귄": ["천천히 놀자~"],
+             "식빵": ["나, 나도 껴 줘…"], "닭": ["놀자 놀자! 근데 있잖아~"]},
+    "feel_good": {"_": ["완전 좋아요!", "오늘 행복해요~", "기분 최고예요!"],
+                  "고양이": ["나쁘지 않아", "흥, 좋은 편이야"], "오리": ["세상에서 제일 행복해요~!", "꽥꽥! 최고!"],
+                  "버거": ["완벽해! 나처럼", "오늘도 멋진 하루야"], "식빵": ["(배시시) 좋아요…"]},
+    "feel_ok": {"_": ["그냥 그래요~", "괜찮아요!", "음… 보통이에요"],
+                "펭귄": ["평화로워~", "느긋해~"], "닭": ["괜찮아! 근데 들어 봐, 아까~"]},
+    "feel_sulk": {"_": ["흥… 쟤 때문에 기분 별로야", "지금 삐졌어요…", "말 걸지 마… 아니 걸어도 돼"]},
+    "feel_sleepy": {"_": ["졸려요…", "음냐… 좋아요…"]},
+    "morning": {"_": ["좋은 아침이에요~!", "잘 잤어요? 저도 잘 잤어요!", "으아~ 일어났다!"],
+                "돼지": ["5분만 더…", "음냐… 아침이야?"], "닭": ["꼬끼오~!! 아침이다!", "일찍 일어났지롱!"],
+                "고양이": ["…벌써 아침이야?", "흥, 좀 더 잘래"], "오리": ["오늘도 좋은 하루 될 거예요!", "꽥! 굿모닝!"]},
+    "night": {"_": ["잘 자요~ 좋은 꿈 꿔요", "내일 또 봐요!", "푹 자요~"],
+              "토끼": ["가지 마… 아, 잘 자요…", "꿈에서 만나요"], "고양이": ["흥, 잘 자", "…내일 일찍 와"],
+              "데빌": ["꿈에 나타날 거야~ 히히", "잘 자, 장난은 내일 칠게"], "도넛": ["오늘도 고생했어요 ♥", "푹 쉬어요~"]},
+    "home": {"_": ["왔다~! 보고 싶었어요!", "어서 와요!", "오늘도 수고했어요!"],
+             "토끼": ["왔구나! 혼자 무서웠어…", "(달려가서 꼬옥)"], "고양이": ["…늦었네", "흥, 기다린 거 아니야"],
+             "개구리": ["왔다왔다! 놀자!", "개굴개굴! 반가워!"], "곰돌이": ["어서 와~ 간식 사 왔어?", "왔다! 꼬옥 안아 줘"],
+             "닭": ["왔어? 오늘 무슨 일 있었는지 다 말해 줘!", "꼬꼬! 기다렸어!"],
+             "도넛": ["오늘 하루 고생했어요 ♥", "힘들었지? 쉬어요~"]},
+    "leave": {"_": ["잘 다녀와요!", "빨리 와요~", "기다릴게요!"],
+              "토끼": ["가, 가는 거야…? 빨리 와…", "(훌쩍) 기다릴게"], "고양이": ["흥, 가든지", "…빨리 와"],
+              "데빌": ["없는 동안 장난쳐야지~", "잘 다녀와, 히히"], "곰돌이": ["올 때 간식!", "잘 다녀와~"]},
+    "tired": {"_": ["토닥토닥… 고생 많았어요", "제가 옆에 있을게요", "힘내요! 응원해요 ♥"],
+              "도넛": ["많이 힘들었구나… 내가 꼭 안아 줄게", "오늘은 푹 쉬어요. 다 괜찮을 거예요"],
+              "고양이": ["…특별히 옆에 있어 줄게", "(슬쩍 기댐)"], "펭귄": ["천천히 해도 괜찮아~", "쉬엄쉬엄해요~"],
+              "데빌": ["누가 괴롭혔어? 내가 혼내 줄게!", "장난 안 칠게… 오늘만"],
+              "곰돌이": ["꿀 먹으면 힘날 거야", "포근하게 안아 줄게"], "식빵": ["(옆에 조용히 앉음)", "저, 저도 응원해요…"]},
+    "missed": {"_": ["저도 보고 싶었어요!", "헤헤, 저도요 ♥", "계속 기다렸어요"],
+               "고양이": ["…나도 조금", "흥, 나는 안 보고 싶었거든"], "토끼": ["나도 엄청 보고 싶었어!", "이제 어디 가지 마…"]},
+    "fight_sulk": {"_": ["쟤가 먼저 그랬어!", "흥, 내 잘못 아니야", "…알았어, 화해할게"]},
+    "fight_no": {"_": ["안 싸웠는데요?", "우리 사이좋아요!", "싸우긴요~ 놀고 있었어요"],
+                 "데빌": ["싸운 거 아니야, 장난이야~", "히히, 들켰다"], "도넛": ["걱정 마요, 내가 다 화해시켰어요"]},
+    "likes": {"_": ["주인님이 제일 좋아요!", "같이 노는 거 좋아해요"],
+              "곰돌이": ["꿀! 그리고 친구들!"], "고양이": ["낮잠이랑… 상자"], "펭귄": ["생선이랑 느긋한 시간"],
+              "데빌": ["장난치기! 히히"], "토끼": ["당근이랑 쓰다듬어 주는 거"], "오리": ["물놀이! 그리고 다 좋아!"],
+              "닭": ["수다 떨기! 너도 좋아해?"], "개구리": ["뛰기! 술래잡기!"], "돼지": ["먹기랑 자기!"],
+              "도넛": ["친구들 챙겨 주는 거"], "버거": ["거울 보기! 나 멋지잖아"], "식빵": ["조용한 곳… 그리고 너"]},
+    "praise": {"_": ["헤헤, 칭찬 좋아요~", "저 잘했죠?", "더 열심히 할게요!"],
+               "고양이": ["당연하지", "…흥, 기분 좋네"], "버거": ["역시 알아보는구나!", "내가 원래 대단하지"],
+               "식빵": ["(얼굴 빨개짐)", "고, 고마워요…"]},
+    "laugh": {"_": ["헤헤헤", "키득키득", "저도 웃겨요!"], "데빌": ["히히히! 재밌지?"], "식빵": ["(살짝 웃음)"],
+              "닭": ["꼬꼬꼬꼬! 웃겨!"], "오리": ["꽥꽥꽥! 웃겨요~"]},
+    "cold": {"_": ["추워요? 제가 꼭 붙어 있을게요", "따뜻하게 입어요!"], "펭귄": ["나는 추운 게 좋은데~"],
+             "곰돌이": ["내 털 빌려줄게!"]},
+    "hot": {"_": ["저도 더워요… 헥헥", "시원한 거 마셔요!"], "펭귄": ["녹을 것 같아…", "에어컨 틀어 줘…"],
+            "돼지": ["더우면 진흙 목욕이지!"]},
+    "love": {"_": ["당연하죠! 제일 좋아요 ♥", "엄청 좋아해요!", "세상에서 제일 좋아요!"],
+             "고양이": ["…말 안 해도 알잖아", "흥, 조금 좋아해"], "식빵": ["(끄덕끄덕) …응"], "데빌": ["히히, 비밀이야~ …좋아해"]},
+}
+TALK_MOOD = {"play": "party", "sleep_yes": "sleepy", "feel_sulk": "angry", "feel_sleepy": "sleepy", "fight_sulk": "angry",
+             "tired": "love", "missed": "love", "love": "love", "praise": "happy", "home": "party", "laugh": "happy",
+             "leave": "cry", "night": "sleepy", "hungry_eat": "eat", "cold": "cry", "hot": "cry"}
+
+
+def talk_topic(text):
+    """Everyday talk -> (topic, everyone?, name) or None. Names: '토끼야 배고파?'."""
+    t = text.strip().lower()
+    everyone = bool(re.match(TALK_ALL, t))
+    t2 = re.sub(TALK_ALL + r"\s*", "", t)
+    name = None
+    m = re.match(r"^(\S+?)(?:야|아|이|님)?[,\s]+", t2)
+    if m and m.group(1) in PERSONA:
+        name, t2 = m.group(1), t2[m.end():]
+    for topic, pat in TALK_TOPICS:
+        if re.search(pat, t2):
+            return topic, everyone, name
+    return None
+
+
+def talk_line(pet, topic, avoid=()):
+    """What this pet says to that, given what it is doing."""
+    name = pet.skin_name[:-4] if pet.skin_name else ""
+    sleepy = pet.mood() == "sleepy" or pet.pause >= 300 and pet.local_mood == "sleepy"
+    if topic == "sleep":
+        topic = "sleep_yes" if sleepy else "sleep_no"
+    elif topic == "hungry" and pet.state == "eat":
+        topic = "hungry_eat"
+    elif topic == "feel":
+        topic = ("feel_sulk" if pet.sulk else "feel_sleepy" if sleepy
+                 else "feel_good" if heart_level(pet.hearts()) >= 2 or pet.mood() in ("happy", "party", "love", "star")
+                 else "feel_ok")
+    elif topic == "fight":
+        topic = "fight_sulk" if pet.sulk else "fight_no"
+    lines = TALK[topic].get(name) or TALK[topic]["_"]
+    if name in TALK[topic] and random.random() < 0.25:
+        lines = TALK[topic]["_"]  # now and then the plain answer
+    fresh = [x for x in lines if x not in avoid] or [x for x in TALK[topic]["_"] if x not in avoid] or lines
+    return TALK_MOOD.get(topic, "happy"), random.choice(fresh)
+
 
 HEARTS = [10, 30, 70, 150]  # points for each heart of friendship
 
@@ -2334,6 +2481,7 @@ def skin_files():
 
 class Pet:
     outfit = None  # the clothes it has on, a key of OUTFITS
+    talk_until = 0.0  # while they answer you, nobody chatters over it
     exit_dir = 0  # stomping off home in a huff: which way
     def __init__(self, master=None, friend_of=None, skin=None):
         self.W, self.H, self.FOOT = DEFAULT_SIZE
@@ -3346,6 +3494,8 @@ class Pet:
     def run_command(self, text):
         """Do what was asked. Returns the action, for tests."""
         self.last_asked = time.time()
+        if self.small_talk(text):
+            return "talk"
         action, arg = parse_command(text)
         friend = self.friend
         def need_friend():
@@ -3615,8 +3765,51 @@ class Pet:
         elif action == "chat_doing":
             self.set_local("happy", 2.5, random.choice(["주인님 구경하고 있었어요", "놀 궁리 중이에요~", "그냥 굴러다녀요"]))
         else:
-            self.set_local("confused", 3, "음…? 잘 모르겠어요. '?'를 쳐 보세요")
+            self.set_local("confused", 3, random.choice(["응? 무슨 말이야~", "음…? 잘 모르겠어요", "갸웃…?"])
+                           + "\n(할 수 있는 건 '?'를 쳐 보세요)")
         return action
+
+    def small_talk(self, text):
+        """'너네 왜 자니?', '토끼야 배고파?', '나 왔어'… answered by whoever is spoken to."""
+        hit = talk_topic(text)
+        if hit is None:
+            return False
+        topic, everyone, name = hit
+        main = self.friend_of or self
+        group = [p for p in main.group() if getattr(p, "alive", True)]
+        if name:
+            who = [p for p in group if p.skin_name == name + ".png"]
+            if not who:
+                self.set_local("confused", 2.5, f"{name}{josa(name, '은', '는')} 지금 여기 없어요")
+                return True
+        elif everyone:
+            who = sorted(group, key=lambda p: (p is not self, random.random()))
+        else:
+            who = [self]
+        main.talk_until = time.time() + 1.5 * min(len(who), 4) + 3.5
+        used = set()
+        for i, p in enumerate(who[:4]):
+            def answer(p=p):
+                if not getattr(p, "alive", True):
+                    return
+                mood, line = talk_line(p, topic, used)
+                used.add(line)
+                p.last_asked = time.time()
+                p.set_local(mood, 3)
+                p.say(line, 3, force=True)
+                if topic == "home" and p.state == "walk" and p.platform is not None:
+                    p.hop(-8)
+                elif topic in ("tired", "missed") and p is not self and self.state == "walk":
+                    p.dir = 1 if self.x > p.x else -1  # turns to you
+            self.root.after(150 + 1500 * i, answer)
+        if topic == "play" and len(group) >= 2:
+            kind = random.choice(["tag", "chat", "dance", "boop"] + who[0].trait("plays", []))
+            self.root.after(150 + 1500 * min(len(who), 4) + 500,
+                            lambda: main.start_play(kind, who[0]) or who[0].say("나중에 놀자~", 1.5, force=True))
+        if topic == "tired":
+            for p in who:
+                p.last_bond = 0
+        return True
 
     # ----- quarrel, sulk, make up -----
 
@@ -5040,6 +5233,8 @@ class Pet:
         """Something to do when it stops for a moment."""
         if self.state not in ("walk", "rest"):
             return
+        if kind is None and time.time() < (self.friend_of or self).talk_until:
+            return  # everyone is listening to the conversation
         if kind is None:
             main = self.friend_of or self
             name = self.skin_name[:-4] if self.skin_name else ""
