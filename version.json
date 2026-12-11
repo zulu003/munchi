@@ -1,9 +1,9 @@
 {
- "version": "1.0.15",
- "notes": "싸운 뒤 가끔 친구가 삐져서 집에 가요. 조금 지나면 사과하러 돌아오기도 해요",
+ "version": "1.0.16",
+ "notes": "옷장 2탄: 새 옷 8벌(레벨·하트·특별한 날·날씨로 열려요), 옷마다 다른 행동, 옷장 속 깜짝 일들",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "7f4c7c50f9ff33feba05332246252751db89da6610b56b546863e7dbacee0be6",
+  "desktop/desktop_pet.pyw": "c518d6af689ddc3ae9cf58437748c9dcf20c5da7e9186d0b445fb397500fab16",
   "desktop/skins/개구리.json": "98a251e5ca826201f5142ab5bb3fd55dbc8f5bd29e5bbb9ca0e6cf556119fd2f",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
