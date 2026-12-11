@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.20"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.21"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1896,6 +1896,61 @@ SUGGESTIONS = [
     "날씨", "내일 날씨", "날씨 지역 ", "D-day ", "D-day 시험 12월 20일", "D-day 목록", "D-day 1번 지워",
     "스킨 고양이", "스킨 곰돌이", "클로드 열어", "클로드한테 ", "설정 내보내기", "설정 불러오기", "지금 몇 시야", "?",
 ]
+# the help card, by tab: (what to say, what it does, version it came in, runs when clicked?)
+# a click runs it straight away; ones that make or change something (○○ blanks, alarms, to-dos) go into the talk box
+HELP_TABS = [
+    ("놀기", "🎾", "#F7B2D9", [
+        ("간식", "간식을 떨어뜨려 줘요", "1.0.0", True), ("공", "공을 던져 줘요", "1.0.0", True),
+        ("쓰다듬어", "쓰다듬어 줘요 (하트가 쌓여요)", "1.0.0", True), ("친구 토끼", "친구를 불러요 (3마리까지)", "1.0.0", True),
+        ("파티", "다 같이 신나게!", "1.0.0", True), ("수다 떨어", "친구들끼리 수다", "1.0.0", True),
+        ("싸워", "티격태격 놀이", "1.0.0", True), ("화해해", "싸운 친구들 화해시키기", "1.0.0", True),
+        ("춤춰", "춤추기", "1.0.0", True), ("따라와", "마우스를 따라와요", "1.0.0", True),
+    ]),
+    ("대화", "💬", "#9FD3C7", [
+        ("너네 왜 자?", "평소처럼 말 걸면 대답해요", "1.0.19", True), ("나 왔어", "반겨 줘요", "1.0.19", True),
+        ("나 힘들어", "위로해 줘요", "1.0.19", True), ("같이 놀자", "대답하고 진짜 놀아요", "1.0.19", True),
+        ("토끼야 배고파?", "이름을 부르면 그 친구만 대답", "1.0.19", True),
+        ("내 이름은 ○○", "이름을 기억해요", "1.0.20", False), ("나 ○○ 좋아해", "좋아하는 걸 기억해요", "1.0.20", False),
+        ("내가 뭐 좋아하는지 알아?", "기억한 것 보기", "1.0.20", True),
+        ("성격", "친구들 성격 보기", "1.0.18", True), ("친밀도", "하트 보기", "1.0.12", True),
+        ("단짝 누구야?", "단짝·라이벌 보기", "1.0.20", True),
+    ]),
+    ("옷장·집", "🏠", "#E8A87C", [
+        ("옷장", "옷장이 떨어지고 다 같이 갈아입어요", "1.0.13", True), ("리본 입어", "원하는 옷 입기", "1.0.13", True),
+        ("옷 벗어", "원래 모습으로", "1.0.13", True), ("뭉치 집", "다 같이 집에 들어가 자요", "1.0.20", True),
+        ("일어나", "집에서 자는 친구들 깨우기", "1.0.20", True), ("선물 상자", "산책 선물 모아 보기", "1.0.20", True),
+        ("모임 도감", "찾은 모임 보기", "1.0.10", True), ("내 생일은 ○○월 ○○일", "생일에 축하해 줘요", "1.0.12", False),
+    ]),
+    ("알림·할 일", "⏰", "#F2A0A8", [
+        ("30분 뒤에 빨래", "알림 맞추기", "1.0.0", False), ("3시에 회의", "시각으로 알림", "1.0.0", False),
+        ("매일 9시에 약 먹기", "매일 알림", "1.0.0", False), ("알림 목록", "알림 보기", "1.0.0", True),
+        ("알림 1번 취소", "알림 지우기", "1.0.0", False), ("할 일 보고서 금요일까지", "할 일 적기", "1.0.0", False),
+        ("할 일", "할 일 보기", "1.0.0", True), ("1번 끝", "할 일 끝내기", "1.0.0", False),
+        ("D-day 시험 12월 20일", "D-day 세기", "1.0.0", False), ("D-day", "D-day 보기", "1.0.0", True),
+    ]),
+    ("집중", "⏱", "#7FC4F0", [
+        ("타이머 25", "25분 집중 타이머", "1.0.0", False), ("쉬자 10", "10분 쉬기", "1.0.0", False),
+        ("5분 더", "타이머 늘리기", "1.0.0", False), ("남은 시간", "남은 시간 보기", "1.0.0", True),
+        ("오늘 얼마나 집중했어?", "집중 기록", "1.0.0", True),
+    ]),
+    ("생활", "🌤", "#8FD18A", [
+        ("날씨", "오늘 날씨", "1.0.0", True), ("날씨 지역 서울", "날씨 지역 바꾸기", "1.0.0", False),
+        ("소리 줄여", "볼륨 줄이기", "1.0.0", True), ("다음 곡", "다음 노래", "1.0.0", True),
+        ("일시정지", "재생·일시정지", "1.0.0", True), ("캡처", "화면 캡처", "1.0.0", True),
+        ("검색 ○○", "인터넷 검색", "1.0.0", False), ("유튜브 ○○", "유튜브 검색", "1.0.0", False),
+        ("다운로드 열어", "폴더 열기", "1.0.0", True), ("바로가기 ○○ C:\\폴더", "자주 여는 곳 등록", "1.0.0", False),
+        ("3*45+12", "계산하기", "1.0.0", True),
+    ]),
+    ("뭉치", "⚙", "#B8B0A8", [
+        ("방해금지 1시간", "조용히 있기", "1.0.0", False), ("30분 숨어", "잠깐 숨기", "1.0.0", False),
+        ("나와", "다시 나오기", "1.0.0", True), ("스킨 고양이", "스킨 바꾸기", "1.0.0", False),
+        ("깜짝 이벤트 꺼", "저절로 생기는 이벤트 끄기", "1.0.14", False),
+        ("설정 내보내기", "설정 백업", "1.0.0", True), ("업데이트", "새 버전 확인", "1.0.0", True),
+        ("클로드 열어", "클로드 열기", "1.0.0", True), ("클로드한테 ○○ 물어봐", "클로드에게 묻기", "1.0.0", False),
+    ]),
+]
+
+
 HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank to fill in
     ("알림", "#F2A0A8", ["30분 뒤에 빨래", "3시에 회의", "매일 9시에 약 먹기", "평일 10시 회의", "알림 목록", "알림 1번 취소"]),
     ("할 일 · D-day", "#F4C542", ["할 일 보고서 금요일까지", "할 일", "1번 끝", "D-day 시험 12월 20일", "D-day"]),
@@ -3529,47 +3584,116 @@ class Pet:
 
     # ----- the help card -----
 
-    def show_help(self):
-        """A small card of everything 뭉치 understands, grouped, each example a button:
-        clicking one puts it in the talk box (a ○○ blank comes selected, ready to type over)."""
+    def show_help(self, tab=None, query=""):
+        """Everything 뭉치 understands, in tabs, with a search box. Clicking a line runs it;
+        lines that make something (an alarm, a ○○ blank) go into the talk box instead."""
         self.close_help()
         self.last_asked = time.time()
-        bg, chip_bg, chip_hover, text_fg, dim = "#2B2522", "#3A322E", "#4E433D", "#F4EDE8", "#A89A90"
+        bg, row_bg, row_hover, text_fg, dim = "#2B2522", "#2B2522", "#3E3531", "#F4EDE8", "#A89A90"
+        seen = load_settings().get("help_seen", "1.0.15")
+        is_new = lambda v: version_tuple(v) > version_tuple(seen)
+        tabs = [(name, icon, colour, [it for it in items if self.claude_here or "클로드" not in it[0]])
+                for name, icon, colour, items in HELP_TABS]
+        names = [t[0] for t in tabs]
+        if tab not in names:
+            tab = next((t[0] for t in tabs if any(is_new(it[2]) for it in t[3])), names[0])
         card = tk.Toplevel(self.root)
         card.overrideredirect(True)
         card.attributes("-topmost", True)
         card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
         top = tk.Frame(card, bg=bg)
-        top.pack(fill="x", padx=12, pady=(10, 2))
-        tk.Label(top, text="뭉치에게 이렇게 말해 보세요", bg=bg, fg=text_fg,
-                 font=("Malgun Gothic", 11, "bold")).pack(side="left")
+        top.pack(fill="x", padx=12, pady=(10, 4))
+        tk.Label(top, text="뭉치 사용법", bg=bg, fg=text_fg, font=("Malgun Gothic", 12, "bold")).pack(side="left")
+        tk.Label(top, text=f"v{VERSION}", bg=bg, fg=dim, font=("Malgun Gothic", 8)).pack(side="left", padx=(6, 0), pady=(4, 0))
         close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Malgun Gothic", 11), cursor="hand2")
         close.pack(side="right")
         close.bind("<Button-1>", lambda e: self.close_help())
-        tk.Label(card, text="예시를 누르면 입력칸에 들어가요. Enter로 보내요", bg=bg, fg=dim,
-                 font=("Malgun Gothic", 8)).pack(anchor="w", padx=12, pady=(0, 6))
-        grid = tk.Frame(card, bg=bg)
-        grid.pack(fill="x", padx=8, pady=(0, 10))
-        grid.columnconfigure(0, weight=1, uniform="half")
-        grid.columnconfigure(1, weight=1, uniform="half")
-        groups = [g for g in HELP_GROUPS if g[0] != "클로드" or self.claude_here]
-        for i, (title, colour, examples) in enumerate(groups):
-            box = tk.Frame(grid, bg=bg)
-            box.grid(row=i // 2, column=i % 2, sticky="nw", padx=6, pady=5)
-            tk.Label(box, text=title, bg=bg, fg=colour, font=("Malgun Gothic", 9, "bold")).pack(anchor="w")
-            row, used = None, 99
-            for ex in examples:
-                width = len(ex) + 3
-                if used + width > 30:  # wrap: about 30 characters a line
-                    row, used = tk.Frame(box, bg=bg), 0
-                    row.pack(anchor="w", pady=1)
-                used += width
-                chip = tk.Label(row, text=ex, bg=chip_bg, fg=text_fg, font=("Malgun Gothic", 9),
-                                padx=6, pady=1, cursor="hand2")
-                chip.pack(side="left", padx=(0, 4))
-                chip.bind("<Enter>", lambda e, c=chip: c.config(bg=chip_hover))
-                chip.bind("<Leave>", lambda e, c=chip: c.config(bg=chip_bg))
-                chip.bind("<Button-1>", lambda e, t=ex: self.use_example(t))
+        # search
+        sbox = tk.Frame(card, bg="#3A322E")
+        sbox.pack(fill="x", padx=12, pady=(2, 6))
+        tk.Label(sbox, text="🔍", bg="#3A322E", fg=dim, font=("Segoe UI Emoji", 9)).pack(side="left", padx=(6, 2))
+        search = tk.Entry(sbox, bg="#3A322E", fg=text_fg, insertbackground=text_fg, relief="flat",
+                          font=("Malgun Gothic", 10))
+        search.pack(side="left", fill="x", expand=True, ipady=4)
+        hint = tk.Label(sbox, text="찾기 (예: 옷, 알림, 날씨)", bg="#3A322E", fg="#7D706A", font=("Malgun Gothic", 9))
+        hint.place(x=30, rely=0.5, anchor="w")
+        # tabs
+        tabrow = tk.Frame(card, bg=bg)
+        tabrow.pack(fill="x", padx=10, pady=(0, 4))
+        tab_labels = {}
+        state = {"tab": tab}
+        body = tk.Frame(card, bg=bg, width=470, height=11 * 27 + 8)
+        body.pack(fill="x", padx=8)
+        body.pack_propagate(False)
+
+        def fill():
+            for w in body.winfo_children():
+                w.destroy()
+            q = search.get().strip().lower()
+            hint.place_forget() if q else hint.place(x=30, rely=0.5, anchor="w")
+            for name, lab in tab_labels.items():
+                on = name == state["tab"] and not q
+                colour = next(t[2] for t in tabs if t[0] == name)
+                lab.config(bg=colour if on else "#3A322E", fg="#2B2522" if on else text_fg)
+            if q:
+                rows = [(it, t[2]) for t in tabs for it in t[3]
+                        if q in it[0].lower() or q in it[1].lower() or q in t[0].lower()][:11]
+                if not rows:
+                    tk.Label(body, text="찾는 게 없어요. 다른 말로 찾아보거나, 그냥 뭉치에게 말해 보세요!", bg=bg, fg=dim,
+                             font=("Malgun Gothic", 9)).pack(anchor="w", padx=8, pady=10)
+            else:
+                t = next(t for t in tabs if t[0] == state["tab"])
+                rows = [(it, t[2]) for it in t[3]]
+            for (say, what, ver, runs), colour in rows:
+                row = tk.Frame(body, bg=row_bg, cursor="hand2")
+                row.pack(fill="x", pady=0)
+                chip = tk.Label(row, text=say, bg="#3A322E", fg=colour, font=("Malgun Gothic", 9, "bold"), padx=7, pady=2)
+                chip.pack(side="left", padx=(4, 8), pady=2)
+                desc = tk.Label(row, text=what, bg=row_bg, fg=text_fg, font=("Malgun Gothic", 9))
+                desc.pack(side="left")
+                parts = [row, desc]
+                if is_new(ver):
+                    new = tk.Label(row, text="NEW", bg="#FF6F91", fg="#FFFFFF", font=("Malgun Gothic", 7, "bold"), padx=3)
+                    new.pack(side="left", padx=6)
+                go = tk.Label(row, text="▶ 해 보기" if runs else "✎ 입력칸에", bg=row_bg, fg="#7D706A",
+                              font=("Malgun Gothic", 8))
+                go.pack(side="right", padx=8)
+                parts.append(go)
+
+                def enter(e, ps=parts):
+                    for w in ps:
+                        w.config(bg=row_hover)
+
+                def leave(e, ps=parts):
+                    for w in ps:
+                        w.config(bg=row_bg)
+
+                def click(e, t=say, r=runs):
+                    if r and "○○" not in t:
+                        self.close_help()
+                        self.run_command(t)
+                    else:
+                        self.use_example(t)
+                for w in parts + [chip]:
+                    w.bind("<Enter>", enter)
+                    w.bind("<Leave>", leave)
+                    w.bind("<Button-1>", click)
+            if rows and not state.get("sized"):  # tall enough for the longest tab, so the card never jumps
+                body.update_idletasks()
+                rh = body.winfo_children()[0].winfo_reqheight()
+                body.config(height=max(len(t[3]) for t in tabs) * rh + 6)
+                state["sized"] = True
+
+        for name, icon, colour, items in tabs:
+            dot = " •" if any(is_new(it[2]) for it in items) else ""
+            lab = tk.Label(tabrow, text=f"{icon} {name}{dot}", bg="#3A322E", fg=text_fg, font=("Malgun Gothic", 9),
+                           padx=6, pady=2, cursor="hand2")
+            lab.pack(side="left", padx=2)
+            lab.bind("<Button-1>", lambda e, n=name: (state.__setitem__("tab", n), search.delete(0, "end"), fill()))
+            tab_labels[name] = lab
+        search.bind("<KeyRelease>", lambda e: fill())
+        tk.Label(card, text="▶ 누르면 바로 해 봐요 · ✎ 는 입력칸에 넣어 줘요 · 그 밖에도 평소처럼 말 걸어 보세요",
+                 bg=bg, fg=dim, font=("Malgun Gothic", 8)).pack(anchor="w", padx=12, pady=(4, 6))
         # the keys: how to open the box, and what works inside it
         main = self.friend_of or self
         label, held = HOTKEYS.get(main.hotkey, HOTKEYS["ctrl+alt+space"])
@@ -3583,11 +3707,10 @@ class Pet:
             tk.Label(inner, text=cap, bg="#4E433D", fg="#FFFFFF", font=("Malgun Gothic", 8, "bold"),
                      padx=5).pack(side="left")
             tk.Label(inner, text=what, bg="#231E1B", fg=text_fg, font=("Malgun Gothic", 8)).pack(side="left", padx=(3, 10))
-        key(label if held else "단축키 없음", "말 걸기 열기·닫기" if held else "(메뉴의 말 걸기로 열어요)")
+        key(label if held else "단축키 없음", "말 걸기" if held else "(메뉴의 말 걸기로 열어요)")
         key("Enter", "보내기")
         key("Tab", "자동완성")
         key("↑ ↓", "지난 말")
-        key("Esc", "닫기")
         change = tk.Label(inner, text="단축키 바꾸기 ▸", bg="#231E1B", fg="#9FD3C7", font=("Malgun Gothic", 8, "underline"),
                           cursor="hand2")
         change.pack(side="right")
@@ -3596,6 +3719,10 @@ class Pet:
             self.close_help()
             main.keys_menu.tk_popup(e.x_root, e.y_root)
         change.bind("<Button-1>", pick_key)
+        fill()
+        if query:
+            search.insert(0, query)
+            fill()
         card.bind("<Escape>", lambda e: self.close_help())
         card.bind("<FocusOut>", lambda e: self.root.after(200, self.close_help_if_unfocused))
         self.help_card = card
@@ -3613,7 +3740,9 @@ class Pet:
         card.lift()
         take_keyboard(card)
         card.focus_force()
-        card.after(60000, lambda: self.close_help() if self.help_card is card else None)
+        search.focus_set()
+        save_settings(help_seen=VERSION)
+        card.after(120000, lambda: self.close_help() if self.help_card is card else None)
 
     def use_example(self, text):
         self.close_help()
