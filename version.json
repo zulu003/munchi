@@ -1,9 +1,9 @@
 {
- "version": "1.0.21",
- "notes": "사용법 카드가 새로워졌어요: 분류 탭, 검색, 누르면 바로 해 보기, 새 기능 NEW 표시",
+ "version": "1.0.22",
+ "notes": "뭉치 집이 부드럽게 떨어지고, 사용법 카드가 처음에도 멈춤 없이 바로 열려요",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "d262fbe805158c62f298ba1124d1a6818c091bb23fe0f23d6340ade2cd61ce3c",
+  "desktop/desktop_pet.pyw": "ec7d745d56f78e63e0c04e5c1f81032b9066ce6401c33d9f5360fbb0862c7259",
   "desktop/skins/개구리.json": "98a251e5ca826201f5142ab5bb3fd55dbc8f5bd29e5bbb9ca0e6cf556119fd2f",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",

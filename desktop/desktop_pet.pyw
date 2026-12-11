@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.21"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.22"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -2990,6 +2990,7 @@ class Pet:
                     "timer": lambda: (self.start_timer("focus"), setattr(self, "focus_until", time.time() + 3)),
                     "sneeze": lambda: self.antic("sneeze"), "confused": lambda: self.antic("confused")}
             self.root.after(2500, acts.get(sys.argv[1], lambda: self.start_prank(sys.argv[1])))
+        self.root.after(6000, self.warm_fonts)
         self.loop()
 
     def build_friend(self, skin):
@@ -3493,7 +3494,7 @@ class Pet:
             if x.strip() not in seen and len(self.ask_matches) < 3:
                 seen.add(x.strip())
                 self.ask_matches.append(x)
-        hint.config(text=("Tab ▸ " + "  ·  ".join(x.strip() for x in self.ask_matches)) if self.ask_matches else "")
+        hint.config(text=("Tab → " + "  ·  ".join(x.strip() for x in self.ask_matches)) if self.ask_matches else "")
 
     def complete_hint(self, entry, hint):
         if self.ask_matches:
@@ -3600,23 +3601,24 @@ class Pet:
         card = tk.Toplevel(self.root)
         card.overrideredirect(True)
         card.attributes("-topmost", True)
+        card.attributes("-alpha", 0.0)  # built out of sight, shown once it is in place
         card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
         top = tk.Frame(card, bg=bg)
         top.pack(fill="x", padx=12, pady=(10, 4))
         tk.Label(top, text="뭉치 사용법", bg=bg, fg=text_fg, font=("Malgun Gothic", 12, "bold")).pack(side="left")
         tk.Label(top, text=f"v{VERSION}", bg=bg, fg=dim, font=("Malgun Gothic", 8)).pack(side="left", padx=(6, 0), pady=(4, 0))
-        close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Malgun Gothic", 11), cursor="hand2")
+        close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Segoe UI Symbol", 11), cursor="hand2")
         close.pack(side="right")
         close.bind("<Button-1>", lambda e: self.close_help())
         # search
         sbox = tk.Frame(card, bg="#3A322E")
         sbox.pack(fill="x", padx=12, pady=(2, 6))
-        tk.Label(sbox, text="🔍", bg="#3A322E", fg=dim, font=("Segoe UI Emoji", 9)).pack(side="left", padx=(6, 2))
+        tk.Frame(sbox, bg="#3A322E", width=8).pack(side="left")
         search = tk.Entry(sbox, bg="#3A322E", fg=text_fg, insertbackground=text_fg, relief="flat",
                           font=("Malgun Gothic", 10))
         search.pack(side="left", fill="x", expand=True, ipady=4)
         hint = tk.Label(sbox, text="찾기 (예: 옷, 알림, 날씨)", bg="#3A322E", fg="#7D706A", font=("Malgun Gothic", 9))
-        hint.place(x=30, rely=0.5, anchor="w")
+        hint.place(x=10, rely=0.5, anchor="w")
         # tabs
         tabrow = tk.Frame(card, bg=bg)
         tabrow.pack(fill="x", padx=10, pady=(0, 4))
@@ -3630,11 +3632,14 @@ class Pet:
             for w in body.winfo_children():
                 w.destroy()
             q = search.get().strip().lower()
-            hint.place_forget() if q else hint.place(x=30, rely=0.5, anchor="w")
-            for name, lab in tab_labels.items():
+            hint.place_forget() if q else hint.place(x=10, rely=0.5, anchor="w")
+            for name, labs in tab_labels.items():
                 on = name == state["tab"] and not q
                 colour = next(t[2] for t in tabs if t[0] == name)
-                lab.config(bg=colour if on else "#3A322E", fg="#2B2522" if on else text_fg)
+                for lab in labs[:2] + labs[3:]:
+                    lab.config(bg=colour if on else "#3A322E")
+                labs[2].config(bg="#2B2522" if on else colour)
+                labs[1].config(fg="#2B2522" if on else text_fg)
             if q:
                 rows = [(it, t[2]) for t in tabs for it in t[3]
                         if q in it[0].lower() or q in it[1].lower() or q in t[0].lower()][:11]
@@ -3655,10 +3660,12 @@ class Pet:
                 if is_new(ver):
                     new = tk.Label(row, text="NEW", bg="#FF6F91", fg="#FFFFFF", font=("Malgun Gothic", 7, "bold"), padx=3)
                     new.pack(side="left", padx=6)
-                go = tk.Label(row, text="▶ 해 보기" if runs else "✎ 입력칸에", bg=row_bg, fg="#7D706A",
+                go = tk.Label(row, text="해 보기" if runs else "입력칸에", bg=row_bg, fg="#7D706A",
                               font=("Malgun Gothic", 8))
-                go.pack(side="right", padx=8)
-                parts.append(go)
+                go.pack(side="right", padx=(0, 8))
+                mark = tk.Label(row, text="▶" if runs else "✎", bg=row_bg, fg="#7D706A", font=("Segoe UI Symbol", 8))
+                mark.pack(side="right", padx=(0, 2))
+                parts += [go, mark]
 
                 def enter(e, ps=parts):
                     for w in ps:
@@ -3685,14 +3692,22 @@ class Pet:
                 state["sized"] = True
 
         for name, icon, colour, items in tabs:
-            dot = " •" if any(is_new(it[2]) for it in items) else ""
-            lab = tk.Label(tabrow, text=f"{icon} {name}{dot}", bg="#3A322E", fg=text_fg, font=("Malgun Gothic", 9),
-                           padx=6, pady=2, cursor="hand2")
-            lab.pack(side="left", padx=2)
-            lab.bind("<Button-1>", lambda e, n=name: (state.__setitem__("tab", n), search.delete(0, "end"), fill()))
-            tab_labels[name] = lab
+            chip = tk.Frame(tabrow, bg="#3A322E", cursor="hand2")
+            chip.pack(side="left", padx=2)
+            labs = [chip, tk.Label(chip, text=name, bg="#3A322E", fg=text_fg, font=("Malgun Gothic", 9), pady=2)]
+            ic = tk.Frame(chip, bg=colour, width=7, height=7)  # a colour dot, not an emoji: emoji fonts load slowly
+            ic.pack(side="left", padx=(6, 4))
+            labs[1].pack(side="left", padx=(0, 6))
+            labs.append(ic)
+            if any(is_new(it[2]) for it in items):
+                dot = tk.Label(chip, text="●", bg="#3A322E", fg="#FF6F91", font=("Segoe UI Symbol", 6))
+                dot.pack(side="left", padx=(0, 5))
+                labs.append(dot)
+            for w in labs:
+                w.bind("<Button-1>", lambda e, n=name: (state.__setitem__("tab", n), search.delete(0, "end"), fill()))
+            tab_labels[name] = labs
         search.bind("<KeyRelease>", lambda e: fill())
-        tk.Label(card, text="▶ 누르면 바로 해 봐요 · ✎ 는 입력칸에 넣어 줘요 · 그 밖에도 평소처럼 말 걸어 보세요",
+        tk.Label(card, text="'해 보기'는 누르면 바로 · '입력칸에'는 내용을 채워서 보내요 · 그 밖에도 평소처럼 말 걸어 보세요",
                  bg=bg, fg=dim, font=("Malgun Gothic", 8)).pack(anchor="w", padx=12, pady=(4, 6))
         # the keys: how to open the box, and what works inside it
         main = self.friend_of or self
@@ -3711,7 +3726,7 @@ class Pet:
         key("Enter", "보내기")
         key("Tab", "자동완성")
         key("↑ ↓", "지난 말")
-        change = tk.Label(inner, text="단축키 바꾸기 ▸", bg="#231E1B", fg="#9FD3C7", font=("Malgun Gothic", 8, "underline"),
+        change = tk.Label(inner, text="단축키 바꾸기", bg="#231E1B", fg="#9FD3C7", font=("Malgun Gothic", 8, "underline"),
                           cursor="hand2")
         change.pack(side="right")
 
@@ -3736,13 +3751,53 @@ class Pet:
         x = max(l + 4, min(r - cw - 4, x))
         y = max(t + 4, min(b - ch - 4, y))
         card.geometry(f"+{x}+{y}")
-        self.set_local("happy", 2, "이런 걸 할 수 있어요!")
+        card.update_idletasks()
+
+        def fade(a=0.0):
+            if self.help_card is card:
+                a = min(1.0, a + 0.25)
+                card.attributes("-alpha", a)
+                if a < 1.0:
+                    card.after(16, lambda: fade(a))
+        fade()
+        self.set_local("happy", 2)
         card.lift()
         take_keyboard(card)
         card.focus_force()
         search.focus_set()
         save_settings(help_seen=VERSION)
         card.after(120000, lambda: self.close_help() if self.help_card is card else None)
+
+    def warm_fonts(self, i=0, win=None):
+        """Load the help card's fonts (Korean, emoji) a little at a time, early on: the first time Tk meets
+        a font it is slow, and doing them all when the card opens froze everything for half a second."""
+        says = " ".join(it[0] for t in HELP_TABS for it in t[3])
+        whats = " ".join(it[1] for t in HELP_TABS for it in t[3])
+        tabs = " ".join(t[0] for t in HELP_TABS)
+        specs = [(("Malgun Gothic", 12, "bold"), "뭉치 사용법"), (("Segoe UI Symbol", 11), "✕"),
+                 (("Malgun Gothic", 10), "가나다 옷 알림 날씨"), (("Malgun Gothic", 9), "찾기 (예: 옷, 알림, 날씨) " + tabs),
+                 (("Segoe UI Symbol", 8), "▶ ✎"),
+                 (("Segoe UI Symbol", 6), "●"),
+                 (("Malgun Gothic", 9, "bold"), says[:len(says) // 2]), (("Malgun Gothic", 9, "bold"), says[len(says) // 2:] + " 키"),
+                 (("Malgun Gothic", 9), whats[:len(whats) // 2]), (("Malgun Gothic", 9), whats[len(whats) // 2:]),
+                 (("Malgun Gothic", 8), "해 보기 입력칸에 '는 누르면 바로 · 내용을 채워서 보내요 · 그 밖에도 평소처럼 말 걸어 보세요 "
+                                        "말 걸기 보내기 자동완성 지난 말 v1.0"),
+                 (("Malgun Gothic", 8, "bold"), "Ctrl+Alt+Space Enter Tab ↑ ↓ 단축키 없음"),
+                 (("Malgun Gothic", 8, "underline"), "단축키 바꾸기"), (("Malgun Gothic", 7, "bold"), "NEW")]
+        try:
+            if win is None:
+                win = tk.Toplevel(self.root)
+                win.overrideredirect(True)
+                win.attributes("-alpha", 0.0)
+                win.geometry("10x10+-4000+-4000")
+            if i >= len(specs):
+                win.destroy()
+                return
+            tk.Label(win, text=specs[i][1], font=specs[i][0], wraplength=4000).pack()
+            win.update_idletasks()
+            self.root.after(150, lambda: self.warm_fonts(i + 1, win))
+        except tk.TclError:
+            pass
 
     def use_example(self, text):
         self.close_help()
@@ -5081,7 +5136,7 @@ class Pet:
         top = tk.Frame(card, bg=bg)
         top.pack(fill="x", padx=12, pady=(10, 2))
         tk.Label(top, text="최근에 복사한 글", bg=bg, fg=text_fg, font=("Malgun Gothic", 11, "bold")).pack(side="left")
-        close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Malgun Gothic", 11), cursor="hand2")
+        close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Segoe UI Symbol", 11), cursor="hand2")
         close.pack(side="right")
         close.bind("<Button-1>", lambda e: self.close_help())
         tk.Label(card, text="누르면 다시 복사돼요. Ctrl+V로 붙여 넣으세요", bg=bg, fg=dim,
@@ -5130,6 +5185,9 @@ class Pet:
             return False
         if self.dress is not None or self.closet is not None or self.home is not None or self.trip is not None:
             return False
+        h = self.house
+        if h is not None and (not h.landed or getattr(h, "waking", False)):
+            return False  # the house is falling or everyone is coming out: every frame counts
         if self.sulk is not None or self.tag_target is not None or time.time() < self.flee_until:
             return False
         if self.ask_box is not None or getattr(self, "help_card", None) is not None or self.partying():
