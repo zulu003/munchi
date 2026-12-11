@@ -132,9 +132,9 @@
 
 그림 출처 (표정은 추가로 그림)
   CazBee 작품 (무료·수정 허용):
-  곰돌이 https://caz-bee.itch.io/little-bear   오리   https://caz-bee.itch.io/ducky
+  곰돌이 https://caz-bee.itch.io/little-bear
   개구리 https://caz-bee.itch.io/froggy        도넛   https://caz-bee.itch.io/donut
   버거   https://caz-bee.itch.io/burger
-  데빌   https://caz-bee.itch.io/double-devil-guys   식빵   https://caz-bee.itch.io/bread
-  펭귄   https://caz-bee.itch.io/cute-penguin-sprite-idle-run-attack
-  토끼·고양이·돼지·닭  CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요
+  식빵   https://caz-bee.itch.io/bread
+  토끼·고양이·돼지·닭·오리·펭귄·데빌
+         CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요
