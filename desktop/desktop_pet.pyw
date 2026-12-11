@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.17"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.18"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -342,6 +342,38 @@ MAKEUPS = [("아까는… 미안해", "나도 미안해!"), ("우리 화해할�
 # each skin's own little habit, done now and then when it stops for a moment
 QUIRKS = {"펭귄": "slide", "도넛": "roll", "데빌": "poke", "개구리": "leap", "오리": "waddle", "닭": "peck",
           "고양이": "loaf", "곰돌이": "sniff", "돼지": "oink", "토끼": "bunny_hop", "버거": "sauce", "식빵": "toast"}
+
+# each skin's nature: how fast it walks, how much it talks, what it likes to play, how long it stays cross...
+PERSONA = {
+    "곰돌이": {"name": "먹보 · 다정", "greedy": 1.5, "plays": ["boop", "chat"],
+            "says": ["배고프다… 꿀 없나?", "다들 밥은 먹었어?", "킁킁, 맛있는 냄새…"],
+            "pat": ["포근하다~", "꿀보다 좋아!"], "ate": ["꿀맛! 친구들도 줄걸 그랬나?", "배부르다~ 행복해"]},
+    "고양이": {"name": "새침 · 도도", "speed": 0.9, "talk": 0.8, "sulk": 1.6, "sorry": 0.5, "plays": ["nap", "nap"],
+            "says": ["흥, 관심 없어", "(꾹꾹이)", "귀찮아… 낮잠이나 잘래", "…뭘 봐?"],
+            "pat": ["…조금만 더 해도 돼", "흥, 기분 좋은 거 아니거든"]},
+    "펭귄": {"name": "느긋 · 순둥", "speed": 0.75, "talk": 0.8, "sulk": 0.4, "sorry": 0.9, "peace": True, "plays": ["nap", "chat"],
+           "says": ["느긋하게~ 천천히~", "오늘도 평화롭다", "(뒤뚱뒤뚱)"], "pat": ["음~ 좋다…", "스르르…"]},
+    "데빌": {"name": "장난꾸러기", "talk": 1.2, "sulk": 1.3, "sorry": 0.35, "plays": ["fight", "fight", "boop"],
+           "says": ["히히, 뭐 재밌는 거 없나?", "누구 놀릴까~", "장난치고 싶다!"], "pat": ["히히, 간지러워!", "나 착한 데빌이야~"]},
+    "토끼": {"name": "겁쟁이 · 애교", "cuddly": True, "lonely": 300, "plays": ["boop", "chat"],
+           "says": ["(두리번두리번)", "방금 무슨 소리 났어?!", "옆에 있어 줘…"], "pat": ["헤헤… 더 쓰다듬어 줘", "따뜻해서 안 무서워"],
+           "alone": ["혼자 있으니까 무서워…", "어디 갔어요…?", "(훌쩍) 놀아 줘…"]},
+    "오리": {"name": "해맑음", "speed": 1.1, "talk": 1.3, "eager": True, "plays": ["dance", "dance"],
+           "says": ["오늘 너무 좋다~!", "꽥꽥! 신난다!", "세상은 아름다워~"], "pat": ["꽥! 행복해~", "최고의 하루야!"]},
+    "닭": {"name": "수다쟁이", "talk": 1.8, "plays": ["chat", "chat", "chat"],
+          "says": ["있잖아 있잖아!", "그거 알아? 어제 말이야…", "꼬꼬댁! 내 말 좀 들어 봐", "근데 근데~"],
+          "pat": ["꼬꼬! 좋아좋아!", "더 해 줘 더!"]},
+    "개구리": {"name": "활발", "speed": 1.35, "plays": ["tag", "tag", "leap"],
+            "says": ["뛰고 싶다!!", "같이 술래잡기 할 사람?", "개굴! 심심해!"], "pat": ["개굴! 신난다!", "더 빨리 쓰다듬어 줘!"]},
+    "돼지": {"name": "먹보 · 잠꾸러기", "speed": 0.8, "greedy": 1.4, "sleepy_after_meal": True, "plays": ["nap", "nap"],
+           "says": ["꿀꿀… 졸려", "밥 먹고 낮잠 최고", "음냐음냐…"], "pat": ["꿀꿀… 졸려져…", "음냐…"]},
+    "도넛": {"name": "다정 · 중재자", "sulk": 0.5, "sorry": 0.9, "peace": True, "peacemaker": True, "plays": ["chat", "boop"],
+           "says": ["다들 사이좋게 지내~", "누구 힘든 친구 없어?", "내가 챙겨 줄게!"], "pat": ["너도 쓰다듬어 줄까?", "고마워 ♥"]},
+    "버거": {"name": "허세", "sulk": 1.2, "boast": True, "plays": ["dance", "chat"],
+           "says": ["내가 제일 멋지지?", "오늘도 완벽한 나", "치즈가 반짝반짝~"], "pat": ["역시 나 멋지지?", "치즈까지 쓰다듬어 줘~"]},
+    "식빵": {"name": "소심 · 순둥", "speed": 0.9, "talk": 0.6, "sulk": 0.8, "sorry": 0.8, "peace": True, "plays": ["boop"],
+           "says": ["…", "(수줍)", "나… 나도 끼워 줄래?"], "pat": ["(얼굴 빨개짐)", "고, 고마워…"]},
+}
 
 HEARTS = [10, 30, 70, 150]  # points for each heart of friendship
 
@@ -2000,6 +2032,8 @@ def parse_command(text):
     m = re.search(r"생일\D*?(\d{1,2})\s*월\s*(\d{1,2})\s*일", t)
     if m and 1 <= int(m.group(1)) <= 12 and 1 <= int(m.group(2)) <= 31:
         return "birthday", f"{int(m.group(1)):02d}-{int(m.group(2)):02d}"
+    if re.search(r"성격", t):
+        return "persona", None
     if re.match(r"^(친밀도|하트|우정|얼마나\s*친해|친한\s*정도)", t):
         return "hearts", None
     # D-day
@@ -2967,9 +3001,10 @@ class Pet:
             for i, w in enumerate(watchers):  # the rest look on, and one says something when it is over
                 later(600 + i * 400, lambda w=w: w.set_local("oops", len(lines) * 1.7))
             if watchers:
-                w = random.choice(watchers)
+                w = next((x for x in watchers if x.trait("peacemaker")), None) or random.choice(watchers)
                 later(len(lines) * 1700 + 2200, lambda: w.free() and (w.set_local("cry", 2.5), w.say(
-                    random.choice(["싸우지 마~", "얘들아 화해해…", "둘 다 진정해!"]), 2.5, force=True)))
+                    random.choice(["얘들아 싸우지 마~ 사이좋게 지내자!", "내가 화해시켜 줄게!"] if w.trait("peacemaker")
+                                  else ["싸우지 마~", "얘들아 화해해…", "둘 다 진정해!"]), 2.5, force=True)))
         elif kind == "jealous":
             self.end_play()
             self.set_local("cry", 2, "나도 쓰다듬어 줘!")
@@ -3515,6 +3550,9 @@ class Pet:
                 self.set_local("happy", 2.5, "원래대로~ 가벼워!")
             else:
                 self.say("지금 아무것도 안 입었어요~", 2)
+        elif action == "persona":
+            rows = [f"{p.skin_name[:-4]}: {p.trait('name')}" for p in self.group() if p.trait("name")]
+            self.say("\n".join(["성격"] + rows) if rows else "스킨을 입으면 성격이 생겨요~", 3 + 1.2 * len(rows), True)
         elif action == "hearts":
             self.show_hearts()
         elif action == "birthday":
@@ -3592,13 +3630,13 @@ class Pet:
         if pushed.state == "walk":
             pushed.state, pushed.platform, pushed.vy, pushed.vx = "fall", None, -7, away * 7
         pushed.set_local("oops", 1.2, "으앗!")
-        until = time.time() + random.uniform(35, 70)
-        for a, b in ((self, o), (o, self)):
-            a.sulk = {"with": b, "until": until, "said": time.time() + random.uniform(6, 10)}
+        base = random.uniform(35, 70)
+        for a, b in ((self, o), (o, self)):  # the touchy one stays cross longer; the other says sorry first
+            a.sulk = {"with": b, "until": time.time() + base * a.trait("sulk", 1), "said": time.time() + random.uniform(6, 10)}
         self.root.after(1300, lambda: (pusher.set_local("angry", 3, "흥!"), pushed.set_local("cry", 3, "치…")))
         self.root.after(2600, lambda: pushed.set_local("angry", 3, random.choice(["너랑 안 놀아!", "흥이다 흥!"])))
         leaver = pushed if pushed.friend_of else pusher if pusher.friend_of else None
-        if leaver is not None and random.random() < 0.3:  # now and then it is too much: off home in a huff
+        if leaver is not None and random.random() < min(0.6, 0.3 * leaver.trait("sulk", 1)):  # now and then it is too much: off home in a huff
             partner = pusher if leaver is pushed else pushed
             self.root.after(4300, lambda: leaver.storm_off(partner))
 
@@ -3615,7 +3653,7 @@ class Pet:
         self.root.after(1500, lambda: getattr(partner, "alive", True) and partner.set_local(
             "cry", 3.5, random.choice(["가… 가지 마!", "…내가 너무했나", "흥, 가라 가! …진짜 가?"])))
         skin = self.skin_name
-        if skin and random.random() < 0.6:  # often it cannot stay cross for long
+        if skin and random.random() < self.trait("sorry", 0.6):  # often it cannot stay cross for long
             main.root.after(int(random.uniform(120, 300) * 1000), lambda: main.sorry_visit(skin, partner))
 
     def walk_off(self, l, r):
@@ -4785,6 +4823,9 @@ class Pet:
             x_root, y_root = x, y
         self.on_menu(Spot())
 
+    def trait(self, key, default=None):
+        return PERSONA.get(self.skin_name[:-4] if self.skin_name else "", {}).get(key, default)
+
     def hearts(self):
         if not self.skin_name:
             return 0
@@ -4820,7 +4861,13 @@ class Pet:
 
     def pat(self):
         level = heart_level(self.hearts())
-        self.set_local("love", 2.5, random.choice(PAT_WORDS[level]))
+        if self.skin_name == "고양이.png" and level < 3 and random.random() < 0.35:  # not in the mood… or is it
+            self.set_local("meh", 2, "흥, 그만해…")
+            self.root.after(2200, lambda: self.set_local("love", 2, "…조금만 더 해도 돼"))
+        elif self.trait("pat") and random.random() < 0.5:
+            self.set_local("love", 2.5, random.choice(self.trait("pat")))
+        else:
+            self.set_local("love", 2.5, random.choice(PAT_WORDS[level]))
         if level >= 3 or self.outfit == "러블리":
             self.hop(-5)
         if self.outfit == "러블리" and time.time() - self.last_bond > 8:
@@ -4929,7 +4976,7 @@ class Pet:
         reach = self.W * 0.3 + item.size / 2
         if abs(d) > reach:
             self.dir = 1 if d > 0 else -1
-            self.x = max(l, min(r - self.W, self.x + self.dir * (5.0 if item.kind == "ball" else 3.6)))
+            self.x = max(l, min(r - self.W, self.x + self.dir * (5.0 if item.kind == "ball" else 3.6 * self.trait("greedy", 1))))
             if self.tick % 5 == 0:
                 self.step += 1
             return
@@ -4998,14 +5045,16 @@ class Pet:
             name = self.skin_name[:-4] if self.skin_name else ""
             weather = main.weather[0] if main.weather else None
             roll = random.random()
-            if heart_level(self.hearts()) >= 3 and roll < 0.15:
+            if (heart_level(self.hearts()) >= 3 or self.trait("cuddly")) and roll < 0.15:
                 kind = "nuzzle"
-            elif weather and roll < 0.35:
+            elif weather and roll < 0.3:
                 kind = "weather"
-            elif self.outfit and roll < 0.5:
+            elif self.outfit and roll < 0.42:
                 kind = "outfit"
             elif name in QUIRKS and roll < 0.6:
                 kind = QUIRKS[name]
+            elif self.trait("says") and roll < 0.8:
+                kind = "persona"
             else:
                 kind = random.choice(["sneeze", "dance", "confused", "yawn", "look"])
         if self.quirk(kind):
@@ -5219,7 +5268,12 @@ class Pet:
             if not self.is_food():
                 self.set_local("star", 2.5, random.choice(["킁킁… 어디서 맛있는 냄새가?", "하늘에서 간식이 떨어졌다!", "앗! 간식이다!"]))
             cheers = ["나도 먹을래!", "같이 먹자~", "우와 맛있겠다!"]
-        for i, p in enumerate(o for o in others if not o.is_food() or kind == "ball"):
+        keen = sorted((o for o in others if not o.is_food() or kind == "ball"), key=lambda o: not o.trait("eager"))
+        for i, p in enumerate(keen):
+            if p.trait("eager"):
+                self.root.after(400, lambda p=p: (p.set_local("party", 2.5), p.hop(-9),
+                                                  p.say("와아아 신난다~!!", 1.6, force=True)))
+                continue
             self.root.after(700 + 600 * i, lambda p=p: (p.set_local("star", 2), p.hop(-6),
                                                         p.say(random.choice(cheers), 1.6, force=True)))
 
@@ -5319,7 +5373,9 @@ class Pet:
                 later(1000, lambda: (self.set_local("love", 3, random.choice(["우리 커플룩이야~!", "똑같지? 헤헤"])), buddy.hop(-6)))
                 later(2300, lambda: buddy.set_local("love", 3, random.choice(["커플룩 최고!", "우리 쌍둥이 같아 ♥"])))
             else:
-                later(1100, lambda: self.say(random.choice(OUTFIT_SAY.get(key, ["어때요?"])), 2.2, force=True))
+                later(1100, lambda: self.say(random.choice(["어때? 내가 제일 멋지지?", "이 옷은 나를 위해 태어났어!"]
+                                                           if self.trait("boast") else OUTFIT_SAY.get(key, ["어때요?"])),
+                                             2.2, force=True))
                 watcher = next((o for o in self.group() if o is not self and o.state in ("walk", "rest") and o.dress is None), None)
                 if watcher is not None:
                     later(2300, lambda: (watcher.set_local("love", 2), watcher.say(
@@ -5441,6 +5497,17 @@ class Pet:
             self.set_local("sleepy", 4.5, random.choice(["노릇노릇 구워지는 중~", "따끈따끈…"]))
         elif kind == "outfit":
             self.outfit_act()
+        elif kind == "persona":
+            line = random.choice(self.trait("says"))
+            mood = {"고양이": "meh", "데빌": "mischief", "토끼": "confused", "돼지": "sleepy", "식빵": "meh",
+                    "닭": "happy", "오리": "star", "개구리": "star", "버거": "star"}.get(self.skin_name[:-4], "happy")
+            self.set_local(mood, 3, line)
+            if self.skin_name == "닭.png":  # it talks to whoever is near
+                near = [o for o in self.others() if o.free() and abs(o.x - self.x) < 300]
+                if near:
+                    o = random.choice(near)
+                    self.dir = 1 if o.x > self.x else -1
+                    self.root.after(1600, lambda: o.say(random.choice(["응응", "또 시작이다~", "그래서?"]), 1.4, force=True))
         elif kind == "nuzzle":
             mx, _ = cursor()
             self.dir = 1 if mx > self.x + self.W / 2 else -1
@@ -5760,18 +5827,21 @@ class Pet:
                     kinds = ["nap", "nap", "chat", "boop"]
                 else:
                     kinds = ["tag", "tag", "boop", "chat", "chat", "dance", "leap", "fight", "meetup"]
-                kind = random.choice(kinds)
                 a, b = random.sample(free, 2)
+                kinds += a.trait("plays", []) * 2  # what this one likes best
+                if a.trait("peace") and random.random() < 0.8:
+                    kinds = [k for k in kinds if k != "fight"] or ["chat"]
+                kind = random.choice(kinds)
                 if kind == "meetup":
                     self.start_meetup()
                 elif kind == "tag":
                     self.start_tag(a, b)
                 else:
                     self.start_play(kind, a)
-        if (self.friend_of is None and not self.dnd() and now - self.last_touch > 600 and now > self.next_lonely
+        if (self.friend_of is None and not self.dnd() and now - self.last_touch > self.trait("lonely", 600) and now > self.next_lonely
                 and self.state == "walk" and not self.goal and self.mood() == "idle" and not self.focus_until):
-            self.next_lonely = now + 600
-            self.set_local("cry", 4, random.choice(["심심해… 놀아줘", "나 여기 있어요…", "훌쩍…"]))
+            self.next_lonely = now + self.trait("lonely", 600)
+            self.set_local("cry", 4, random.choice(self.trait("alone") or ["심심해… 놀아줘", "나 여기 있어요…", "훌쩍…"]))
         if (self.pranks_on.get() and now > self.next_prank and self.state == "walk"
                 and not self.goal and not self.focus_until and not self.dnd() and self.mood() not in ("sleepy",)):
             self.next_prank = now + random.uniform(*PRANK_EVERY)
@@ -5824,7 +5894,11 @@ class Pet:
             self.stick_to_platform(floor)
             if now > self.state_until:
                 self.state = "walk"
-                self.set_local("happy", 2.5, random.choice(["꿀맛!", "배부르다~", "또 줘!", "맛있었어요!"]))
+                if self.trait("sleepy_after_meal"):
+                    self.set_local("sleepy", 6, random.choice(["배부르니까 졸려…", "꿀꿀… 음냐…"]))
+                    self.pause = max(self.pause, 200)
+                else:
+                    self.set_local("happy", 2.5, random.choice(self.trait("ate") or ["꿀맛!", "배부르다~", "또 줘!", "맛있었어요!"]))
         elif self.state == "walk":
             self.stick_to_platform(floor)
             if self.state != "walk":
@@ -5844,7 +5918,7 @@ class Pet:
             elif now < self.flee_until:
                 self.flee(now, l, r)
             else:
-                pace = PACE.get(self.mood(), 0)
+                pace = PACE.get(self.mood(), 0) * self.trait("speed", 1)
                 main = self.friend_of or self
                 if main.weather and main.weather[0] == "hot":
                     pace *= 0.7  # too hot to hurry
@@ -5869,7 +5943,7 @@ class Pet:
                         if (o.state == "walk" and o.play is None and abs((o.x + o.W / 2) - (self.x + self.W / 2))
                                 < (self.W + o.W) / 4 and self.tick % 10 == 0):
                             self.dir = 1 if self.x + self.W / 2 >= o.x + o.W / 2 else -1  # step apart
-                    if random.random() < 0.006:
+                    if random.random() < 0.006 * self.trait("talk", 1):
                         self.pause = random.randint(40, 120)
                         if random.random() < 0.45 and not self.dnd():
                             self.antic()
