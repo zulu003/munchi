@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.13"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.14"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1805,6 +1805,10 @@ def parse_command(text):
         return "weather_city", m.group(3)
     if re.match(r"^(오늘\s*|지금\s*|내일\s*)?날씨", t):
         return "weather", "tomorrow" if t.startswith("내일") else "today"
+    if re.search(r"(깜짝\s*)?이벤트\s*(꺼|끄|그만)", t):
+        return "surprises", False
+    if re.search(r"(깜짝\s*)?이벤트\s*(켜|다시)", t):
+        return "surprises", True
     # the wardrobe
     if re.match(r"^옷\s*장", t) or re.search(r"옷\s*(갈아\s*입|바꿔|골라)", t):
         return "closet", None
@@ -2122,7 +2126,8 @@ class Pet:
         self.friend_of = friend_of  # the main pet, when this one is its friend
         self.friends = []  # the friends, on the main pet (oldest first)
         self.skit_until = 0.0
-        self.dress, self.closet = None, None  # going to change clothes; the wardrobe out on the screen
+        self.dress, self.closet = None, None
+        self.next_surprise, self.last_surprise = time.time() + 300, time.time()  # going to change clothes; the wardrobe out on the screen
         self.slide_until, self.bob = 0.0, (0.0, 4, 0)  # a habit going on: sliding; bobbing (until, period, px)
         self.last_bond = 0.0
         self.root = tk.Tk() if master is None else tk.Toplevel(master)
@@ -2271,6 +2276,9 @@ class Pet:
         self.settings_menu.add_checkbutton(label="클립보드 기록 (복사한 글 10개 기억, 끄면 잊어요)", variable=self.clip_var,
                                            command=lambda: self.run_command("클립보드 기록 켜" if self.clip_var.get()
                                                                             else "클립보드 기록 꺼"))
+        self.surprise_var = tk.BooleanVar(value=load_settings().get("surprises", True))
+        self.settings_menu.add_checkbutton(label="깜짝 이벤트 (가끔 공·간식·옷장이 저절로 나타나요)", variable=self.surprise_var,
+                                           command=lambda: save_settings(surprises=self.surprise_var.get()))
         self.auto_update_var = tk.BooleanVar(value=load_settings().get("auto_update", True))
         self.settings_menu.add_checkbutton(label="자동 업데이트", variable=self.auto_update_var,
                                            command=lambda: save_settings(auto_update=self.auto_update_var.get()))
@@ -3312,6 +3320,11 @@ class Pet:
                 self.toggle_friend()
         elif action == "meetups":
             self.show_meetups()
+        elif action == "surprises":
+            save_settings(surprises=arg)
+            if hasattr(self, "surprise_var"):
+                self.surprise_var.set(arg)
+            self.say("깜짝 이벤트 켰어요! 가끔 뭔가 나타날 거예요~" if arg else "깜짝 이벤트 껐어요. 불러 줄 때만 나올게요", 3)
         elif action == "closet":
             self.summon_closet(arg)
         elif action == "undress":
@@ -4233,6 +4246,7 @@ class Pet:
         if self.tick % 30 == 0:
             self.check_away(now)
             self.check_event(now)
+            self.check_surprise(now)
             if self.city and now > self.next_weather:
                 self.next_weather = now + 30 * 60
                 name, lat, lon = self.city
@@ -4771,7 +4785,7 @@ class Pet:
             save_settings(outfits={k: v for k, v in worn.items() if v})
         self.last_drawn = None
 
-    def summon_closet(self, want=None):
+    def summon_closet(self, want=None, surprise=False):
         """The wardrobe drops in; everyone goes in one by one and comes out in something new."""
         if self.closet is not None and self.closet.alive:
             self.say("옷장 벌써 나와 있어요~", 2)
@@ -4793,9 +4807,12 @@ class Pet:
             p.dress = {"closet": c, "outfit": key, "until": now + 30 + 12 * len(line)}
             p.skit_until = now + 30 + 12 * len(line)
             p.play, p.goal = None, None
-        self.set_local("star", 2.5, random.choice(["옷장이다~!", "옷 갈아입을 시간!", "뭐 입지?"]))
+        self.set_local("star", 2.5, random.choice(["어? 옷장이 나타났다!", "어디서 옷장이 떨어졌지?", "앗, 옷장이다! 들어가 볼까?"]
+                                                  if surprise else ["옷장이다~!", "옷 갈아입을 시간!", "뭐 입지?"]))
         for i, p in enumerate(o for o in line if o is not self):
-            self.root.after(900 + 500 * i, lambda p=p: p.say(random.choice(["나도 나도!", "두근두근", "내 차례도 있지?"]), 1.6, force=True))
+            self.root.after(900 + 500 * i, lambda p=p: (p.set_local("star", 2), p.hop(-6),
+                                                        p.say(random.choice(["나도 나도!", "두근두근", "내 차례도 있지?",
+                                                                             "와아~ 옷 갈아입자!"]), 1.6, force=True)))
         if not line:
             self.say("스킨을 입어야 옷을 입을 수 있어요~", 3)
             self.root.after(3000, c.destroy)
@@ -4813,6 +4830,41 @@ class Pet:
         if c.landed and c.user is None and not any(p.dress for p in self.group()) and not getattr(c, "leaving", False):
             c.leaving = True
             self.root.after(1500, c.destroy)
+
+    def check_surprise(self, now):
+        """Now and then, by itself: a ball rolls in, something smells good, a wardrobe drops."""
+        if now < self.next_surprise:
+            return
+        self.next_surprise = now + 60
+        if not load_settings().get("surprises", True) or now - self.last_surprise < 600 or random.random() > 0.06:
+            return  # about once in 20 minutes while someone is around
+        hour = time.localtime(now).tm_hour
+        if (hour >= 23 or hour < 7 or self.dnd() or self.hidden_by or self.focus_until or idle_seconds() > 120
+                or self.items or self.closet is not None or self.partying()
+                or not all(p.free() for p in self.group()) or self.state != "walk"):
+            return
+        self.last_surprise = now
+        kinds = ["ball"] * 4 + ["snack"] * 3 + (["closet"] * 3 if self.skin else [])
+        self.surprise(random.choice(kinds))
+
+    def surprise(self, kind):
+        others = self.others()
+        if kind == "closet":
+            self.summon_closet(surprise=True)
+            return
+        if kind == "ball":
+            self.drop_item("ball", 45, self.poke_ball)
+            self.kicks = 0
+            self.set_local("star", 2.5, random.choice(["어? 공이 굴러왔다!", "누구 공이지? 같이 놀자!", "공이다~!!"]))
+            cheers = ["나도 할래!", "패스해 줘~!", "공놀이다~!"]
+        else:
+            self.drop_item(random.choice(["honey", "cookie", "apple"]), 30)
+            if not self.is_food():
+                self.set_local("star", 2.5, random.choice(["킁킁… 어디서 맛있는 냄새가?", "하늘에서 간식이 떨어졌다!", "앗! 간식이다!"]))
+            cheers = ["나도 먹을래!", "같이 먹자~", "우와 맛있겠다!"]
+        for i, p in enumerate(o for o in others if not o.is_food() or kind == "ball"):
+            self.root.after(700 + 600 * i, lambda p=p: (p.set_local("star", 2), p.hop(-6),
+                                                        p.say(random.choice(cheers), 1.6, force=True)))
 
     def run_dress(self, now, l, r):
         d = self.dress
