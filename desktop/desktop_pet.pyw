@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.29"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.30"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -2635,6 +2635,12 @@ def load_skin_set(name):
         if os.path.exists(path):
             skin["moods"][act] = load_skin(path, zoom)
             skin["acts"].append(act)
+    # a look of its own while resting in a mood (the cat sleeps curled up in a ball): {"sleepy": "curl"}
+    skin["poses"] = {}
+    for mood, pose in spec.get("poses", {}).items():
+        path = os.path.join(SKIN_DIR, f"{base}_{pose}.png")
+        if os.path.exists(path):
+            skin["poses"][mood] = load_skin(path, zoom)
     return skin
 
 
@@ -7101,8 +7107,12 @@ class Pet:
             acting = pic is not None and look in self.skin.get("acts", ())
             if acting:  # once through, then hold the last picture
                 fi = min(len(frames) - 1, int((time.time() - getattr(self, "act_t0", 0)) / 0.14))
+            posing = (not moving and not acting and self.state in ("walk", "rest")
+                      and look in self.skin.get("poses", {}))
+            if posing:
+                frames, fi = self.skin["poses"][look]["left" if flip else "right"], 0
             frame = frames[fi]
-            lift = [] if acting else (self.skin.get("lift") or [])
+            lift = [] if acting or posing else (self.skin.get("lift") or [])
             lift = lift[fi] * self.skin["zoom"] if fi < len(lift) else 0
             bounce = 0
             if len(frames) == 1 and self.state == "walk" and PACE.get(mood, 0):
@@ -7138,7 +7148,7 @@ class Pet:
             self.last_drawn = look_now
             self.canvas.delete("all")
             self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
-            if self.outfit:
+            if self.outfit and not posing:  # curled up: the clothes would float where the head was
                 z = self.skin["zoom"]
                 for layer, pair in enumerate(outfit_images(self.skin, self.outfit)):
                     if pair and (layer or not hat or hat[0] not in ("party", "umbrella")):
