@@ -1,10 +1,10 @@
 {
- "version": "1.0.31",
- "notes": "친구들마다 자는 모습이 달라졌어요 (곰돌이 벌러덩, 개구리 납작, 토끼 웅크리기, 닭·오리 날개에 얼굴 묻기…), 펭귄 배 미끄럼, 도넛 데굴데굴, 버거 뚜껑 들썩",
+ "version": "1.0.32",
+ "notes": "개구리가 옷을 입고 뛸 때 옷이 몸을 따라가요, 고양이는 떨어지거나 던져져도 사뿐히 착지, 토끼는 던지면 통통 튀어요",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "6ce95657d755988fc4d4e0603e24baea5f7f18ab6946ec041c06d32fb0d727f5",
-  "desktop/skins/개구리.json": "4d88eac71a56255054e0feaf3106ad5a9f6f6718efb06ce150b6fa2720fb45ac",
+  "desktop/desktop_pet.pyw": "6720791c766494490a1c61092ddbf697f93a09a7781c3a5f89185fab5a54eed3",
+  "desktop/skins/개구리.json": "192c99357aac594df21911c879632142dffd51adf250e51447b52d65727368dc",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
   "desktop/skins/개구리_bite.png": "1684609526faf901ba977a00afa4c4fe95bcd84a2e89a21442a9a51697008a9e",

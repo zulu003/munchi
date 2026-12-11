@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.31"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.32"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -2628,6 +2628,7 @@ def load_skin_set(name):
     # how far the head rises in each frame, in skin pixels (the devil on top hops off its friend):
     # hats and glasses go up with it
     skin["lift"] = [int(v) for v in spec.get("lift", [])]
+    skin["shift"] = [int(v) for v in spec.get("shift", [])]  # the same for the clothes on the body
     # moves of its own, played once through (the devil's pitchfork jab): name_poke.png
     skin["acts"] = []
     for act in spec.get("acts", []):
@@ -7044,6 +7045,18 @@ class Pet:
 
     def land(self, hwnd):
         cross = self.local_mood == "angry" and time.time() < self.local_until
+        name = self.skin_name[:-4] if self.skin_name else ""
+        if name == "토끼" and self.vy > 7:  # boing, boing, boing
+            self.vy *= -0.6
+            self.vx *= 0.8
+            if not cross and self.vy < -9:
+                self.set_local("happy", 1.5, random.choice(["보잉~", "통통!", "뿅!"]))
+            return
+        if name == "고양이" and self.vy > 14:  # always on its feet, light as anything
+            self.bob = (time.time() + 0.35, 4, SKIN_ZOOM)  # a little crouch to soak it up
+            if not cross:
+                self.set_local("happy", 1.8, random.choice(["사뿐~", "냥.", "착지 성공!", "고양이는 안 떨어져요"]))
+            self.vy = 1
         if self.vy > 14:
             self.vy *= -0.45
             self.vx *= 0.7
@@ -7127,6 +7140,8 @@ class Pet:
             frame = frames[fi]
             lift = [] if acting or posing else (self.skin.get("lift") or [])
             lift = lift[fi] * self.skin["zoom"] if fi < len(lift) else 0
+            shift = [] if acting or posing else (self.skin.get("shift") or [])
+            shift = shift[fi] * self.skin["zoom"] if fi < len(shift) else 0
             bounce = 0
             if len(frames) == 1 and self.state == "walk" and PACE.get(mood, 0):
                 bounce = -2 * SKIN_ZOOM if self.step % 2 else 0
@@ -7166,7 +7181,7 @@ class Pet:
                 z = self.skin["zoom"]
                 for layer, pair in enumerate(outfit_images(self.skin, self.outfit)):
                     if pair and (layer or not hat or hat[0] not in ("party", "umbrella")):
-                        self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z - (0 if layer else lift),
+                        self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z - (shift if layer else lift),
                                                  anchor="nw",
                                                  image=pair[1 if flip else 0])
             for x, y, w, h, color in marks:
