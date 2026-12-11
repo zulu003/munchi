@@ -1,9 +1,9 @@
 {
- "version": "1.0.32",
- "notes": "개구리가 옷을 입고 뛸 때 옷이 몸을 따라가요, 고양이는 떨어지거나 던져져도 사뿐히 착지, 토끼는 던지면 통통 튀어요",
+ "version": "1.0.33",
+ "notes": "스킨·친구 목록에 잠자는 모습 같은 동작 그림이 스킨처럼 섞여 나오던 문제를 고쳤어요",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "6720791c766494490a1c61092ddbf697f93a09a7781c3a5f89185fab5a54eed3",
+  "desktop/desktop_pet.pyw": "8d96d866a328bb03686f28dff8052352e3bb1d150ede0c03c44732fb644648dd",
   "desktop/skins/개구리.json": "192c99357aac594df21911c879632142dffd51adf250e51447b52d65727368dc",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
