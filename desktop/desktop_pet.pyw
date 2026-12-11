@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.19"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.20"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1036,12 +1036,144 @@ def outfit_images(skin, key):
     return cache[key]
 
 
+HOUSE_COLORS = {'a': '#FFFFFF', 'o': '#4A2A17', 'R': '#E0605A', 'r': '#B8433F', 'S': '#F58C80', 'q': '#7E2A27', 'w': '#F7E6BE', 'v': '#E3C893', 'x': '#FFF6DE', 'd': '#A8683A', 'e': '#7A4524', 'f': '#C98850', 'k': '#F4C542', 'n': '#2C1C12', 'g': '#FFB85C', 'b': '#9FB8F0', 'c': '#6F8AD0', 'h': '#DCE7FF', 'y': '#FFE27A', 'Y': '#F2B53A', 'm': '#8A5A3A', 'M': '#6A4028', 's': '#DDE3EE', 'z': '#7F8FB8', 'G': '#7CC46A', 'j': '#4E9443'}
+HOUSE_ART = {
+    'closed': [
+        '....................................',
+        '....................................',
+        '....................................',
+        '...........................ss.......',
+        '..........................s.........',
+        '................aaaa......s.........',
+        '..............aaqqqqa....s..........',
+        '.............aqqSrrqqa.aaaaaa.......',
+        '............aqqSSRrrqqaooooooa......',
+        '...........aqqSSRRRrrqqommmMoa......',
+        '..........aqqSSRRRrRrrqqmmmMoa......',
+        '........aaqqSSRRRRRRRrrqqmmMoa......',
+        '.......aqqSSRRRRRRRRRRRrrqqMoa......',
+        '......aqqSSrRRRrRRRrRRRrrrqqoa......',
+        '.....aqqSSRRRRRRRRRRRRRRRrrqqa......',
+        '....aqqSSRRRRRRRRRRRRRRRRRrrqqa.....',
+        '..aaqqRRrRRRrRRRrRRRrRRRrRRrrqqaa...',
+        '.aqqrrrrrrrrrrrrrrrrrrrrrrrrrrrqqa..',
+        'aqqrrrrrrrrrrrrrrrrrrrrrrrrrrrrrqqa.',
+        'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa',
+        'aaaaaaoxwwwwwwwwwwwwwwwwwwwvvoaaaaa.',
+        '.....aoxwwwwwwwwwwwwwwwwwwwvvoa.....',
+        '.....aoxwwwwwwwwwwwwwwwwwwwvvoa.....',
+        '.....aoxwwwwwwwwwwwwwwwwwwwvvoa.....',
+        '.....aoxooooowwwwwwwwwwooooovoa.....',
+        '.....aoxohcbowwweeeeewwohcbovoa.....',
+        '.....aoxocccowwefdddeewocccovoa.....',
+        '.....aoxobcbowwefdddeewobcbovoa.....',
+        '.....aoxooooowweeeeeeewooooovoa.....',
+        '.....aoxwwwwwwwefdddeewwwwwvvoa.....',
+        '.....aoxwwwwwwwefddkeewwwwwvvoa.....',
+        '.....aoxwwwwwwwefdddeewwwwwvvoa.....',
+        '.....aowwwwwwwweeeeeeewwwwwvvoa.....',
+        '.....aovvvvvvvvefdddeevvvvvvvoa.....',
+        '.....aovvvvvvvvefdddeevvvvvvvoa.....',
+        '....aaooooooooooooooooooooooooaa....',
+        '...aGGjGGjGGjGGjGGjGGjGGjGGjGGjGa...',
+        '...ajjjjjjjjjjjjjjjjjjjjjjjjjjjja...',
+        '....aaaaaaaaaaaaaaaaaaaaaaaaaaaa....',
+        '....................................',
+    ],
+    'open': [
+        '....................................',
+        '....................................',
+        '....................................',
+        '...........................ss.......',
+        '..........................s.........',
+        '................aaaa......s.........',
+        '..............aaqqqqa....s..........',
+        '.............aqqSrrqqa.aaaaaa.......',
+        '............aqqSSRrrqqaooooooa......',
+        '...........aqqSSRRRrrqqommmMoa......',
+        '..........aqqSSRRRrRrrqqmmmMoa......',
+        '........aaqqSSRRRRRRRrrqqmmMoa......',
+        '.......aqqSSRRRRRRRRRRRrrqqMoa......',
+        '......aqqSSrRRRrRRRrRRRrrrqqoa......',
+        '.....aqqSSRRRRRRRRRRRRRRRrrqqa......',
+        '....aqqSSRRRRRRRRRRRRRRRRRrrqqa.....',
+        '..aaqqRRrRRRrRRRrRRRrRRRrRRrrqqaa...',
+        '.aqqrrrrrrrrrrrrrrrrrrrrrrrrrrrqqa..',
+        'aqqrrrrrrrrrrrrrrrrrrrrrrrrrrrrrqqa.',
+        'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa',
+        'aaaaaaoxwwwwwwwwwwwwwwwwwwwvvoaaaaa.',
+        '.....aoxwwwwwwwwwwwwwwwwwwwvvoa.....',
+        '.....aoxwwwwwwwwwwwwwwwwwwwvvoa.....',
+        '.....aoxwwwwwwwwwwwwwwwwwwwvvoa.....',
+        '.....aoxooooowwwwwwwwwwooooovoa.....',
+        '.....aoxohcbowwwooooowwohcbovoa.....',
+        '.....aoxocccowwonnnnnowocccovoa.....',
+        '.....aoxobcbowwonnnnnowobcbovoa.....',
+        '.....aoxooooowwonnnnnowooooovoa.....',
+        '.....aoxwwwwwwwonnnnnowwwwwvvoa.....',
+        '.....aoxwwwwwwwonnnnnowwwwwvvoa.....',
+        '.....aoxwwwwwwwogggggowwwwwvvoa.....',
+        '.....aowwwwwwwwogggggowwwwwvvoa.....',
+        '.....aovvvvvvvvogggggovvvvvvvoa.....',
+        '.....aovvvvvvvvogggggovvvvvvvoa.....',
+        '....aaooooooooooooooooooooooooaa....',
+        '...aGGjGGjGGjGGjGGjGGjGGjGGjGGjGa...',
+        '...ajjjjjjjjjjjjjjjjjjjjjjjjjjjja...',
+        '....aaaaaaaaaaaaaaaaaaaaaaaaaaaa....',
+        '....................................',
+    ],
+    'sleep': [
+        '.............................aaaa...',
+        '............................azzzza..',
+        '.............................aaza...',
+        '.........................aaa.azaa...',
+        '........................azzzazzzza..',
+        '................aaaa.....aza.aaaa...',
+        '..............aaqqqqa...azzza.......',
+        '.............aqqSrrqqa.aaaaaa.......',
+        '............aqqSSRrrqqaooooooa......',
+        '...........aqqSSRRRrrqqommmMoa......',
+        '..........aqqSSRRRrRrrqqmmmMoa......',
+        '........aaqqSSRRRRRRRrrqqmmMoa......',
+        '.......aqqSSRRRRRRRRRRRrrqqMoa......',
+        '......aqqSSrRRRrRRRrRRRrrrqqoa......',
+        '.....aqqSSRRRRRRRRRRRRRRRrrqqa......',
+        '....aqqSSRRRRRRRRRRRRRRRRRrrqqa.....',
+        '..aaqqRRrRRRrRRRrRRRrRRRrRRrrqqaa...',
+        '.aqqrrrrrrrrrrrrrrrrrrrrrrrrrrrqqa..',
+        'aqqrrrrrrrrrrrrrrrrrrrrrrrrrrrrrqqa.',
+        'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa',
+        'aaaaaaoxwwwwwwwwwwwwwwwwwwwvvoaaaaa.',
+        '.....aoxwwwwwwwwwwwwwwwwwwwvvoa.....',
+        '.....aoxwwwwwwwwwwwwwwwwwwwvvoa.....',
+        '.....aoxwwwwwwwwwwwwwwwwwwwvvoa.....',
+        '.....aoxooooowwwwwwwwwwooooovoa.....',
+        '.....aoxoyYyowwweeeeewwoyYyovoa.....',
+        '.....aoxoYYYowwefdddeewoYYYovoa.....',
+        '.....aoxoyYyowwefdddeewoyYyovoa.....',
+        '.....aoxooooowweeeeeeewooooovoa.....',
+        '.....aoxwwwwwwwefdddeewwwwwvvoa.....',
+        '.....aoxwwwwwwwefddkeewwwwwvvoa.....',
+        '.....aoxwwwwwwwefdddeewwwwwvvoa.....',
+        '.....aowwwwwwwweeeeeeewwwwwvvoa.....',
+        '.....aovvvvvvvvefdddeevvvvvvvoa.....',
+        '.....aovvvvvvvvefdddeevvvvvvvoa.....',
+        '....aaooooooooooooooooooooooooaa....',
+        '...aGGjGGjGGjGGjGGjGGjGGjGGjGGjGa...',
+        '...ajjjjjjjjjjjjjjjjjjjjjjjjjjjja...',
+        '....aaaaaaaaaaaaaaaaaaaaaaaaaaaa....',
+        '....................................',
+    ],
+}
+
+
 class Closet:
     """The wardrobe: falls from the top of the screen, opens, shakes while someone changes inside."""
     Z = 3
+    ART, COLORS = CLOSET_ART, CLOSET_COLORS
 
     def __init__(self, root, x, y):
-        self.w, self.h = len(CLOSET_ART["closed"][0]) * self.Z, len(CLOSET_ART["closed"]) * self.Z
+        self.w, self.h = len(self.ART["closed"][0]) * self.Z, len(self.ART["closed"]) * self.Z
         self.win = tk.Toplevel(root)
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
@@ -1061,14 +1193,14 @@ class Closet:
         self.look = look
         self.canvas.delete("all")
         z = self.Z
-        for j, row in enumerate(CLOSET_ART[look]):
+        for j, row in enumerate(self.ART[look]):
             i = 0
             while i < len(row):  # one rectangle for each run of a colour
                 k = i
                 while k < len(row) and row[k] == row[i]:
                     k += 1
-                if row[i] in CLOSET_COLORS:
-                    self.canvas.create_rectangle(i * z, j * z, k * z, (j + 1) * z, fill=CLOSET_COLORS[row[i]], width=0)
+                if row[i] in self.COLORS:
+                    self.canvas.create_rectangle(i * z, j * z, k * z, (j + 1) * z, fill=self.COLORS[row[i]], width=0)
                 i = k
 
     def step(self, l, t, r, b):
@@ -1094,6 +1226,47 @@ class Closet:
         if self.alive:
             self.alive = False
             self.win.destroy()
+
+
+class House(Closet):
+    """뭉치 집: everyone goes in to sleep; the windows light up and little z's float out."""
+    ART, COLORS = HOUSE_ART, HOUSE_COLORS
+
+
+# little things brought back from a walk
+GIFTS = ["🌰 도토리", "🐚 조개껍데기", "🍀 네잎클로버", "🌸 꽃 한 송이", "💎 반짝이는 돌", "🍂 예쁜 낙엽",
+         "⭐ 별 모양 돌", "🍄 버섯", "🎈 풍선", "🪶 깃털"]
+GIFTS_SEASON = {"winter": ["❄ 눈송이", "⛄ 작은 눈사람"], "spring": ["🌷 튤립", "🌸 벚꽃잎"],
+                "summer": ["🐚 소라껍데기", "🍉 수박 한 조각"], "autumn": ["🍁 단풍잎", "🌰 밤"]}
+GIFTS_SKIN = {"곰돌이": ["🍯 꿀단지"], "고양이": ["🧶 털실 뭉치", "🐟 멸치"], "펭귄": ["🐟 생선", "🧊 얼음 조각"],
+              "데빌": ["🐛 장난감 벌레"], "토끼": ["🥕 당근"], "오리": ["🪨 동글동글 조약돌", "🍞 빵 부스러기"],
+              "닭": ["🌾 모이 한 줌", "🥚 달걀"], "개구리": ["🍃 연잎", "🍬 젤리"], "돼지": ["🍠 고구마", "🌰 도토리"],
+              "도넛": ["✨ 스프링클"], "버거": ["🍟 감자튀김"], "식빵": ["🍓 딸기잼"]}
+
+
+def gift_for(skin, now=None):
+    name = skin[:-4] if skin else ""
+    pool = list(GIFTS)
+    month = time.localtime(now).tm_mon
+    season = {12: "winter", 1: "winter", 2: "winter", 3: "spring", 4: "spring", 5: "spring",
+              6: "summer", 7: "summer", 8: "summer"}.get(month, "autumn")
+    pool += GIFTS_SEASON[season] * 2 + GIFTS_SKIN.get(name, []) * 3
+    return random.choice(pool)
+
+
+# two friends who play a lot become best friends; two who fight a lot become rivals
+def pair_key(a, b):
+    return "|".join(sorted((a, b)))
+
+
+def pair_status(fun, fight):
+    if fun >= 12 and fun >= fight * 3:
+        return "단짝"
+    if fight >= 5 and fight * 2 >= fun:
+        return "라이벌"
+    if fun + fight >= 4:
+        return "친구"
+    return "아직 서먹"
 
 
 FOOD_SKINS = {"도넛", "버거", "식빵"}  # they see a snack as one of their own
@@ -1731,7 +1904,8 @@ HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank t
     ("찾기 · 열기 · 계산", "#C9A7F0", ["검색 ○○", "유튜브 ○○", "다운로드 열어", "바로가기 ○○ C:\\폴더", "3*45+12"]),
     ("클로드", "#E8A87C", ["클로드 열어", "클로드한테 ○○ 물어봐"]),
     ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와", "친밀도",
-              "내 생일은 ○○월 ○○일", "옷장", "리본 입어", "옷 벗어"]),
+              "내 생일은 ○○월 ○○일", "옷장", "리본 입어", "옷 벗어", "뭉치 집", "일어나", "선물 상자",
+              "단짝 누구야?", "내 이름은 ○○", "나 ○○ 좋아해"]),
     ("뭉치", "#B8B0A8", ["방해금지 1시간", "30분 숨어", "나와", "스킨 고양이", "설정 내보내기", "업데이트"]),
 ]
 HELP_TEXT = ("이렇게 말해 보세요\n"
@@ -2482,6 +2656,8 @@ def skin_files():
 class Pet:
     outfit = None  # the clothes it has on, a key of OUTFITS
     talk_until = 0.0  # while they answer you, nobody chatters over it
+    house = home = trip = None
+    memo = {}
     exit_dir = 0  # stomping off home in a huff: which way
     def __init__(self, master=None, friend_of=None, skin=None):
         self.W, self.H, self.FOOT = DEFAULT_SIZE
@@ -2489,6 +2665,9 @@ class Pet:
         self.friends = []  # the friends, on the main pet (oldest first)
         self.skit_until = 0.0
         self.dress, self.closet = None, None
+        self.house, self.home, self.trip = None, None, None  # 뭉치 집 on screen; going home to sleep; out for a walk
+        self.next_gift, self.last_gift = time.time() + 600, time.time()
+        self.memo = load_settings().get("memo", {})
         self.next_surprise, self.last_surprise = time.time() + 300, time.time()  # going to change clothes; the wardrobe out on the screen
         self.slide_until, self.bob = 0.0, (0.0, 4, 0)  # a habit going on: sliding; bobbing (until, period, px)
         self.last_bond = 0.0
@@ -2641,6 +2820,9 @@ class Pet:
         self.surprise_var = tk.BooleanVar(value=load_settings().get("surprises", True))
         self.settings_menu.add_checkbutton(label="깜짝 이벤트 (가끔 공·간식·옷장이 저절로 나타나요)", variable=self.surprise_var,
                                            command=lambda: save_settings(surprises=self.surprise_var.get()))
+        self.house_var = tk.BooleanVar(value=load_settings().get("house_night", True))
+        self.settings_menu.add_checkbutton(label="밤에는 뭉치 집에서 자기 (오래 자리를 비우면)", variable=self.house_var,
+                                           command=lambda: save_settings(house_night=self.house_var.get()))
         self.auto_update_var = tk.BooleanVar(value=load_settings().get("auto_update", True))
         self.settings_menu.add_checkbutton(label="자동 업데이트", variable=self.auto_update_var,
                                            command=lambda: save_settings(auto_update=self.auto_update_var.get()))
@@ -2653,6 +2835,8 @@ class Pet:
         self.menu.add_command(label="간식 주기", command=self.snack)
         self.menu.add_command(label="공 던져주기", command=self.play_ball)
         self.menu.add_command(label="옷장 부르기", command=self.summon_closet)
+        self.menu.add_command(label="뭉치 집 부르기", command=lambda: self.summon_house(night=False))
+        self.menu.add_command(label="선물 상자", command=self.show_gifts)
         self.menu.add_command(label="춤춰!", command=lambda: self.antic("dance"))
         self.menu.add_command(label="쓰다듬기", command=self.pat)
         self.menu.add_command(label="따라와!", command=self.follow)
@@ -2920,22 +3104,29 @@ class Pet:
     # ----- playing together -----
 
     def free(self):
+        if self.home is not None or self.trip is not None:
+            return False
+        return self.free_()
+
+    def free_(self):
         return (getattr(self, "alive", True) and self.state in ("walk", "rest") and not self.goal and self.play is None
                 and self.dress is None and not self.exit_dir
                 and self.sulk is None and self.skit_until <= time.time()
                 and self.tag_target is None and time.time() >= self.flee_until)
 
-    def start_play(self, kind, asked_by=None):
+    def start_play(self, kind, asked_by=None, partner=None):
         """Start a game with the friend. asked_by: the pet whose menu asked (it talks first)."""
         main = self.friend_of or self
         everyone = main.group()
         if len(everyone) < 2:
             return False
         if asked_by is not None:
-            main.last_asked = time.time()
+            if partner is None:
+                main.last_asked = time.time()
             a = asked_by
             rest = [p for p in everyone if p is not a]
-            b = next((p for p in sorted(rest, key=lambda p: random.random()) if p.free()), rest[0])
+            b = partner if partner in rest else next(
+                (p for p in sorted(rest, key=lambda p: random.random()) if p.free()), rest[0])
             for p in (a, b):  # the person asked: drop what they were doing
                 if p.state == "walk":
                     p.goal, p.tag_target, p.flee_until, p.play = None, None, 0.0, None
@@ -2948,6 +3139,7 @@ class Pet:
             if asked_by is not None:
                 asked_by.say("지금은 바빠요~", 1.5)
             return False
+        main.note_pair(a, b, kind)
         if kind == "tag":
             self.start_tag(a, b)
             return True
@@ -2990,7 +3182,7 @@ class Pet:
         start = 3500
         for i, (text, mood) in enumerate(lines):
             who_says = cast[i % len(cast)]
-            later(start + i * 1800, lambda w=who_says, t=text, m=mood: w.set_local(m, 2.4, t))
+            later(start + i * 1800, lambda w=who_says, t=text, m=mood: getattr(w, "alive", True) and w.set_local(m, 2.4, t))
         for p in cast:  # stand still for the show
             later(start - 200, lambda p=p: setattr(p, "pause", int((len(lines) * 1.8 + 1) * 1000 / FRAME_MS)))
         end = start + len(lines) * 1800
@@ -3494,6 +3686,20 @@ class Pet:
     def run_command(self, text):
         """Do what was asked. Returns the action, for tests."""
         self.last_asked = time.time()
+        if self.remember(text):
+            return "memo"
+        if re.search(r"사이\s*(어때|어떄|는\s*어|가\s*어|좋아\?|좋니)|단짝|라이벌|누구랑\s*(제일\s*)?친해", text):
+            self.show_pairs(text)
+            return "pairs"
+        if re.search(r"선물\s*(상자|함|보여|모음|뭐\s*받)|받은\s*선물", text):
+            self.show_gifts()
+            return "gifts"
+        if re.search(r"(뭉치\s*)?집\s*(불러|소환|나와|가자|가서|들어가)|^집$|^뭉치\s*집|자러\s*가|들어가서\s*자", text.strip()):
+            self.summon_house(night=False)
+            return "house"
+        if self.house is not None and re.search(r"일어나|기상|나와|아침이야|깨어", text):
+            self.wake_house()
+            return "wake"
         if self.small_talk(text):
             return "talk"
         action, arg = parse_command(text)
@@ -3743,7 +3949,11 @@ class Pet:
         elif action == "follow":
             self.follow()
         elif action == "sleep":
-            self.set_local("sleepy", 20, "쿨쿨…")
+            hour = time.localtime().tm_hour
+            if (hour >= 21 or hour < 6) and self.house is None and load_settings().get("house_night", True):
+                self.summon_house(night=True, line="잘 자요~ 다 같이 집에 들어갈게요")
+            else:
+                self.set_local("sleepy", 20, "쿨쿨…")
         elif action == "give_back":
             self.give_back()
         elif action == "prank":
@@ -3794,6 +4004,9 @@ class Pet:
                     return
                 mood, line = talk_line(p, topic, used)
                 used.add(line)
+                nm = main.memo.get("name")
+                if nm and topic in ("home", "morning", "night", "missed", "love", "tired") and random.random() < 0.5:
+                    line = f"{nm}{josa(nm, '아', '야')}! " + line
                 p.last_asked = time.time()
                 p.set_local(mood, 3)
                 p.say(line, 3, force=True)
@@ -3810,6 +4023,385 @@ class Pet:
             for p in who:
                 p.last_bond = 0
         return True
+
+    # ----- remembering you -----
+
+    def remember(self, text):
+        """'내 이름은 ○○', '나 ○○ 좋아해', '나 ○○ 싫어해', '내 이름 뭐야?', '기억 지워'."""
+        t = text.strip()
+        main = self.friend_of or self
+        memo = dict(main.memo)
+
+        def keep():
+            main.memo = memo
+            save_settings(memo=memo)
+        m = (re.match(r"^내\s*이름\s*은\s*(.+?)\s*(?:이야|야|이에요|예요|에요|입니다|이다|라고\s*해)?[.!~ ]*$", t)
+             or re.match(r"^(?:나를|날|나)\s*(.+?)\s*(?:이)?라고\s*불러(?:\s*줘)?[.!~ ]*$", t))
+        if m and 0 < len(m.group(1)) <= 10:
+            memo["name"] = nm = m.group(1)
+            keep()
+            self.set_local("love", 3, f"{nm}! 이제 그렇게 부를게요~")
+            for i, o in enumerate(o for o in main.group() if o is not self and o.free()):
+                self.root.after(1500 + 1200 * i, lambda o=o: o.say(f"{nm}{josa(nm, '아', '야')} 안녕~!", 1.6, force=True))
+            return True
+        m = re.match(r"^(?:나|난|나는|내가)\s+(.+?)\s*(?:진짜|완전|엄청|제일|정말|너무)?\s*"
+                     r"(좋아해|좋아|좋아한다|좋아함|싫어해|싫어|싫어한다|싫어함)[.!~ ]*$", t)
+        if m:
+            item = re.sub(r"\s*(진짜|완전|엄청|제일|정말|너무)$", "", m.group(1)).strip()
+            item = re.sub(r"(을|를|가)$", "", item).strip()
+            if item and len(item) <= 15 and item not in ("너", "너네", "너희", "뭉치", "널", "니", "다", "그거", "네가", "니가"):
+                like = m.group(2).startswith("좋")
+                key, other = ("likes", "dislikes") if like else ("dislikes", "likes")
+                memo[key] = [x for x in memo.get(key, []) if x != item][-9:] + [item]
+                memo[other] = [x for x in memo.get(other, []) if x != item]
+                keep()
+                if like:
+                    self.set_local("love", 3, random.choice([f"{item}{josa(item, '을', '를')} 좋아하는구나! 기억할게요",
+                                                              f"오~ {item}! 꼭 기억해 둘게요", f"저도 {item} 좋아해 볼래요!"]))
+                else:
+                    self.set_local("angry", 3, random.choice([f"{item}{josa(item, '은', '는')} 싫구나… 기억할게요",
+                                                               f"{item}{josa(item, '은', '는')} 제가 멀리 쫓아 줄게요!"]))
+                return True
+        if re.search(r"내\s*이름\s*(이\s*)?(뭐|알아|기억)", t):
+            nm = memo.get("name")
+            if nm:
+                self.set_local("happy", 3, f"{nm}{josa(nm, '이잖아요', '잖아요')}! 헤헤")
+            else:
+                self.set_local("confused", 3, "아직 몰라요… '내 이름은 ○○'라고 알려 줄래요?")
+            return True
+        if re.search(r"(내가|나)\s*(뭐|뭘)\s*좋아하는지|내가\s*좋아하는\s*(거|것)|나에\s*대해\s*(뭐|알아|기억)", t):
+            likes, dislikes = memo.get("likes", []), memo.get("dislikes", [])
+            if not likes and not dislikes:
+                self.set_local("confused", 3, "아직 잘 몰라요… '나 ○○ 좋아해'라고 알려 줘요!")
+            else:
+                rows = []
+                if memo.get("name"):
+                    rows.append(f"이름: {memo['name']}")
+                if likes:
+                    rows.append("좋아하는 것: " + ", ".join(likes))
+                if dislikes:
+                    rows.append("싫어하는 것: " + ", ".join(dislikes))
+                self.say("다 기억하고 있어요!\n" + "\n".join(rows), 4 + len(rows), True)
+            return True
+        if re.search(r"^(기억\s*(다\s*)?지워|다\s*잊어|나에\s*대한\s*거\s*(다\s*)?잊어|기억\s*초기화)", t):
+            main.memo = {}
+            save_settings(memo={})
+            self.set_local("confused", 3, "다 잊었어요… 우리 처음 보는 사이인가요?")
+            return True
+        return False
+
+    def check_late(self, now):
+        """Up past one in the morning: they notice, and say so the next day."""
+        lt = time.localtime(now)
+        today = time.strftime("%Y-%m-%d", lt)
+        st = load_settings()
+        if 1 <= lt.tm_hour < 5 and idle_seconds() < 120 and st.get("late_night") != today:
+            save_settings(late_night=today)
+            if not self.dnd() and self.free():
+                self.set_local("sleepy", 3, random.choice(["벌써 새벽이에요… 졸려요", "아직 안 자요? 하암…"]))
+        elif (8 <= lt.tm_hour < 15 and st.get("late_night") == today and st.get("late_told") != today
+              and idle_seconds() < 60 and not self.dnd() and self.free() and self.state == "walk"):
+            save_settings(late_told=today)
+            nm = self.memo.get("name")
+            self.set_local("cry", 3.5, (f"{nm}{josa(nm, '아', '야')}, " if nm else "")
+                           + random.choice(["어제 늦게 잤지? 오늘은 일찍 자요~", "새벽까지 안 자더니… 피곤하죠?"]))
+            o = next((o for o in self.friends if o.free()), None)
+            if o is not None:
+                self.root.after(1800, lambda: o.say(random.choice(["맞아, 나도 봤어!", "오늘은 꼭 일찍 자!"]), 1.8, force=True))
+
+    # ----- best friends and rivals -----
+
+    def note_pair(self, a, b, kind):
+        if not (a.skin_name and b.skin_name) or a.skin_name == b.skin_name:
+            return
+        an, bn = a.skin_name[:-4], b.skin_name[:-4]
+        st = load_settings()
+        pairs = dict(st.get("pairs", {}))
+        key = pair_key(an, bn)
+        fun, fight = pairs.get(key, [0, 0])
+        before = pair_status(fun, fight)
+        if kind == "fight":
+            fight += 1
+        else:
+            fun += 1
+        pairs[key] = [fun, fight]
+        after = pair_status(fun, fight)
+        told = st.get("pairs_told", [])
+        tag = key + ":" + after
+        if after != before and after in ("단짝", "라이벌") and tag not in told:
+            save_settings(pairs=pairs, pairs_told=told + [tag])
+
+            def tell():
+                if after == "단짝":
+                    for q in (a, b):
+                        if getattr(q, "alive", True):
+                            q.set_local("love", 3)
+                            q.hop(-8)
+                    self.say(f"✨ {an}{josa(an, '이랑', '랑')} {bn}{josa(bn, '이', '가')} 단짝이 됐어요!", 3, force=True)
+                else:
+                    for q in (a, b):
+                        if getattr(q, "alive", True):
+                            q.set_local("angry", 3)
+                    self.say(f"⚡ {an}{josa(an, '이랑', '랑')} {bn}{josa(bn, '은', '는')} 이제 라이벌이래요!", 3, force=True)
+            self.root.after(9000, tell)
+        else:
+            save_settings(pairs=pairs)
+
+    def pair_of(self, a, b):
+        if not (a.skin_name and b.skin_name):
+            return None
+        fun, fight = load_settings().get("pairs", {}).get(pair_key(a.skin_name[:-4], b.skin_name[:-4]), [0, 0])
+        return pair_status(fun, fight)
+
+    def pal(self, among=None):
+        """The best friend or rival on the screen now and free, if any: (pet, status)."""
+        if not self.skin_name:
+            return None
+        main = self.friend_of or self
+        pairs = load_settings().get("pairs", {})
+        found = []
+        for o in (among or main.group()):
+            if o is self or not o.skin_name or o.skin_name == self.skin_name or not getattr(o, "alive", True):
+                continue
+            st = pair_status(*pairs.get(pair_key(self.skin_name[:-4], o.skin_name[:-4]), [0, 0]))
+            if st in ("단짝", "라이벌") and o.free():
+                found.append((o, st))
+        found.sort(key=lambda x: x[1] != "단짝")
+        return found[0] if found else None
+
+    def show_pairs(self, text):
+        pairs = load_settings().get("pairs", {})
+        names = [n for n in PERSONA if n in text]
+        if len(names) >= 2:
+            a, b = names[:2]
+            fun, fight = pairs.get(pair_key(a, b), [0, 0])
+            st = pair_status(fun, fight)
+            note = {"단짝": "둘이 단짝이에요! ♥", "라이벌": "둘은 라이벌이에요! ⚡", "친구": "사이좋은 친구예요",
+                    "아직 서먹": "아직 서먹한 사이예요"}[st]
+            self.say(f"{a} & {b}: {note}\n같이 논 횟수 {fun}번 · 티격태격 {fight}번", 4, True)
+            return
+        main = self.friend_of or self
+        here = [q.skin_name[:-4] for q in main.group() if q.skin_name]
+        rows = []
+        for key, (fun, fight) in sorted(pairs.items(), key=lambda kv: -kv[1][0]):
+            a, b = key.split("|")
+            st = pair_status(fun, fight)
+            if st in ("단짝", "라이벌") or (a in here and b in here):
+                rows.append(f"{'♥' if st == '단짝' else '⚡' if st == '라이벌' else '·'} {a} & {b}: {st}")
+        if not rows:
+            self.say("아직 단짝도 라이벌도 없어요.\n친구들이 같이 많이 놀면 생겨요!", 3.5, True)
+        else:
+            self.say("친구들 사이\n" + "\n".join(rows[:7]), 3 + 1.2 * min(7, len(rows)), True)
+
+    # ----- little walks, little presents -----
+
+    def check_gift(self, now):
+        if now < self.next_gift:
+            return
+        self.next_gift = now + 60
+        if now - self.last_gift < 900 or random.random() > 0.05:
+            return  # about once in 20 minutes
+        hour = time.localtime(now).tm_hour
+        if (hour >= 23 or hour < 7 or self.dnd() or self.hidden_by or idle_seconds() > 120 or self.items
+                or self.closet is not None or self.house is not None or self.partying() or self.focus_until):
+            return
+        who = [q for q in self.friends if q.free() and q.state == "walk" and q.platform is None]
+        if not who or random.random() < 0.3:
+            who = [self] if self.free() and self.state == "walk" and self.platform is None else who
+        if not who:
+            return
+        self.last_gift = now
+        random.choice(who).go_walkies()
+
+    def go_walkies(self):
+        l, t, r, b = self.where()
+        d = -1 if self.x + self.W / 2 < (l + r) / 2 else 1
+        self.trip = {"phase": "out", "dir": d}
+        self.pause = 0
+        self.set_local("happy", 2.5, random.choice(["잠깐 산책 다녀올게!", "어디 뭐 없나~", "금방 올게!", "탐험하러 간다!"]))
+
+    def run_trip(self, now, l, r):
+        tr = self.trip
+        self.dir = tr["dir"] if tr["phase"] == "out" else -tr["dir"]
+        self.x += self.dir * 3.0
+        if self.tick % 5 == 0:
+            self.step += 1
+        if tr["phase"] == "out":
+            if self.x <= l or self.x >= r - self.W:
+                self.state = "trip"
+                user32.ShowWindow(self.frame_hwnd(), 0)
+                self.root.after(int(random.uniform(20, 45) * 1000), self.trip_back)
+        else:
+            tr["walked"] = tr.get("walked", 0) + 3.0
+            if tr["walked"] >= 140 or not l < self.x < r - self.W:
+                self.trip = None
+                self.present_gift()
+
+    def trip_back(self):
+        if not getattr(self, "alive", True) or self.trip is None or self.state != "trip":
+            return
+        l, t, r, b = self.where()
+        self.x = l if self.trip["dir"] < 0 else r - self.W
+        self.state, self.platform, self.vy, self.vx = "walk", None, 0, 0
+        self.trip["phase"] = "in"
+        self.win_at = None
+        if not self.hidden_by:
+            user32.ShowWindow(self.frame_hwnd(), 4)
+            self.root.attributes("-topmost", True)
+
+    def present_gift(self):
+        g = gift_for(self.skin_name)
+        box = dict(load_settings().get("gifts", {}))
+        first = g not in box
+        box[g] = box.get(g, 0) + 1
+        save_settings(gifts=box)
+        main = self.friend_of or self
+        if main is not self:
+            self.dir = 1 if main.x > self.x else -1
+        self.hop(-8)
+        if "벌레" in g:
+            self.set_local("mischief", 3, f"선물이야! {g}… 히히, 속았지?")
+        else:
+            self.set_local("star", 3, random.choice([f"선물 가져왔어요! {g}", f"이거 주웠어! {g}", f"짠! {g} 줄게요"])
+                           + ("\n(처음 보는 거! 선물 상자에 넣었어요)" if first else ""))
+        others = [o for o in main.group() if o is not self and o.free()][:2]
+        for i, o in enumerate(others):
+            self.root.after(1500 + 700 * i, lambda o=o: (o.set_local("star", 2), o.say(
+                random.choice(["우와~ 좋겠다!", "나도 갖고 싶어!", "어디서 났어?"]), 1.6, force=True)))
+        self.bond(1)
+
+    def show_gifts(self):
+        box = load_settings().get("gifts", {})
+        if not box:
+            self.say("선물 상자가 아직 비어 있어요.\n친구들이 가끔 산책 갔다가 선물을 가져와요!", 3.5, True)
+            return
+        items = sorted(box.items(), key=lambda kv: -kv[1])
+        rows = [f"{name} ×{n}" for name, n in items[:10]]
+        total = sum(box.values())
+        self.say(f"🎁 선물 상자 ({len(box)}종류 · 모두 {total}개)\n" + "\n".join(rows)
+                 + (f"\n… 그리고 {len(items) - 10}종류 더" if len(items) > 10 else ""), 4 + 0.8 * len(rows), True)
+
+    # ----- 뭉치 집: bedtime -----
+
+    def check_bedtime(self, now):
+        """Late at night with nobody around: the house comes and everyone goes in to sleep."""
+        hour = time.localtime(now).tm_hour
+        if (not (hour >= 23 or hour < 6) or self.house is not None or self.closet is not None or self.hidden_by
+                or idle_seconds() < 15 * 60 or not load_settings().get("house_night", True)
+                or not all(q.free() for q in self.group()) or self.state != "walk"):
+            return
+        self.summon_house(night=True)
+
+    def summon_house(self, night=False, line=None):
+        if self.house is not None:
+            self.say("집 벌써 나와 있어요~", 2)
+            return
+        if self.hidden_by:
+            return
+        if self.closet is not None or self.dress is not None:
+            self.say("옷 다 갈아입고 갈게요!", 2)
+            return
+        l, t, r, b = self.where()
+        w = len(HOUSE_ART["closed"][0]) * House.Z
+        side = random.choice([-1, 1])
+        x = self.x + self.W / 2 + side * random.uniform(150, 260)
+        if not l + 80 < x < r - 80:
+            x = self.x + self.W / 2 - side * random.uniform(150, 260)
+        self.house = h = House(self.root, max(l, min(r - w, x - w / 2)), t - 40)
+        h.night, h.since = night, time.time()
+        self.next_prank = max(self.next_prank, time.time() + 300)
+        self.set_local("sleepy", 3, line or random.choice(["하암~ 졸려…", "이제 집에 가서 잘까?", "뭉치 집이다~"]))
+
+    def run_home(self, now, l, r):
+        h = self.home["house"]
+        if not h.alive:
+            self.home = None
+            return
+        if not h.landed:
+            return
+        gap = (h.x + h.w / 2) - (self.x + self.W / 2)
+        if abs(gap) > 4:
+            if self.platform is not None:
+                self.platform, self.state, self.vy, self.vx = None, "fall", -6, (1 if gap > 0 else -1) * 2
+                return
+            self.dir = 1 if gap > 0 else -1
+            self.x = max(l, min(r - self.W, self.x + self.dir * min(2.6, abs(gap))))
+            if self.tick % 6 == 0:
+                self.step += 1
+            return
+        h.show("open")  # at the door: in we go
+        self.say(random.choice(["잘 자~", "들어간다~", "포근하다…", "내일 또 놀자"]), 1.2, force=True)
+        self.state = "home"
+
+        def inside():
+            if not getattr(self, "alive", True) or not h.alive or self.state != "home":
+                return
+            user32.ShowWindow(self.frame_hwnd(), 0)
+            main = self.friend_of or self
+            h.show("sleep" if all(q.state == "home" for q in main.group() if getattr(q, "alive", True)) else "closed")
+        self.root.after(500, inside)
+
+    def tend_house(self, now):
+        h = self.house
+        if not h.alive:
+            self.house = None
+            return
+        if h.step(*area_at(h.x + h.w / 2, h.y + h.h / 2)):
+            self.say("쿵! 뭉치 집이다~", 1.5, force=True)
+        if not h.landed or getattr(h, "waking", False):
+            return
+        everyone = [q for q in self.group() if getattr(q, "alive", True)]
+        for q in everyone:  # whoever is around (back from a walk, just called) heads home too
+            if (q.home is None and q.trip is None and q.dress is None and q.state == "walk"
+                    and not q.exit_dir and q.play is None):
+                q.goal, q.tag_target, q.sulk = None, None, None
+                q.home = {"house": h}
+        asleep = all(q.state == "home" for q in everyone)
+        if asleep and h.look != "sleep":
+            h.show("sleep")
+        if not asleep and now - h.since > 120 and not any(q.state == "home" for q in everyone):
+            for q in everyone:
+                q.home = None
+            h.waking = True
+            self.root.after(1000, h.destroy)  # nobody made it in
+            return
+        if asleep and now - h.since > 20:
+            if h.night and idle_seconds() < 3:
+                self.wake_house()  # you are back
+            elif not h.night and now - h.since > 150:
+                self.wake_house()
+
+    def wake_house(self):
+        h = self.house
+        if h is None or not h.alive or getattr(h, "waking", False):
+            return
+        h.waking = True
+        hour = time.localtime().tm_hour
+        sleepers = [q for q in self.group() if getattr(q, "alive", True) and q.state == "home"]
+        for q in self.group():
+            if q.state != "home":
+                q.home = None
+        later = self.root.after
+        for i, q in enumerate(sleepers):
+            def out(q=q):
+                if not getattr(q, "alive", True):
+                    return
+                if h.alive:
+                    h.show("open")
+                    q.x = h.x + h.w / 2 - q.W / 2
+                q.home = None
+                q.state, q.platform, q.vy, q.vx, q.win_at = "walk", None, 0, 0, None
+                if not q.hidden_by:
+                    user32.ShowWindow(q.frame_hwnd(), 4)
+                    q.root.attributes("-topmost", True)
+                q.dir = random.choice([-1, 1])
+                q.pause = 40
+                q.set_local("sleepy", 2, "하암~")
+                later(1300, lambda: getattr(q, "alive", True) and (q.hop(-6), q.set_local("happy", 2.5, random.choice(
+                    ["아직 밤인데… 쿨쿨", "깼다…"] if hour < 5 else ["잘 잤다!", "좋은 아침~", "기지개 쭈욱~", "개운하다!"]))))
+                later(500, lambda: h.alive and h.show("closed"))
+            later(400 + 1400 * i, out)
+        later(600 + 1400 * len(sleepers) + 1800, h.destroy)
 
     # ----- quarrel, sulk, make up -----
 
@@ -4174,6 +4766,10 @@ class Pet:
         self.items, self.goal = [], None
         if self.closet is not None:
             self.closet.destroy()
+        if self.house is not None:
+            self.house.destroy()
+            self.house = None
+        self.home, self.trip = None, None
         self.release_cursor()
         if self.state not in ("walk", "rest"):
             self.state, self.vx, self.vy = "fall", 0, 0
@@ -4399,11 +4995,11 @@ class Pet:
 
     def quiet(self):
         """Standing still or asleep, with nothing going on around it."""
-        if self.hidden_by is not None:
+        if self.hidden_by is not None or self.state in ("home", "trip"):
             return True
         if self.state not in ("walk", "rest") or self.items or self.goal is not None or self.play is not None:
             return False
-        if self.dress is not None or self.closet is not None:
+        if self.dress is not None or self.closet is not None or self.home is not None or self.trip is not None:
             return False
         if self.sulk is not None or self.tag_target is not None or time.time() < self.flee_until:
             return False
@@ -4713,8 +5309,11 @@ class Pet:
             self.check_away(now)
             self.check_event(now)
             self.check_surprise(now)
+            self.check_gift(now)
+            self.check_bedtime(now)
             if self.tick % 300 == 0:
                 self.check_unlocks()
+                self.check_late(now)
             if self.city and now > self.next_weather:
                 self.next_weather = now + 30 * 60
                 name, lat, lon = self.city
@@ -5248,6 +5847,10 @@ class Pet:
                 kind = "outfit"
             elif name in QUIRKS and roll < 0.6:
                 kind = QUIRKS[name]
+            elif self.pal() and roll < 0.68:
+                kind = "pal"
+            elif main.memo.get("likes") and roll < 0.72:
+                kind = "memo"
             elif self.trait("says") and roll < 0.8:
                 kind = "persona"
             else:
@@ -5692,6 +6295,33 @@ class Pet:
             self.set_local("sleepy", 4.5, random.choice(["노릇노릇 구워지는 중~", "따끈따끈…"]))
         elif kind == "outfit":
             self.outfit_act()
+        elif kind == "pal":
+            pal = self.pal()
+            if not pal:
+                return False
+            o, st = pal
+            on = o.skin_name[:-4]
+            self.dir = 1 if o.x > self.x else -1
+            if st == "단짝":
+                self.set_local("love", 3, random.choice(["우리 단짝이지?", f"{on} 최고!", "헤헤, 너랑 노는 게 제일 좋아",
+                                                         f"{on}{josa(on, '아', '야')}, 이따 같이 놀자!"]))
+                self.root.after(1500, lambda: o.free() and (o.set_local("love", 2.5), o.hop(-6), o.say(
+                    random.choice(["당연하지! ♥", "나도 나도!", "평생 단짝!"]), 1.8, force=True)))
+            else:
+                self.set_local("mischief", 3, random.choice([f"흥, {on}보다 내가 더 빨라!", f"{on}! 오늘은 안 질 거야",
+                                                             "라이벌은 라이벌이지!"]))
+                self.root.after(1500, lambda: o.free() and (o.set_local("angry", 2.5), o.say(
+                    random.choice(["뭐라고? 덤벼!", "흥, 두고 봐!", "어림없지~"]), 1.8, force=True)))
+        elif kind == "memo":
+            main = self.friend_of or self
+            likes = main.memo.get("likes") or []
+            if not likes:
+                return False
+            x = random.choice(likes)
+            nm = main.memo.get("name")
+            who = f"{nm}{josa(nm, '은', '는')}" if nm else "주인님은"
+            self.set_local("happy", 3, random.choice([f"{who} {x} 좋아한다고 했지?", f"요즘도 {x} 좋아해요?",
+                                                       f"{x} 생각하니까 기분 좋다~", f"나도 {x} 좋아질 것 같아!"]))
         elif kind == "persona":
             line = random.choice(self.trait("says"))
             mood = {"고양이": "meh", "데빌": "mischief", "토끼": "confused", "돼지": "sleepy", "식빵": "meh",
@@ -6000,6 +6630,8 @@ class Pet:
                                        "저녁": "저녁이다! 하양이로 변신"}.get(when, "변신!"))
         if self.closet is not None:
             self.tend_closet(now)
+        if self.house is not None:
+            self.tend_house(now)
         for item in list(self.items):
             if item.alive:
                 item.step(*area_at(item.x + item.size / 2, item.y + item.size / 2))
@@ -6023,16 +6655,22 @@ class Pet:
                 else:
                     kinds = ["tag", "tag", "boop", "chat", "chat", "dance", "leap", "fight", "meetup"]
                 a, b = random.sample(free, 2)
+                pal = a.pal(among=free)
+                if pal and pal[1] == "단짝" and random.random() < 0.6:
+                    b = pal[0]  # best friends find each other
+                status = self.pair_of(a, b)
                 kinds += a.trait("plays", []) * 2  # what this one likes best
+                if status == "라이벌":
+                    kinds += ["fight", "fight", "tag"]
+                elif status == "단짝":
+                    kinds = [k for k in kinds if k != "fight"] + ["boop", "chat", "dance"]
                 if a.trait("peace") and random.random() < 0.8:
                     kinds = [k for k in kinds if k != "fight"] or ["chat"]
                 kind = random.choice(kinds)
                 if kind == "meetup":
                     self.start_meetup()
-                elif kind == "tag":
-                    self.start_tag(a, b)
                 else:
-                    self.start_play(kind, a)
+                    self.start_play(kind, a, partner=b)
         if (self.friend_of is None and not self.dnd() and now - self.last_touch > self.trait("lonely", 600) and now > self.next_lonely
                 and self.state == "walk" and not self.goal and self.mood() == "idle" and not self.focus_until):
             self.next_lonely = now + self.trait("lonely", 600)
@@ -6044,8 +6682,8 @@ class Pet:
 
         if self.state in ("chase", "bite", "shove", "stomp", "hide"):
             self.run_prank(now)
-        elif self.state == "dress":
-            pass  # changing in the wardrobe, out of sight
+        elif self.state in ("dress", "home", "trip"):
+            pass  # changing in the wardrobe, asleep in the house, out for a walk: out of sight
         elif self.state == "rush":
             self.run_rush(now)
         elif self.state == "follow":
@@ -6100,6 +6738,10 @@ class Pet:
                 pass
             elif self.exit_dir:
                 self.walk_off(l, r)
+            elif self.trip is not None:
+                self.run_trip(now, l, r)
+            elif self.home is not None:
+                self.run_home(now, l, r)
             elif self.dress is not None:
                 self.run_dress(now, l, r)
             elif self.goal:
