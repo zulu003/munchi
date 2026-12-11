@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.14"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.15"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -2121,6 +2121,7 @@ def skin_files():
 
 class Pet:
     outfit = None  # the clothes it has on, a key of OUTFITS
+    exit_dir = 0  # stomping off home in a huff: which way
     def __init__(self, master=None, friend_of=None, skin=None):
         self.W, self.H, self.FOOT = DEFAULT_SIZE
         self.friend_of = friend_of  # the main pet, when this one is its friend
@@ -2413,7 +2414,8 @@ class Pet:
         level = heart_level(self.hearts())
         hello = (["보고 싶었어!!", "나 왔어~ 제일 친한 친구!", "기다렸지? 헤헤"] if level >= 3 else
                  ["또 왔어요~", "반가워! 오늘도 놀자"] if level >= 1 else ["친구 왔다!", "놀러 왔어요~", "안녕! 같이 놀자"])
-        self.say(random.choice(hello), force=True)
+        if not getattr(self.friend_of, "sorry_arrival", False):
+            self.say(random.choice(hello), force=True)
         if level >= 3:
             self.set_local("love", 3)
         self.loop()
@@ -2558,7 +2560,7 @@ class Pet:
 
     def free(self):
         return (getattr(self, "alive", True) and self.state in ("walk", "rest") and not self.goal and self.play is None
-                and self.dress is None
+                and self.dress is None and not self.exit_dir
                 and self.sulk is None and self.skit_until <= time.time()
                 and self.tag_target is None and time.time() >= self.flee_until)
 
@@ -3415,6 +3417,59 @@ class Pet:
             a.sulk = {"with": b, "until": until, "said": time.time() + random.uniform(6, 10)}
         self.root.after(1300, lambda: (pusher.set_local("angry", 3, "흥!"), pushed.set_local("cry", 3, "치…")))
         self.root.after(2600, lambda: pushed.set_local("angry", 3, random.choice(["너랑 안 놀아!", "흥이다 흥!"])))
+        leaver = pushed if pushed.friend_of else pusher if pusher.friend_of else None
+        if leaver is not None and random.random() < 0.3:  # now and then it is too much: off home in a huff
+            partner = pusher if leaver is pushed else pushed
+            self.root.after(4300, lambda: leaver.storm_off(partner))
+
+    def storm_off(self, partner):
+        main = self.friend_of
+        if main is None or self not in main.friends or not getattr(self, "alive", True) or self.state != "walk":
+            return
+        self.sulk = None
+        if getattr(partner, "alive", True) and partner.sulk is not None and partner.sulk.get("with") is self:
+            partner.sulk = None
+        l, t, r, b = self.where()
+        self.exit_dir = -1 if self.x + self.W / 2 < (l + r) / 2 else 1
+        self.set_local("angry", 4, random.choice(["나 집에 갈 거야! 흥!", "흥! 다시는 안 놀아!", "몰라몰라, 갈 거야!"]))
+        self.root.after(1500, lambda: getattr(partner, "alive", True) and partner.set_local(
+            "cry", 3.5, random.choice(["가… 가지 마!", "…내가 너무했나", "흥, 가라 가! …진짜 가?"])))
+        skin = self.skin_name
+        if skin and random.random() < 0.6:  # often it cannot stay cross for long
+            main.root.after(int(random.uniform(120, 300) * 1000), lambda: main.sorry_visit(skin, partner))
+
+    def walk_off(self, l, r):
+        self.x += self.exit_dir * 4.2
+        self.dir = self.exit_dir
+        if self.tick % 5 == 0:
+            self.step += 1
+        if self.x <= l or self.x >= r - self.W:  # out the edge of the screen
+            main = self.friend_of
+            if main is not None and self in main.friends:
+                main.friends.remove(self)
+            self.exit_dir = 0
+            self.root.after(10, self.destroy)  # not in the middle of its own frame
+
+    def sorry_visit(self, skin, partner):
+        """The one who stomped off comes back to say sorry."""
+        here = {self.skin_name} | {f.skin_name for f in self.friends}
+        if (skin in here or len(self.friends) >= MAX_FRIENDS or self.dnd() or self.hidden_by
+                or idle_seconds() > 300 or not os.path.exists(os.path.join(SKIN_DIR, skin))):
+            return
+        self.sorry_arrival = True
+        try:
+            self.call_friend(skin)
+        finally:
+            self.sorry_arrival = False
+        self.meet_at = None
+        f = self.friends[-1]
+        to = partner if getattr(partner, "alive", True) and (partner is self or partner in self.friends) else self
+        f.pause = to.pause = 200
+        later = self.root.after
+        later(1800, lambda: f.set_local("meh", 3, random.choice(["저기… 아까는 미안했어", "(쭈뼛쭈뼛) …미안해", "나 다시 놀러 와도 돼?"])))
+        later(3600, lambda: to.set_local("love", 3, random.choice(["나도 미안해!", "기다렸어~!", "당연하지! 다시 놀자"])))
+        later(5200, lambda: (f.set_local("love", 3, "헤헤, 다시 친구!"), to.set_local("love", 3), f.hop(-8), to.hop(-8)))
+        later(5200, lambda: (f.bond(2), to.bond(1)))
 
     def run_sulk(self, now, l, r):
         sk = self.sulk
@@ -5384,6 +5439,8 @@ class Pet:
             self.stick_to_platform(floor)
             if self.state != "walk":
                 pass
+            elif self.exit_dir:
+                self.walk_off(l, r)
             elif self.dress is not None:
                 self.run_dress(now, l, r)
             elif self.goal:
@@ -5527,6 +5584,7 @@ class Pet:
                                                 or (self.play is not None and self.play["phase"] == "go")
                                                 or (self.sulk is not None and getattr(self, "sulk_walking", False))
                                                 or (self.dress is not None and getattr(self, "dress_walking", False))
+                                                or self.exit_dir
                                                 or time.time() < self.flee_until
                                                 or (self.pause == 0 and PACE.get(mood, 0)))
             moving = (walking or self.state in ("chase", "bite", "follow", "climb", "hide", "rush")) and len(frames) > 1
