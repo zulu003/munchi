@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.26"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.27"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -2625,6 +2625,9 @@ def load_skin_set(name):
     if spec.get("head"):  # where hats go, when the top of the picture is not the head (a raised trident)
         skin["head"] = (float(spec["head"][0]), float(spec["head"][1]) * zoom)
     skin["wear"] = wear_spots(skin, spec)
+    # how far the head rises in each frame, in skin pixels (the devil on top hops off its friend):
+    # hats and glasses go up with it
+    skin["lift"] = [int(v) for v in spec.get("lift", [])]
     return skin
 
 
@@ -7076,9 +7079,12 @@ class Pet:
                                                 or time.time() < self.flee_until
                                                 or (self.pause == 0 and PACE.get(mood, 0)))
             moving = (walking or self.state in ("chase", "bite", "follow", "climb", "hide", "rush")) and len(frames) > 1
-            frame = frames[1 + self.step % (len(frames) - 1)] if moving else frames[0]
+            fi = 1 + self.step % (len(frames) - 1) if moving else 0
             if look == "eat" and pic:
-                frame = frames[(self.tick // 6) % len(frames)]  # chewing
+                fi = (self.tick // 6) % len(frames)  # chewing
+            frame = frames[fi]
+            lift = self.skin.get("lift") or []
+            lift = lift[fi] * self.skin["zoom"] if fi < len(lift) else 0
             bounce = 0
             if len(frames) == 1 and self.state == "walk" and PACE.get(mood, 0):
                 bounce = -2 * SKIN_ZOOM if self.step % 2 else 0
@@ -7097,7 +7103,7 @@ class Pet:
                                      cheeks, pic is not None))
             hat = None
             hx, hy = self.skin.get("head", (0.5, 0))
-            hx, hy = (1 - hx if flip else hx) * self.W, SKIN_TOP + bounce + hy + 2
+            hx, hy = (1 - hx if flip else hx) * self.W, SKIN_TOP + bounce + hy + 2 - lift
             main = self.friend_of or self
             if self.partying():
                 hat = ("party", hx, hy, (self.tick // 14) % 2, self.hat)
@@ -7117,7 +7123,8 @@ class Pet:
                 z = self.skin["zoom"]
                 for layer, pair in enumerate(outfit_images(self.skin, self.outfit)):
                     if pair and (layer or not hat or hat[0] not in ("party", "umbrella")):
-                        self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z, anchor="nw",
+                        self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z - (0 if layer else lift),
+                                                 anchor="nw",
                                                  image=pair[1 if flip else 0])
             for x, y, w, h, color in marks:
                 self.canvas.create_rectangle(x, y, x + w, y + h, fill=color, width=0)
