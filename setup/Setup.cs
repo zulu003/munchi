@@ -545,13 +545,21 @@ namespace Munchi
             walkLane.Children.Add(walker);
             fill = new Border { Background = Ui.B("#FFC7BE"), CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
             var bar = new Border { Height = 30, BorderBrush = Ui.B(Ui.Brown), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(15), Background = Brushes.White, Child = fill, Padding = new Thickness(2) };
-            pct = Ui.Head("0%", 20, Ui.Brown); pct.HorizontalAlignment = HorizontalAlignment.Right;
-            var top = new Grid(); top.Children.Add(walkLane); top.Children.Add(pct);
+            // the number sits in its own column beside the bar, so the walking bear never reaches it
+            pct = Ui.Head("0%", 20, Ui.Brown);
+            pct.TextAlignment = TextAlignment.Right; pct.Width = 62;
+            pct.VerticalAlignment = VerticalAlignment.Bottom; pct.Margin = new Thickness(12, 0, 0, 2);
+            var track = Ui.Col(4, walkLane, bar);
+            var top = new Grid();
+            top.ColumnDefinitions.Add(new ColumnDefinition());
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(pct, 1);
+            top.Children.Add(track); top.Children.Add(pct);
             steps = new StackPanel();
             status = Ui.Text("", 13, Ui.Soft);
             body.Content = Ui.Col(10,
                 Ui.Head(updating ? "뭉치를 새것으로 바꾸는 중이에요…" : "뭉치가 이사 오는 중이에요…", 25, Ui.Brown),
-                Ui.Col(4, top, bar), steps);
+                top, steps);
             SetFooter(status);
             DrawSteps();
             UpdateBar();
@@ -588,7 +596,7 @@ namespace Munchi
             if (parent != null && parent.ActualWidth > 0) width = parent.ActualWidth - 10;
             fill.Width = Math.Max(0, width * shown / 100);
             pct.Text = ((int)Math.Round(shown)) + "%";
-            Canvas.SetLeft(walker, Math.Max(0, Math.Min(width - 50, width * shown / 100 - 30)));
+            Canvas.SetLeft(walker, Math.Max(0, Math.Min(width - (walker.ActualWidth > 0 ? walker.ActualWidth : 58), width * shown / 100 - 30)));
             Canvas.SetTop(walker, 8 - ((tick / 4) % 2) * 3);
             walker.Source = Ui.Bitmap((tick / 4) % 2 == 0 ? "bear_walk" : "bear_walk2");
         }
@@ -834,6 +842,8 @@ namespace Munchi
             ai = "custom"; ShowPage(2); snap("3-ai-custom"); ai = "claude";
             bool real = hasClaude; hasClaude = true; ShowPage(3); snap("4-settings"); hasClaude = real;
             ShowPage(4); stepNow = 2; shown = 45; DrawSteps(); snap("5-installing");
+            shown = 100; installDone = true; DrawSteps(); snap("5-installing-100"); installDone = false;
+            shown = 0; stepNow = 1; DrawSteps(); snap("5-installing-0");
             stepNow = 1; stepText = "Python 설치 중"; shown = 18; DrawSteps(); snap("5-installing-python");
             for (tip = 0; tip < 4; tip++) { ShowPage(5); snap("6-tutorial-" + (tip + 1)); }
             tip = 0;
