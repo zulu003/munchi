@@ -1,19 +1,36 @@
-# 뭉치
+<p align="center"><img src="docs/readme/banner.png" alt="뭉치: 바탕화면에서 함께 사는 작은 픽셀 친구들" width="800"></p>
 
-**Windows 바탕화면에서 함께 사는 작은 픽셀 친구들이에요.**
-걸어 다니고, 창문 위에 올라가고, 친구들끼리 알아서 놀고, 말을 걸면 대답해요.
+<p align="center">
+  <img src="docs/readme/badge-windows.png" alt="Windows 10 · 11" height="26">
+  <img src="docs/readme/badge-free.png" alt="무료" height="26">
+  <img src="docs/readme/badge-friends.png" alt="친구 12마리" height="26">
+  <img src="docs/readme/badge-ai.png" alt="AI: Claude · ChatGPT · Gemini" height="26">
+</p>
+
+<p align="center">
+걸어 다니고, 창문 위에 올라가고, 친구들끼리 알아서 놀고, 말을 걸면 대답해요.<br>
 알림·할 일·집중 타이머 같은 생활 도우미도 해 줘요.
+</p>
 
-<p align="center"><img src="docs/skins.png" alt="뭉치 스킨 12종" width="760"></p>
+<p align="center"><img src="docs/readme/parade.gif" alt="걸어가는 뭉치들" width="760"></p>
 
-## 설치
+<br>
 
-### [⬇️ 뭉치 설치 프로그램 받기 (Munchi-Setup.exe)](https://github.com/zulu003/munchi/releases/latest/download/Munchi-Setup.exe)
+<p align="center">
+  <a href="https://github.com/zulu003/munchi/releases/latest/download/Munchi-Setup.exe"><img src="docs/readme/download.png" alt="뭉치 설치 프로그램 받기 (Munchi-Setup.exe)" width="430"></a>
+</p>
 
-받은 파일을 더블클릭하고 안내대로 누르면 끝이에요. 같이 지낼 친구, 더블클릭하면 열 AI(Claude · ChatGPT · Gemini · Copilot · 직접 고르기)를 고르고, 마지막에 뭉치랑 노는 법도 알려 줘요.
+<p align="center"><sub>받은 파일을 더블클릭하고 안내대로 누르면 끝! Windows가 <b>"PC 보호"</b> 창을 띄우면 <b>추가 정보 → 실행</b>을 눌러 주세요.</sub></p>
 
-- Windows가 **"PC 보호"** 창을 띄우면 **추가 정보 → 실행** 을 누르세요. (작은 개인 프로젝트라 서명이 없어서 나오는 창이에요)
+<br>
+
+## <img src="docs/readme/icon-install.png" width="34" align="absmiddle"> 설치
+
+설치 프로그램에서 같이 지낼 친구와 더블클릭하면 열 AI(Claude · ChatGPT · Gemini · Copilot · 직접 고르기)를 고르면,
+마지막에 뭉치랑 노는 법도 알려 줘요.
+
 - Python이 없으면 설치하면서 알아서 깔아요 (1~3분).
+- 컴퓨터를 켤 때마다 뭉치도 같이 켜져요.
 - 지울 때는 **설정 → 앱 → 설치된 앱** 에서 "뭉치"를 제거하면 돼요.
 
 <details><summary>설치 프로그램 없이 설치하기 (예전 방법)</summary>
@@ -23,23 +40,20 @@
 
 </details>
 
-더 자세한 설명은 [읽어주세요.txt](읽어주세요.txt)에 있어요.
-
-## 뭉치랑 노는 법
+## <img src="docs/readme/icon-play.png" width="34" align="absmiddle"> 뭉치랑 노는 법
 
 | | |
 |---|---|
-| 🖱️ **만지기** | 클릭해서 쓰다듬기, 끌어서 던지기, 우클릭하면 메뉴, 더블클릭하면 고른 AI 열기 |
-| 💬 **말 걸기** | 단축키(기본 `Ctrl+Alt+Space`)나 우클릭 메뉴의 **말 걸기** 를 누르고 평소처럼 말해요 |
-| ❓ **사용법 보기** | 말 걸기 창에 `?` 를 치면 사용법 카드가 나와요 |
+| **만지기** | 클릭해서 쓰다듬기, 끌어서 던지기, 우클릭하면 메뉴, 더블클릭하면 고른 AI 열기 |
+| **말 걸기** | `Ctrl` + `Alt` + `Space` 나 우클릭 메뉴의 **말 걸기** 를 누르고 평소처럼 말해요 |
+| **사용법 보기** | 말 걸기 창에 `?` 를 치면 사용법 카드가 나와요 |
 
 <p align="center"><img src="docs/help.png" alt="사용법 카드" width="520"></p>
 
-사용법 카드에서 줄을 누르면 바로 해 볼 수 있어요. 검색창에 "옷", "알림"처럼 치면 관련된 것만 모아 줘요.
+## <img src="docs/readme/icon-friends.png" width="34" align="absmiddle"> 살아 있는 친구들
 
-## 할 수 있는 것
+<p align="center"><img src="docs/skins.png" alt="뭉치 스킨 12종" width="760"></p>
 
-### 🐾 살아 있는 친구들
 - **친구 부르기**: 다른 스킨 친구를 3마리까지 불러서 같이 지낼 수 있어요
 - **알아서 놀아요**: 술래잡기, 수다, 춤, 낮잠, 티격태격... 가끔 삐져서 집에 갔다가 사과하러 오기도 해요
 - **성격**: 스킨마다 성격이 달라요. 새침한 고양이, 느긋한 펭귄, 장난꾸러기 데빌, 수다쟁이 닭...
@@ -48,11 +62,13 @@
 - **산책 선물**: 가끔 산책을 다녀와서 도토리나 네잎클로버를 선물해 줘요. "선물 상자"에 모여요
 - **깜짝 이벤트**: 가끔 공이 굴러오거나 간식이 떨어져요
 
-### 💬 대화
+## <img src="docs/readme/icon-talk.png" width="34" align="absmiddle"> 대화
+
 - "너네 왜 자?", "토끼야 배고파?", "나 왔어", "나 힘들어"처럼 평소처럼 말 걸면 지금 상황과 성격에 맞게 대답해요
 - "내 이름은 ○○", "나 피자 좋아해"라고 알려 주면 기억했다가 나중에 꺼내요
+- "챗지피티 열어", "제미나이 열어"처럼 다른 AI도 불러 줘요
 
-### 👗 옷장과 뭉치 집
+## <img src="docs/readme/icon-wardrobe.png" width="34" align="absmiddle"> 옷장과 뭉치 집
 
 <p align="center"><img src="docs/wardrobe-house.png" alt="옷장과 뭉치 집" width="700"></p>
 
@@ -61,7 +77,8 @@
 
 <p align="center"><img src="docs/outfits.png" alt="옷 입은 뭉치들" width="760"></p>
 
-### 🗓️ 생활 도우미
+## <img src="docs/readme/icon-helper.png" width="34" align="absmiddle"> 생활 도우미
+
 - **알림**: "30분 뒤에 빨래", "매일 9시에 약 먹기"
 - **할 일 · D-day**: "할 일 보고서 금요일까지", "D-day 시험 12월 20일"
 - **집중 타이머**: "타이머 25", "쉬자 10". 집중 기록도 남겨요
@@ -76,14 +93,9 @@
 새 버전이 제대로 켜지지 않으면 1분 안에 이전 버전으로 돌아가요.
 지금 바로 확인하려면 뭉치에게 **"업데이트"** 라고 말하거나, 우클릭 메뉴의 설정 → **지금 업데이트 확인** 을 누르세요.
 
-> 자동 업데이트가 생기기 전의 아주 예전 뭉치를 쓰고 있다면, 위의 설치 방법으로 한 번만 다시 설치해 주세요.
-> 고른 스킨과 설정은 그대로 남아요.
-
-## 지우기
-
-압축을 푼 폴더의 **제거하기.cmd** 를 더블클릭하세요.
-
 ## 그림 출처
 
 - 곰돌이·개구리·도넛·버거·식빵: [CazBee](https://caz-bee.itch.io/) (무료, 수정 허용)
 - 토끼·고양이·돼지·닭·오리·펭귄·데빌, 옷, 옷장, 뭉치 집: CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요
+
+<p align="center"><img src="docs/readme/icon-secret.png" width="28"> &nbsp; <sub>뭉치랑 즐거운 하루 보내요!</sub></p>
