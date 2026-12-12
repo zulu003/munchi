@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.34"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.35"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -269,8 +269,15 @@ def has_claude():
     return claude_window() is not None
 
 
-DOUBLE_CHOICES = [("auto", "알아서 (클로드가 있으면 클로드, 없으면 말 걸기)"), ("claude", "클로드 열기"),
+DOUBLE_CHOICES = [("auto", "알아서 (고른 AI, 없으면 말 걸기)"), ("claude", "고른 AI 열기"),
                   ("talk", "말 걸기 칸 열기"), ("snack", "간식 주기"), ("hop", "점프만")]
+
+
+# the AIs a double click (or the menu) can open; "ai" in the settings says which one is theirs
+AIS = [("claude", "Claude", "https://claude.ai/"), ("chatgpt", "ChatGPT", "https://chatgpt.com/"),
+       ("gemini", "Gemini", "https://gemini.google.com/"), ("copilot", "Copilot", "https://copilot.microsoft.com/"),
+       ("custom", "직접 고른 것", ""), ("none", "열지 않기 (말 걸기만)", "")]
+AI_NAMES = {key: name for key, name, _ in AIS}
 
 
 def open_claude():
@@ -1894,7 +1901,7 @@ SUGGESTIONS = [
     "간식", "공", "파티", "춤춰", "따라와", "재워", "친구 불러", "친구 토끼", "친구 보내", "수다 떨어", "싸워", "화해해",
     "소리 줄여", "소리 키워", "음소거", "다음 곡", "일시정지", "검색 ", "유튜브 ", "네이버 검색 ", "캡처",
     "날씨", "내일 날씨", "날씨 지역 ", "D-day ", "D-day 시험 12월 20일", "D-day 목록", "D-day 1번 지워",
-    "스킨 고양이", "스킨 곰돌이", "클로드 열어", "클로드한테 ", "설정 내보내기", "설정 불러오기", "지금 몇 시야", "?",
+    "스킨 고양이", "스킨 곰돌이", "클로드 열어", "챗지피티 열어", "제미나이 열어", "AI 열어", "클로드한테 ", "설정 내보내기", "설정 불러오기", "지금 몇 시야", "?",
 ]
 # the help card, by tab: (what to say, what it does, version it came in, runs when clicked?)
 # a click runs it straight away; ones that make or change something (○○ blanks, alarms, to-dos) go into the talk box
@@ -1957,7 +1964,7 @@ HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank t
     ("집중 타이머", "#7FC4F0", ["타이머 25", "쉬자 10", "5분 더", "남은 시간", "오늘 얼마나 집중했어?"]),
     ("생활", "#8FD18A", ["날씨", "날씨 지역 서울", "소리 줄여", "다음 곡", "일시정지", "캡처"]),
     ("찾기 · 열기 · 계산", "#C9A7F0", ["검색 ○○", "유튜브 ○○", "다운로드 열어", "바로가기 ○○ C:\\폴더", "3*45+12"]),
-    ("클로드", "#E8A87C", ["클로드 열어", "클로드한테 ○○ 물어봐"]),
+    ("AI", "#E8A87C", ["클로드 열어", "챗지피티 열어", "제미나이 열어", "AI 열어", "클로드한테 ○○ 물어봐"]),
     ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와", "친밀도",
               "내 생일은 ○○월 ○○일", "옷장", "리본 입어", "옷 벗어", "뭉치 집", "일어나", "선물 상자",
               "단짝 누구야?", "내 이름은 ○○", "나 ○○ 좋아해"]),
@@ -1969,7 +1976,7 @@ HELP_TEXT = ("이렇게 말해 보세요\n"
              "열기  다운로드 열어 · 바로가기 과제 C:\\폴더 · 과제 열어\n"
              "타이머  타이머 40 · 쉬자 10 · 5분 더 · 남은 시간 · 집중 기록\n"
              "계산  3*45+12 · 1.5시간은 몇 분\n"
-             "클로드  클로드 열어 · 클로드한테 ○○ 물어봐\n"
+             "AI  클로드 열어 · 챗지피티 열어 · 제미나이 열어 · AI 열어(내가 쓰는 AI) · 클로드한테 ○○ 물어봐\n"
              "놀기  간식 · 공 · 파티 · 친구 토끼 · 수다 · 싸워 · 방해금지 1시간\n"
              "생활  소리 줄여 · 다음 곡 · 일시정지 · 검색 ○○ · 유튜브 ○○ · 캡처 · 날씨 · D-day 시험 12월 20일\n"
              "기타  30분 숨어 · 나와 · 설정 내보내기 · 설정 불러오기 · Tab 자동완성")
@@ -2472,6 +2479,12 @@ def parse_command(text):
     # open something
     m = re.match(r"^(.+?)\s*(열어\s*줘|열어\s*봐|열어|실행해\s*줘)$", text.strip()) or re.match(r"^(?:열어|열기)\s+(.+)$", text.strip())
     if m and m.group(1).strip().lower() not in ("클로드", "claude"):
+        name = m.group(1).strip().lower().replace(" ", "")
+        ai = {"챗지피티": "chatgpt", "챗gpt": "chatgpt", "chatgpt": "chatgpt", "지피티": "chatgpt", "gpt": "chatgpt",
+              "제미나이": "gemini", "제미니": "gemini", "gemini": "gemini", "코파일럿": "copilot", "copilot": "copilot",
+              "ai": None, "에이아이": None}
+        if name in ai:  # one of the AIs (ai: the one they use)
+            return "open_ai", ai[name]
         return "open", m.group(1).strip()
     if has("방해", "조용", "dnd"):
         if off:
@@ -2543,6 +2556,14 @@ def parse_command(text):
         return "prank", None
     if has("숨바꼭질"):
         return "prank", "hide"
+    if has("챗지피티", "챗gpt", "chatgpt", "지피티", "gpt"):
+        return "open_ai", "chatgpt"
+    if has("제미나이", "제미니", "gemini"):
+        return "open_ai", "gemini"
+    if has("코파일럿", "copilot"):
+        return "open_ai", "copilot"
+    if has("ai 열어", "ai 켜", "에이아이"):
+        return "open_ai", None
     if has("클로드", "claude"):
         return "claude", None
     if has("쓰다듬", "착하", "귀여", "이뻐", "예뻐", "사랑", "좋아해", "최고"):
@@ -2871,12 +2892,13 @@ class Pet:
         self.double_var = tk.StringVar(value=load_settings().get("double", "auto"))
         self.menu.add_command(label="말 걸기…", command=self.open_ask)
         self.menu.add_command(label="할 수 있는 말 보기", command=self.show_help)
-        if self.claude_here:
-            self.menu.add_command(label="클로드 열기", command=self.call_claude)
+        self.ai_var = tk.StringVar(value=load_settings().get("ai", "claude"))
+        if self.ai_var.get() not in AI_NAMES:
+            self.ai_var.set("claude")
+        self.ai_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_ai_menu)
+        self.menu.add_cascade(label="AI 열기", menu=self.ai_menu)
         double = tk.Menu(self.menu, tearoff=0)
         for key, label in DOUBLE_CHOICES:
-            if key == "claude" and not self.claude_here:
-                continue
             double.add_radiobutton(label=label, value=key, variable=self.double_var,
                                    command=lambda: save_settings(double=self.double_var.get()))
         self.hotkey = load_settings().get("hotkey", "ctrl+alt+space")
@@ -2890,6 +2912,11 @@ class Pet:
         self.keys_menu = keys
         self.settings_menu.add_cascade(label="말 걸기 단축키", menu=keys)
         self.settings_menu.add_cascade(label="더블클릭하면…", menu=double)
+        pick_ai = tk.Menu(self.menu, tearoff=0)
+        for key, name, _ in AIS:
+            pick_ai.add_radiobutton(label=name + ("…" if key == "custom" else ""), value=key, variable=self.ai_var,
+                                    command=lambda k=key: self.pick_ai(k))
+        self.settings_menu.add_cascade(label="내가 쓰는 AI (더블클릭하면 열려요)", menu=pick_ai)
         self.clip_var = tk.BooleanVar(value=bool(load_settings().get("clip_history", False)))
         self.settings_menu.add_checkbutton(label="클립보드 기록 (복사한 글 10개 기억, 끄면 잊어요)", variable=self.clip_var,
                                            command=lambda: self.run_command("클립보드 기록 켜" if self.clip_var.get()
@@ -3595,6 +3622,10 @@ class Pet:
         if data.get("double") in dict(DOUBLE_CHOICES):
             changes["double"] = data["double"]
             self.double_var.set(data["double"])
+        if data.get("ai") in AI_NAMES:
+            changes["ai"] = data["ai"]
+            changes["ai_custom"] = data.get("ai_custom", "")
+            self.ai_var.set(data["ai"])
         if data.get("hotkey") in HOTKEYS:
             changes["hotkey"] = self.hotkey = data["hotkey"]
             self.hotkey_var.set(self.hotkey)
@@ -4165,7 +4196,9 @@ class Pet:
         elif action == "prank":
             self.start_prank(arg)
         elif action == "claude":
-            self.call_claude()
+            self.open_ai("claude")
+        elif action == "open_ai":
+            self.open_ai(arg or self.ai_var.get())
         elif action == "pat":
             self.pat()
         elif action == "chat_hello":
@@ -5771,16 +5804,68 @@ class Pet:
             self.state, self.platform = "fall", None
             self.vy, self.vx = -12, 0
         choice = self.double_var.get() if hasattr(self, "double_var") else "auto"
-        if choice == "auto":
-            choice = "claude" if self.claude_here else "talk"
+        ai = self.ai_var.get() if hasattr(self, "ai_var") else "claude"
+        if choice == "auto":  # their AI, if there is one to open; else the talk box
+            missing = ai == "none" or (ai == "claude" and not self.claude_here) or (ai == "custom" and not load_settings().get("ai_custom"))
+            choice = "talk" if missing else "claude"
+        if choice == "claude" and ai == "none":
+            choice = "talk"
         if choice == "talk":
             self.root.after(150, self.open_ask)
         elif choice == "snack":
             self.snack()
         elif choice == "claude":
-            self.call_claude()
+            self.open_ai(ai)
         else:
             self.set_local("happy", 1.5, random.choice(["폴짝!", "점프~", "헤헤"]))
+
+    def fill_ai_menu(self):
+        m = self.ai_menu
+        m.delete(0, "end")
+        mine = self.ai_var.get()
+        custom = load_settings().get("ai_custom") or ""
+        for key, name, _ in AIS:
+            if key == "none" or (key == "custom" and not custom):
+                continue
+            m.add_command(label=("● " if key == mine else "") + name, command=lambda k=key: self.open_ai(k))
+        m.add_separator()
+        m.add_command(label="내가 쓰는 AI 바꾸기는 설정에서", state="disabled")
+
+    def pick_ai(self, key):
+        """Settings → the AI a double click opens. "직접 고른 것" asks where to go."""
+        if key == "custom":
+            from tkinter import simpledialog
+            old = load_settings().get("ai_custom") or ""
+            where = simpledialog.askstring("뭉치", "열 웹 주소나 프로그램 경로를 적어 주세요\n(예: https://… 또는 C:\\…\\프로그램.exe)",
+                                           initialvalue=old, parent=self.root)
+            if not where or not where.strip():
+                self.ai_var.set(load_settings().get("ai", "claude"))
+                return
+            save_settings(ai="custom", ai_custom=where.strip())
+        else:
+            save_settings(ai=key)
+        self.say("더블클릭하면 말 걸기 칸이 열려요" if key == "none" else f"이제 더블클릭하면 {AI_NAMES[key] if key != 'custom' else '고른 곳'}을(를) 열어요!", 2.5, True)
+
+    def open_ai(self, key):
+        """Open one of the AIs: the Claude app if it is here, else each one's web page (or their own pick)."""
+        if key == "claude" and self.claude_here:
+            self.call_claude()
+            return
+        if key == "custom":
+            where = load_settings().get("ai_custom") or ""
+        else:
+            where = dict((k, url) for k, _, url in AIS).get(key, "")
+        if not where:
+            self.root.after(150, self.open_ask)
+            return
+        try:
+            os.startfile(where)
+        except OSError as ex:
+            print("open ai failed:", ex, file=sys.stderr)
+            self.set_local("cry", 3, "열 수가 없어요… 주소나 경로를 확인해 주세요")
+            return
+        name = AI_NAMES.get(key, "") if key != "custom" else ""
+        self.set_local("star", 2.5, f"{name} 불러왔어요!" if name else "열었어요!")
 
     def call_claude(self):
         if not has_claude():

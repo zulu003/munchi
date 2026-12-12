@@ -89,6 +89,15 @@ def main():
     subprocess.run(["git", "push", "-q"], cwd=REPO, check=True)
     print(f"v{old} -> v{version} 올렸어요: {notes}")
 
+    # 5. the installer (Munchi-Setup.exe) on the release page: the README's download button points at the latest one
+    sys.path.insert(0, os.path.join(REPO, "setup"))
+    import build
+    exe = build.main()
+    gh = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
+    subprocess.run([gh, "release", "create", f"v{version}", exe, "--title", f"뭉치 {version}", "--notes", notes,
+                    "--latest"], cwd=REPO, check=True)
+    print("설치 프로그램도 올렸어요")
+
 
 if __name__ == "__main__":
     main()

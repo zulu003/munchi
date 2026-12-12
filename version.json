@@ -1,9 +1,9 @@
 {
- "version": "1.0.34",
- "notes": "옷이 몸을 따라가요: 걸을 때 몸이 들썩이면 모자와 옷도 같이 움직이고 (모든 친구), 냠냠 먹을 때는 모자가 혼자 들썩이지 않아요",
+ "version": "1.0.35",
+ "notes": "설치 프로그램(Munchi-Setup.exe) 추가, 더블클릭으로 여는 AI 고르기 (Claude·ChatGPT·Gemini·Copilot·직접)",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "17cfa7933c4434eb5affe9239b10e432b9c5401a59718465fb33876296c009bd",
+  "desktop/desktop_pet.pyw": "e8d7a0a9903bbcb3aea8cf20a50b7121d2c23e9e5cb0dd782927240fc7a87479",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",

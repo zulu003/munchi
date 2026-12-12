@@ -3,7 +3,16 @@
 param(
     [string]$Root = $env:USERPROFILE,  # 설치할 사용자 폴더
     [switch]$NoTask,                   # 시험용: 자동 실행 등록과 실행을 건너뜀
-    [switch]$NoClaude                  # 시험용: Claude가 없는 컴퓨터처럼 설치
+    [switch]$NoClaude,                 # 시험용: Claude가 없는 컴퓨터처럼 설치
+    # 설치 프로그램(뭉치-설치.exe)이 고른 것들
+    [string]$Skin = '',                # 처음 같이 지낼 친구 (예: 고양이)
+    [string]$AI = '',                  # 더블클릭하면 열 AI: claude, chatgpt, gemini, copilot, custom, none
+    [string]$AICustom = '',            # AI가 custom일 때 열 주소나 프로그램
+    [switch]$NoAutostart,              # 로그인할 때 자동으로 켜지 않기
+    [switch]$NoShortcut,               # 바탕화면 아이콘 만들지 않기
+    [switch]$NoClaudeMod,              # Claude 입력창 뭉치 설치하지 않기
+    [switch]$NoUpdate,                 # 자동 업데이트 끄기
+    [switch]$FromSetup                 # 설치 프로그램이 실행함: 진행 단계를 STEP 줄로 알려요
 )
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -13,17 +22,20 @@ $petDir = Join-Path $claudeDir 'pixel-pet'
 $taskName = '뭉치'
 $updating = Test-Path (Join-Path $petDir 'desktop_pet.pyw')
 # Claude(데스크톱 앱이나 Claude Code)가 있을 때만 입력창 뭉치(모드)를 설치해요
-$hasClaude = (-not $NoClaude) -and ((Test-Path "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc") -or
+$hasClaude = (-not $NoClaude) -and (-not $NoClaudeMod) -and ((Test-Path "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc") -or
     (Test-Path "$env:LOCALAPPDATA\AnthropicClaude") -or
     [bool](Get-Command claude -ErrorAction SilentlyContinue) -or
     (Test-Path (Join-Path $claudeDir 'settings.json')) -or (Test-Path $modDir))
 
 function Say($text) { Write-Host "  $text" }
+function Step($n, $text) { if ($FromSetup) { Write-Output "STEP $n $text" } }
+$testing = $Root -ne $env:USERPROFILE  # 시험 폴더에 설치할 때는 바탕화면·앱 목록을 건드리지 않아요
 Write-Host ''
 if ($updating) { Write-Host '뭉치를 새 버전으로 업데이트할게요. (고른 스킨과 설정은 그대로예요)' -ForegroundColor Yellow }
 else { Write-Host '뭉치를 설치할게요.' -ForegroundColor Yellow }
 Write-Host ''
 
+Step 1 '짐 풀기'
 # 1. Python 찾기 (바탕화면 뭉치에 필요). 없으면 winget으로 설치해요.
 function Find-Python {
     $tries = @()
@@ -51,6 +63,7 @@ if (-not $python) {
         Say 'https://www.python.org/downloads/ 에서 Python을 설치한 뒤 다시 실행해 주세요.'
         exit 1
     }
+    Step 1 'Python 설치 중 (1~3분)'
     Say 'Python이 없어서 설치하는 중이에요. 1~3분 걸려요...'
     winget install --id Python.Python.3.13 --scope user --silent --accept-package-agreements --accept-source-agreements | Out-Host
     $python = Find-Python
@@ -65,10 +78,29 @@ if (-not (Test-Path $pythonw)) { $pythonw = $python }
 Say "Python: $pythonw"
 
 # 2. 파일 복사 (기존 설정과 상태 파일은 그대로 둬요)
+Step 2 '친구들 데려오기'
 New-Item -ItemType Directory -Force $petDir | Out-Null
 Copy-Item (Join-Path $here 'desktop\*') $petDir -Recurse -Force
+Copy-Item (Join-Path $here 'uninstall.ps1') $petDir -Force  # 앱 목록의 "제거"가 이걸 실행해요
 Say "바탕화면 뭉치: $petDir"
+
+# 설치 프로그램에서 고른 것: 펫 설정에 넣어요 (다른 설정은 그대로)
+$petSettings = Join-Path $petDir 'settings.json'
+$ps = $null
+if (Test-Path $petSettings) { try { $ps = [IO.File]::ReadAllText($petSettings) | ConvertFrom-Json } catch { $ps = $null } }
+if (-not $ps) { $ps = New-Object PSObject }
+function Set-Pet($key, $value) {
+    if ($ps.PSObject.Properties[$key]) { $ps.$key = $value } else { $ps | Add-Member -NotePropertyName $key -NotePropertyValue $value }
+}
+$changed = $false
+if ($Skin -and (Test-Path (Join-Path $petDir "skins\$Skin.png"))) { Set-Pet 'skin' "$Skin.png"; $changed = $true }
+if ($AI) { Set-Pet 'ai' $AI; $changed = $true }
+if ($AICustom) { Set-Pet 'ai_custom' $AICustom; $changed = $true }
+if ($FromSetup) { Set-Pet 'auto_update' (-not $NoUpdate); $changed = $true }
+if ($changed) { [IO.File]::WriteAllText($petSettings, ($ps | ConvertTo-Json -Depth 32), (New-Object Text.UTF8Encoding $false)) }
+Step 3 '집 꾸미기'
 if ($hasClaude) {
+Step 4 'Claude 입력창에 자리 만들기'
 New-Item -ItemType Directory -Force $modDir | Out-Null
 # 예전 버전에만 있던 파일 정리
 Remove-Item (Join-Path $modDir 'hooks\bear.ts') -Force -ErrorAction SilentlyContinue
@@ -97,14 +129,39 @@ if (-not $current) {
 [IO.File]::WriteAllText($settingsFile, ($settings | ConvertTo-Json -Depth 32), (New-Object Text.UTF8Encoding $false))
 Say "Claude 설정에 등록: $settingsFile"
 } else {
-    Say 'Claude가 없어서 입력창 뭉치(모드)는 건너뛰었어요. 바탕화면 뭉치만 설치해요.'
-    Say '(뭉치를 더블클릭하면 말 걸기 칸이 열려요)'
+    if ($NoClaudeMod) { Say 'Claude 입력창 뭉치(모드)는 고르지 않아서 건너뛰었어요.' }
+    else {
+        Say 'Claude가 없어서 입력창 뭉치(모드)는 건너뛰었어요. 바탕화면 뭉치만 설치해요.'
+        Say '(뭉치를 더블클릭하면 말 걸기 칸이 열려요)'
+    }
 }
 
-if ($NoTask) { Write-Host ''; Say '(시험 모드: 자동 실행 등록은 건너뛰었어요)'; exit 0 }
+# 바탕화면 아이콘과 Windows 앱 목록(설정 → 앱 → 제거)
+$script = Join-Path $petDir 'desktop_pet.pyw'
+if ($FromSetup -and -not $testing) {
+    $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) '뭉치.lnk'
+    if ($NoShortcut) { Remove-Item $lnk -Force -ErrorAction SilentlyContinue }
+    else {
+        $sh = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+        $sh.TargetPath = $pythonw; $sh.Arguments = "`"$script`""; $sh.WorkingDirectory = $petDir
+        $sh.IconLocation = (Join-Path $petDir 'bear.ico'); $sh.Description = '뭉치 불러오기'
+        $sh.Save()
+        Say "바탕화면 아이콘: $lnk"
+    }
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Munchi'
+    New-Item -Path $key -Force | Out-Null
+    $version = ((Get-Content (Join-Path $petDir 'desktop_pet.pyw') -Encoding UTF8 | Select-String '^VERSION = "(.*)"' | Select-Object -First 1).Matches.Groups[1].Value)
+    $values = @{ DisplayName = '뭉치'; DisplayVersion = $version; Publisher = 'zulu003'; DisplayIcon = (Join-Path $petDir 'bear.ico');
+        UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $petDir 'uninstall.ps1')`"";
+        InstallLocation = $petDir; URLInfoAbout = 'https://github.com/zulu003/munchi' }
+    foreach ($k in $values.Keys) { Set-ItemProperty -Path $key -Name $k -Value $values[$k] }
+    Set-ItemProperty -Path $key -Name NoModify -Value 1 -Type DWord
+    Set-ItemProperty -Path $key -Name NoRepair -Value 1 -Type DWord
+}
+
+if ($NoTask) { Write-Host ''; Say '(시험 모드: 자동 실행 등록은 건너뛰었어요)'; Step 9 '끝'; exit 0 }
 
 # 4. 로그인할 때 바탕화면 뭉치가 켜지도록 등록하고 지금 켜기
-$script = Join-Path $petDir 'desktop_pet.pyw'
 $action = New-ScheduledTaskAction -Execute $pythonw -Argument "`"$script`"" -WorkingDirectory $petDir
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
@@ -114,13 +171,16 @@ if (Get-ScheduledTask -TaskName '뭉치 곰돌이 펫' -ErrorAction SilentlyCont
 }
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $set -Force `
     -Description '바탕화면 뭉치를 로그인할 때 켭니다' | Out-Null
-Say "로그인할 때 자동 실행: 작업 스케줄러 '$taskName'"
+if ($NoAutostart) { Disable-ScheduledTask -TaskName $taskName | Out-Null; Say '로그인할 때 자동 실행은 꺼 뒀어요' }
+else { Say "로그인할 때 자동 실행: 작업 스케줄러 '$taskName'" }
 
 Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
     Where-Object { $_.CommandLine -like '*desktop_pet*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Start-Sleep -Milliseconds 500
-Start-ScheduledTask -TaskName $taskName
+if ($NoAutostart) { Start-Process -FilePath $pythonw -ArgumentList "`"$script`"" -WorkingDirectory $petDir }
+else { Start-ScheduledTask -TaskName $taskName }
+Step 9 '끝'
 
 Write-Host ''
 if ($updating) {

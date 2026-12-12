@@ -73,7 +73,15 @@ if (Test-Path $claudeSettings) {
     }
 }
 
-# 4. 파일 지우기
+# 4. 바탕화면 아이콘과 Windows 앱 목록에서 빼기 (설치 프로그램으로 설치했을 때)
+if ($Root -eq $env:USERPROFILE) {
+    $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) '뭉치.lnk'
+    if (Test-Path $lnk) { Remove-Item $lnk -Force; Say "바탕화면 아이콘을 지웠어요" }
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Munchi'
+    if (Test-Path $key) { Remove-Item $key -Recurse -Force }
+}
+
+# 5. 파일 지우기
 foreach ($dir in @($modDir, $petDir)) {
     if (Test-Path $dir) {
         Remove-Item $dir -Recurse -Force
@@ -84,3 +92,4 @@ foreach ($dir in @($modDir, $petDir)) {
 Write-Host ''
 Write-Host '다 지웠어요. 그동안 함께해 줘서 고마워요!' -ForegroundColor Green
 Write-Host ''
+if ($MyInvocation.MyCommand.Path -like "$petDir*") { Read-Host '  Enter를 누르면 창이 닫혀요' | Out-Null }  # 앱 목록에서 지웠을 때
