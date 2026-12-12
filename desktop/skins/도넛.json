@@ -1,1 +1,1 @@
-{"zoom": 2, "credit": "Donut by CazBee (caz-bee.itch.io/donut), faces added", "wear": {"head": [12, 7], "head_w": 16, "eyes": [[6.3, 12.7], [18.3, 12.7]], "neck": [12, 17], "neck_w": 14}, "acts": ["roll"], "loops": ["roll"], "bare": ["roll"]}
+{"zoom": 2, "credit": "Donut by CazBee (caz-bee.itch.io/donut), faces added", "wear": {"head": [12, 7], "head_w": 16, "eyes": [[6.3, 12.7], [18.3, 12.7]], "neck": [12, 17], "neck_w": 14}, "acts": ["roll"], "loops": ["roll"], "bare": ["roll"], "lift": [0, 3, 5, 4, -1, 0, 3, 5, 4, -1, 0], "shift": [0, 2, 3, 2, -1, 0, 2, 3, 2, -1, 0]}

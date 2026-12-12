@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.33"  # release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.34"  # release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -7141,9 +7141,10 @@ class Pet:
             if posing:
                 frames, fi = self.skin["poses"][look]["left" if flip else "right"], 0
             frame = frames[fi]
-            lift = [] if acting or posing else (self.skin.get("lift") or [])
+            chewing = look == "eat" and pic is not None  # its own pictures, not walking steps: nothing to follow
+            lift = [] if acting or posing or chewing else (self.skin.get("lift") or [])
             lift = lift[fi] * self.skin["zoom"] if fi < len(lift) else 0
-            shift = [] if acting or posing else (self.skin.get("shift") or [])
+            shift = [] if acting or posing or chewing else (self.skin.get("shift") or [])
             shift = shift[fi] * self.skin["zoom"] if fi < len(shift) else 0
             bounce = 0
             if len(frames) == 1 and self.state == "walk" and PACE.get(mood, 0):
@@ -7173,7 +7174,7 @@ class Pet:
                 hat = (main.event_cap, hx, hy, (self.tick // 14) % 2 if main.event_cap == "party" else 0, self.hat)
             # most frames look exactly like the last one (resting, breathing between beats):
             # then leave the canvas alone instead of clearing and drawing it again
-            look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit)
+            look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit, lift, shift, posing)
             if look_now == getattr(self, "last_drawn", None):
                 return
             self.last_drawn = look_now

@@ -1,1 +1,1 @@
-{"zoom": 3, "credit": "Penguin, drawn for 뭉치 in the style of CazBee's animals", "wear": {"head": [9, 3], "head_w": 11, "eyes": [[8.5, 7.5], [13.5, 7.5]], "neck": [9, 11], "neck_w": 12}, "acts": ["slide"], "bare": ["slide"]}
+{"zoom": 3, "credit": "Penguin, drawn for 뭉치 in the style of CazBee's animals", "wear": {"head": [9, 3], "head_w": 11, "eyes": [[8.5, 7.5], [13.5, 7.5]], "neck": [9, 11], "neck_w": 12}, "acts": ["slide"], "bare": ["slide"], "lift": [0, 0, 1, 0, 1], "shift": [0, 0, 1, 0, 1]}
