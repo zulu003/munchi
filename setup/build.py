@@ -26,7 +26,7 @@ def payload(path):
                     full = os.path.join(root, name)
                     z.write(full, os.path.relpath(full, REPO).replace(os.sep, "/"))
         for name in ("install.ps1", "uninstall.ps1"):
-            z.write(os.path.join(REPO, name), name)
+            z.write(os.path.join(HERE, name), name)
 
 
 def main():

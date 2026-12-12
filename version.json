@@ -1,9 +1,9 @@
 {
- "version": "1.0.36",
- "notes": "펭귄 미끄럼 새로 그림 (날개 파닥·발 차기), README 새 단장",
+ "version": "1.0.37",
+ "notes": "저장소 정리: 설치 스크립트는 setup, zip 설치 파일은 zip설치 폴더로",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "6719547ca53a5ff2837bb32daf25f009d686a2f905539fc7afa95e81136d754e",
+  "desktop/desktop_pet.pyw": "df86b9cee2be67028ecf0c60ab64e0325e8f1873ba32207da5d02a5cc9858fda",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",

@@ -1,5 +1,5 @@
 ﻿# 뭉치 설치: 바탕화면 뭉치 + Claude 입력창 위 뭉치(모드)
-# 설치하기.cmd를 더블클릭하면 이 스크립트가 실행돼요.
+# zip설치\설치하기.cmd를 더블클릭하거나 설치 프로그램(Munchi-Setup.exe)이 실행하면 이 스크립트가 실행돼요.
 param(
     [string]$Root = $env:USERPROFILE,  # 설치할 사용자 폴더
     [switch]$NoTask,                   # 시험용: 자동 실행 등록과 실행을 건너뜀
@@ -16,6 +16,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
+# 펫 파일(desktop, mod)이 있는 곳: 설치 프로그램 안에서는 같은 폴더, 저장소에서는 한 칸 위(setup의 부모)
+$src = if (Test-Path (Join-Path $here 'desktop')) { $here } else { Split-Path -Parent $here }
 $claudeDir = Join-Path $Root '.claude'
 $modDir = Join-Path $claudeDir 'mods\pixel-pet'
 $petDir = Join-Path $claudeDir 'pixel-pet'
@@ -80,7 +82,7 @@ Say "Python: $pythonw"
 # 2. 파일 복사 (기존 설정과 상태 파일은 그대로 둬요)
 Step 2 '친구들 데려오기'
 New-Item -ItemType Directory -Force $petDir | Out-Null
-Copy-Item (Join-Path $here 'desktop\*') $petDir -Recurse -Force
+Copy-Item (Join-Path $src 'desktop\*') $petDir -Recurse -Force
 Copy-Item (Join-Path $here 'uninstall.ps1') $petDir -Force  # 앱 목록의 "제거"가 이걸 실행해요
 Say "바탕화면 뭉치: $petDir"
 
@@ -104,7 +106,7 @@ Step 4 'Claude 입력창에 자리 만들기'
 New-Item -ItemType Directory -Force $modDir | Out-Null
 # 예전 버전에만 있던 파일 정리
 Remove-Item (Join-Path $modDir 'hooks\bear.ts') -Force -ErrorAction SilentlyContinue
-Copy-Item (Join-Path $here 'mod\pixel-pet\*') $modDir -Recurse -Force
+Copy-Item (Join-Path $src 'mod\pixel-pet\*') $modDir -Recurse -Force
 Say "입력창 뭉치 모드: $modDir"
 
 # 3. 모든 대화에서 모드를 불러오도록 Claude 설정에 등록

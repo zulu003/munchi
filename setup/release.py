@@ -1,7 +1,7 @@
 """Publish a new version of the pet: everyone's pet picks it up by itself within a few hours.
 
-    python release.py "무엇이 바뀌었는지 한 줄"          (1.0.3 -> 1.0.4)
-    python release.py "큰 변화" --version 1.1.0
+    python setup/release.py "무엇이 바뀌었는지 한 줄"          (1.0.3 -> 1.0.4)
+    python setup/release.py "큰 변화" --version 1.1.0
 
 It copies the pet as it runs on this computer (~/.claude/pixel-pet and ~/.claude/mods/pixel-pet)
 into this folder, writes the new version into the pet, lists every file with its checksum in
@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 
-REPO = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 LIVE_PET = os.path.join(HOME, ".claude", "pixel-pet")
 LIVE_MOD = os.path.join(HOME, ".claude", "mods", "pixel-pet")
@@ -90,7 +90,7 @@ def main():
     print(f"v{old} -> v{version} 올렸어요: {notes}")
 
     # 5. the installer (Munchi-Setup.exe) on the release page: the README's download button points at the latest one
-    sys.path.insert(0, os.path.join(REPO, "setup"))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import build
     exe = build.main()
     gh = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
