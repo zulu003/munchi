@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.43"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.44"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1996,7 +1996,7 @@ HELP_TABS = [
         ("날씨", "오늘 날씨", "1.0.0", True), ("날씨 지역 서울", "날씨 지역 바꾸기", "1.0.0", False),
         ("소리 줄여", "볼륨 줄이기", "1.0.0", True), ("다음 곡", "다음 노래", "1.0.0", True),
         ("일시정지", "재생·일시정지", "1.0.0", True), ("캡처", "화면 캡처", "1.0.0", True),
-        ("검색 ○○", "인터넷 검색", "1.0.0", False), ("유튜브 ○○", "유튜브 검색", "1.0.0", False),
+        ("검색 ○○", "인터넷 검색", "1.0.0", False), ("제주도 항공권 최저가 찾아줘", "찾기 심부름: 알맞은 사이트를 열어 줘요", "1.0.44", True), ("유튜브 ○○", "유튜브 검색", "1.0.0", False),
         ("다운로드 열어", "폴더 열기", "1.0.0", True), ("바로가기 ○○ C:\\폴더", "자주 여는 곳 등록", "1.0.0", False),
         ("3*45+12", "계산하기", "1.0.0", True),
     ]),
@@ -2015,7 +2015,7 @@ HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank t
     ("할 일 · D-day", "#F4C542", ["할 일 보고서 금요일까지", "할 일", "1번 끝", "D-day 시험 12월 20일", "D-day"]),
     ("집중 타이머", "#7FC4F0", ["타이머 25", "쉬자 10", "5분 더", "남은 시간", "오늘 얼마나 집중했어?"]),
     ("생활", "#8FD18A", ["날씨", "날씨 지역 서울", "소리 줄여", "다음 곡", "일시정지", "캡처"]),
-    ("찾기 · 열기 · 계산", "#C9A7F0", ["검색 ○○", "유튜브 ○○", "다운로드 열어", "바로가기 ○○ C:\\폴더", "3*45+12"]),
+    ("찾기 · 열기 · 계산", "#C9A7F0", ["○○ 찾아줘", "검색 ○○", "유튜브 ○○", "다운로드 열어", "바로가기 ○○ C:\\폴더", "3*45+12"]),
     ("AI", "#E8A87C", ["클로드 열어", "챗지피티 열어", "제미나이 열어", "AI 열어", "클로드한테 ○○ 물어봐"]),
     ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와", "친밀도",
               "내 생일은 ○○월 ○○일", "옷장", "리본 입어", "옷 벗어", "뭉치 집", "일어나", "선물 상자",
@@ -2230,6 +2230,49 @@ def search_url(engine, words):
     q = urllib.parse.quote_plus(words)
     return {"youtube": f"https://www.youtube.com/results?search_query={q}",
             "naver": f"https://search.naver.com/search.naver?query={q}"}.get(engine, f"https://www.google.com/search?q={q}")
+
+
+# 찾기 심부름: what is asked for -> which kind of site. Checked in this order; the first that fits wins.
+ERRANDS = [
+    ("flight", r"항공|비행기|비행\s*편|왕복|편도|티켓.*(가는|행)", "항공권"),
+    ("hotel", r"호텔|숙소|펜션|리조트|게스트\s*하우스|게하|에어비앤비|모텔|민박|글램핑", "숙소"),
+    ("place", r"맛집|카페|근처|주변|가는\s*길|길\s*찾|위치|어디\s*있|병원|약국|주차장|술집|빵집|가볼\s*만한|놀\s*곳|데이트\s*코스", "지도"),
+    ("video", r"영상|동영상|유튜브|강의|뮤비|노래\s*듣", "영상"),
+    ("news", r"뉴스|소식|기사", "뉴스"),
+    ("shop", r"최저가|가격|얼마|쇼핑|사고\s*싶|구매|살\s*(래|만한)|할인|특가|추천\s*템", "쇼핑"),
+]
+ERRAND_SAY = {"flight": "항공권 찾아볼게요~ ✈", "hotel": "묵을 곳 찾아볼게요~", "place": "지도에서 찾아볼게요~",
+              "video": "영상 찾아볼게요~", "news": "뉴스 찾아볼게요~", "shop": "제일 싼 곳 찾아볼게요~",
+              "web": "찾아볼게요~"}
+
+
+def errand_kind(words):
+    for kind, pattern, _ in ERRANDS:
+        if re.search(pattern, words):
+            return kind
+    return "web"
+
+
+def errand_url(words, engine="naver"):
+    """The page that answers the errand: the flight and hotel finders, the map, the shops, the news, or a plain search."""
+    import urllib.parse
+    kind = errand_kind(words)
+    if kind == "shop":  # the shops want the thing's name, not "how much"
+        words = re.sub(r"\s*(최저가|가격|얼마야|얼마|쇼핑|사고\s*싶어|구매)\s*", " ", words).strip() or words
+    q = urllib.parse.quote_plus(words)
+    path = urllib.parse.quote(words)
+    google = engine == "google"
+    return kind, {
+        "flight": f"https://www.google.com/travel/flights?q={q}",
+        "hotel": f"https://www.google.com/travel/search?q={q}",
+        "place": f"https://www.google.com/maps/search/{path}" if google else f"https://map.naver.com/p/search/{path}",
+        "video": f"https://www.youtube.com/results?search_query={q}",
+        "news": f"https://www.google.com/search?tbm=nws&q={q}" if google
+                else f"https://search.naver.com/search.naver?where=news&query={q}",
+        "shop": f"https://www.google.com/search?tbm=shop&q={q}" if google
+                else f"https://search.shopping.naver.com/search/all?query={q}",
+        "web": search_url("google" if google else "naver", words),
+    }[kind]
 
 
 CITIES = {  # the big ones, so a short name always finds the right place
@@ -2463,6 +2506,14 @@ def parse_command(text):
         re.match(r"^(?:(구글|네이버)(?:에서|에)?\s*)?(.+?)\s*검색\s*(해\s*줘|해|해\s*봐)?$", t)
     if m and m.group(2).strip():
         return "search", ({"네이버": "naver"}.get(m.group(1), "google"), m.group(2).strip())
+    # 찾기 심부름: "○○ 찾아줘", "○○ 알아봐 줘", "○○ 최저가"
+    m = re.match(r"^(?:뭉치\s*야?\s*,?\s*)?(.+?)\s*(?:좀\s*)?(찾아\s*(?:봐\s*)?(?:줘|줄래|주세요|와\s*줘)?|찾아\s*봐|알아\s*(?:봐\s*)?(?:줘|줄래|주세요)|알아\s*봐|최저가)\s*[.!?~]*$", t)
+    if m and len(m.group(1).strip()) >= 2:
+        words = m.group(1).strip()
+        words = re.sub(r"\s*(을|를|좀)$", "", words).strip()
+        if m.group(2).startswith("최저가"):
+            words += " 최저가"
+        return "errand", words
     # weather
     m = re.match(r"^(날씨|지역)\s*(지역|도시)?\s*(?:을|를)?\s*(.+?)\s*(?:으로|로)?\s*(바꿔\s*줘|바꿔|설정|정해)?$", t)
     if m and (m.group(2) or m.group(1) == "지역") and m.group(3) not in ("어때", "알려 줘", "알려줘"):
@@ -3160,6 +3211,11 @@ class Pet:
         for key, label in SIZES:
             sizes.add_radiobutton(label=label, value=key, variable=self.size_var, command=lambda k=key: self.set_size(k))
         self.settings_menu.add_cascade(label="크기", menu=sizes)
+        self.errand_var = tk.StringVar(value=load_settings().get("errand_site", "naver"))
+        sites = tk.Menu(self.menu, tearoff=0)
+        for key, label in (("naver", "네이버 (지도·쇼핑·뉴스)"), ("google", "구글")):
+            sites.add_radiobutton(label=label, value=key, variable=self.errand_var, command=lambda k=key: self.set_errand_site(k))
+        self.settings_menu.add_cascade(label="찾기 심부름 사이트", menu=sites)
         self.clip_var = tk.BooleanVar(value=bool(load_settings().get("clip_history", False)))
         self.settings_menu.add_checkbutton(label="클립보드 기록 (복사한 글 10개 기억, 끄면 잊어요)", variable=self.clip_var,
                                            command=lambda: self.run_command("클립보드 기록 켜" if self.clip_var.get()
@@ -4295,6 +4351,8 @@ class Pet:
                 self.set_local("happy", 2, f"'{words}' 찾아볼게요!" if words else "유튜브 열었어요")
             else:
                 self.say("브라우저를 못 열었어요", 2.5, True)
+        elif action == "errand":
+            self.run_errand(arg)
         elif action == "weather_city":
             self.say(f"'{arg}' 찾아볼게요…", 2, True)
             self.background(lambda: find_city(arg), self.got_city)
@@ -5850,6 +5908,27 @@ class Pet:
             self.set_local("happy", 2.5, random.choice(["열었어요!", "짠! 열었어요", "여기요~"]))
         except OSError:
             self.set_local("cry", 3.5, "열 수가 없어요… 경로를 확인해 주세요")
+
+    def run_errand(self, words):
+        """찾기 심부름: think about it a moment with a magnifier, then open the page that has the answer."""
+        engine = load_settings().get("errand_site", "naver")
+        kind, url = errand_url(words, engine)
+        self.set_local("thinking", 2.2, f"🔍 '{words}'\n{ERRAND_SAY[kind]}")
+        self.pause = max(self.pause, 50)
+
+        def go():
+            if open_url(url):
+                self.set_local("happy", 3, random.choice(["찾았어요! 화면에서 골라 보세요~", "여기 있어요! 🔍",
+                                                          "심부름 완료! 천천히 보세요~"])
+                               + ("\n(가격은 예약 전에 한 번 더 확인해요!)" if kind in ("flight", "hotel", "shop") else ""))
+                self.bond(1)
+            else:
+                self.say("브라우저를 못 열었어요…", 2.5, True)
+        self.root.after(1600, go)
+
+    def set_errand_site(self, key):
+        save_settings(errand_site=key)
+        self.say({"naver": "이제 네이버에서 찾아올게요!", "google": "이제 구글에서 찾아올게요!"}[key], 2.5, True)
 
     def ask_claude(self, question):
         """Put the question on the clipboard and in Claude's prompt box; the person presses Enter."""

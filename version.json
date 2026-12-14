@@ -1,9 +1,9 @@
 {
- "version": "1.0.43",
- "notes": "음식 친구들: 맛 6가지씩 (도넛 말차·레몬·블루베리, 식빵 계란·초코잼·꿀, 버거 베이컨·새우·불고기 추가). 발 없이 슬라임처럼 통통 뛰어다녀요. 흰 테두리와 예전처럼 작은 크기로. 옷장이 나와 있을 때도 원하는 옷 입히기",
+ "version": "1.0.44",
+ "notes": "찾기 심부름: \"제주도 항공권 최저가 찾아줘\", \"강남역 맛집 찾아줘\", \"에어팟 최저가\"처럼 말하면 항공권·숙소·지도·쇼핑·뉴스·영상 중 알맞은 곳을 열어 줘요. 설정 → 찾기 심부름 사이트(네이버/구글)",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "1428bcf1e00917bf062fdde9331b98f55c5466d81a605d9ed079fa2a9881d17d",
+  "desktop/desktop_pet.pyw": "de6b86e7bc40d862458c1d514f6b55a3bf322d05925eff29ee77e29aa7f4902e",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
