@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.48"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.49"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -538,7 +538,8 @@ HEARTS = [10, 30, 70, 150]  # points for each heart of friendship
 
 
 # Level: Claude Code work (the mod's xp) plus time together on the desktop, so it grows without Claude Code too.
-DESK_XP = {"pat": 1, "snack": 2, "ball": 2, "errand": 1, "hello": 5}  # focus: 1 for every 5 minutes
+# tuned so about 6 hours a day at the computer, with a little play, reaches level 20 (1444 XP) in 3 days
+DESK_XP = {"pat": 3, "snack": 5, "ball": 5, "errand": 3, "hello": 40, "time": 1}  # time: each minute someone is there; focus: 1 a minute
 
 
 def level_of(xp):
@@ -5678,6 +5679,14 @@ class Pet:
             return False
         return self.state == "rest" or self.pause > 0 or not PACE.get(self.mood(), 0)
 
+    def together(self, now):
+        """Each minute someone is at the computer with the pet is worth a little XP."""
+        if self.friend_of is not None or now < getattr(self, "next_together", 0):
+            return
+        self.next_together = now + 60
+        if idle_seconds() < 300:
+            self.earn("time")
+
     def daily_hello(self):
         """The first time someone is at the computer each day: a little XP for coming back."""
         if self.friend_of is not None or idle_seconds() > 120:
@@ -5894,8 +5903,7 @@ class Pet:
         self.focus_log = {d: self.focus_log[d] for d in keep}
         save_settings(focus_log=self.focus_log)
         self.focus_started = 0.0
-        if mins >= 5:
-            self.earn("focus", mins // 5)
+        self.earn("focus", mins)
 
     def focus_report(self):
         now = time.time()
@@ -6035,6 +6043,7 @@ class Pet:
                 self.check_deadlines(now)
             self.morning_note(now)
             self.daily_hello()
+            self.together(now)
         if self.focus_until and now >= self.focus_until:
             kind, self.focus_until = self.focus_kind, 0.0
             if kind == "focus":
