@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.44"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.45"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -955,6 +955,24 @@ def wear_pot(a):
 
 
 # name: (on the head, on the face and body)
+# 곰돌이's secret: a teal twin-tail wig and a singer's outfit, drawn for its own shape (head and neck spots)
+DIVA_PAL = {'o': '#16545A', 'b': '#40CCC6', 's': '#249C9C', 'h': '#9CF0E8', 'k': '#2C2C38', 'p': '#F45492', 'G': '#D6DAE2', 'g': '#A8AEBA', 'd': '#787E8C', 'K': '#3A3A46', 'J': '#22222C', 't': '#40CCC6', 'T': '#167878'}
+DIVA_HAIR = (-14, 0, ['......ppkooooooooooookpp.....', '.....okkJobbbbbbbbbboJkk.....', '....ohkkkohhohhbhhbbokkkoo...', '...ohhssobbo.obbo.obbohhsso..', '..ohhbsoobo...oo...obohhbso..', '..ohbbsooo..........ooohbbso.', '..ohbso.oo..........oo.ohbso.', '.ohbso..o............o.ohbso.', '.ohbso.................ohbso.', '.ohbso.................ohbso.', '.ohbso.................ohbso.', '.ohbso.................ohbso.', '.ohso...................ohso.', '.ohso....................ohso', '.oho......................oho', 'oho.......................oho', 'oo.........................oo', 'o...........................o'])
+DIVA_BODY = (-4, -1, ['.ttttttTt.', 'GGGGGTtGG.', 'ktGGGTtGgd', 'KKJKJTJKJK', 'tttttTttt.'])
+
+
+def wear_diva_hair(a):
+    hx, hy = a["head"]
+    dx, dy, rows = DIVA_HAIR
+    return _rows(rows, DIVA_PAL, hx + dx, hy + dy)
+
+
+def wear_diva_outfit(a):
+    nx, ny = a["neck"]
+    dx, dy, rows = DIVA_BODY
+    return _rows(rows, DIVA_PAL, nx + dx, ny + dy)
+
+
 OUTFITS = {"러블리": ((wear_ribbon, wear_flower), ()),
            "겨울": ((wear_beanie,), (wear_scarf,)),
            "똑똑이": ((wear_gradcap,), (wear_glasses, wear_bowtie)),
@@ -966,11 +984,13 @@ OUTFITS = {"러블리": ((wear_ribbon, wear_flower), ()),
            "마녀": ((wear_witchhat,), (wear_orangebow,)),
            "우비": ((wear_rainhat,), (wear_raincoat,)),
            "밀짚모자": ((wear_strawhat,), ()),
-           "냄비": ((wear_pot,), ())}
+           "냄비": ((wear_pot,), ()),
+           "디바": ((wear_diva_hair,), (wear_diva_outfit,))}
 # outfits that are not there from the start: what opens them
 OUTFIT_RULES = {"별빛": ("level", 20), "셰프": ("level", 30), "베프": ("hearts", 4),
                 "산타": ("season", "christmas"), "마녀": ("season", "halloween"),
-                "우비": ("weather", "rain"), "밀짚모자": ("weather", "hot"), "냄비": ("prank", None)}
+                "우비": ("weather", "rain"), "밀짚모자": ("weather", "hot"), "냄비": ("prank", None),
+                "디바": ("egg", "곰돌이")}  # only ever found by chance, never asked for or listed
 OUTFIT_WORDS = {"러블리": "러블리|리본|꽃핀", "겨울": "겨울|비니|목도리|털모자", "똑똑이": "똑똑이|안경|학사모|나비\\s*넥타이",
                 "왕실": "왕실|왕관|망토|공주|왕자", "별빛": "별빛|별\\s*핀|별\\s*망토", "셰프": "셰프|요리사|요리\\s*모자",
                 "베프": "베프|꽃\\s*왕관|하트\\s*목걸이", "산타": "산타", "마녀": "마녀", "우비": "우비|비옷",
@@ -996,7 +1016,8 @@ OUTFIT_SAY = {"러블리": ["리본 달았어요~ 어때요?", "꽃단장 완료
 OUTFIT_SAY.update({"별빛": ["반짝반짝~ ✨", "별님이 된 것 같아!"], "셰프": ["오늘의 셰프 등장!", "맛있는 거 만들어 줄게~"],
                    "베프": ["베프 옷이다~ ♥", "우리 평생 친구 맞지?"], "산타": ["호호호~ 메리 크리스마스!", "선물 배달 갑니다~"],
                    "마녀": ["수리수리 마수리~!", "마법 걸어 줄까?"], "우비": ["비 와도 괜찮아!", "첨벙첨벙 준비 완료!"],
-                   "밀짚모자": ["여름 준비 끝!", "시원하다~"], "냄비": ["히히 어때? 멋지지?"]})
+                   "밀짚모자": ["여름 준비 끝!", "시원하다~"], "냄비": ["히히 어때? 멋지지?"],
+                   "디바": ["♪ 라~라라~ 노래할게요!", "오늘은 내가 무대 주인공! ♪", "마이크 체크, 원 투~ ♪"]})
 # everybody in the same clothes, three or more of them: a little secret
 UNIFORMS = [{"id": "uniform-" + k, "outfit": k, "name": name, "lines": lines} for k, name, lines in [
     ("러블리", "러블리 클럽", ["우리 다 리본!", "꺄~ 맞춤이다", "러블리 파워!"]),
@@ -3439,7 +3460,7 @@ class Pet:
                 continue
             have = p.outfits_for()
             for k in OUTFITS:
-                if k == "냄비":
+                if k == "냄비" or OUTFIT_RULES.get(k, ("",))[0] == "egg":
                     continue
                 if k in have:
                     sub.add_command(label=("✓ " if p.outfit == k else "    ") + k,
@@ -6710,6 +6731,9 @@ class Pet:
                 key = random.choice(special)
             else:
                 key = random.choice([k for k in avail if k != p.outfit] or avail)
+            if (p.skin_name == "곰돌이.png" and not (want and p is target) and not everyone and not uniform
+                    and p.outfit != "디바" and random.random() < (0.6 if time.strftime("%m-%d") == "03-09" else 0.04)):
+                key = "디바"
             prank = p.skin_name == "데빌.png" and key != want and not uniform and random.random() < 0.25
             p.dress = {"closet": c, "outfit": "냄비" if prank else key, "until": until, "prank": prank}
             p.skit_until = until
@@ -7017,6 +7041,12 @@ class Pet:
             self.set_local("happy", 2, random.choice(["첨벙첨벙!", "비 와도 끄떡없지롱"]))
         elif k == "밀짚모자":
             self.set_local("happy", 2.5, random.choice(["여름이다~!", "수박 먹고 싶다", "모자 그늘 시원해~"]))
+        elif k == "디바":
+            self.pause = max(self.pause, 110)
+            self.set_local("star", 3.6, random.choice(["♪ 라라라~ ♪", "♬ 랄랄라~ 랄라~", "♪ 오늘도 노래해요~", "♬ 하나 둘 셋 넷!"]))
+            for i, o in enumerate(near[:3]):
+                later(1300 + 600 * i, lambda o=o: (o.set_local("party", 2.4), o.hop(-6), o.say(
+                    random.choice(["앵콜! 앵콜!", "꺄아~!", "응원봉 흔들흔들~", "최고야~!"]), 1.6, force=True)))
         elif k == "냄비":
             self.set_local("mischief", 2, random.choice(["덜그럭덜그럭", "냄비 모자 최고 아냐?"]))
             if near:
