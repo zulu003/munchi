@@ -486,7 +486,8 @@ def basics_sheet():
     text(d, (60, 1180), "README 새 단장은 고른 방향이 정해진 뒤 그 기능을 중심으로 그림을 다시 그려요.", 22, MID, "Medium")
     sh.convert("RGB").save(f"{OUT}/2-기본-다지기.png")
 
-os.makedirs(OUT, exist_ok=True)
-main_sheet()
-basics_sheet()
-print("ok")
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    main_sheet()
+    basics_sheet()
+    print("ok")
