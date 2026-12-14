@@ -6,6 +6,8 @@ param(
     [switch]$DeleteSettings            # 묻지 않고 설정까지 지움
 )
 $ErrorActionPreference = 'Stop'
+# 다른 폴더(시험 폴더)를 지울 때는 이 컴퓨터의 진짜 뭉치와 자동 실행을 절대 건드리지 않아요
+if ($Root -ne $env:USERPROFILE) { $NoTask = [switch]$true }
 $claudeDir = Join-Path $Root '.claude'
 $modDir = Join-Path $claudeDir 'mods\pixel-pet'
 $petDir = Join-Path $claudeDir 'pixel-pet'
