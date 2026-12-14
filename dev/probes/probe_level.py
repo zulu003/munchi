@@ -1,4 +1,4 @@
-# Desktop XP: the level grows on the desktop too (petting, snacks, play, focus, the first hello of a day),
+# Desktop XP: the level grows on the desktop too (time together, petting, snacks, play, focus, the first hello of a day),
 # with no daily limit, and adds to the XP from Claude Code.
 import json, os, time, traceback
 PET = os.path.expanduser(r"~/.claude/pixel-pet/desktop_pet.pyw")
@@ -30,23 +30,33 @@ def steps():
     json.dump(s, open("probe-level.json", "w", encoding="utf-8")); p.level = 1; p.refresh_level(cheer=False)
     check("no Claude Code: starts at level 1", p.level == 1, p.level)
     p.last_bond = 0; p.pat()
-    check("petting gives 1 XP", settings().get("desk_xp") == 1, settings().get("desk_xp"))
+    check("petting gives 3 XP", settings().get("desk_xp") == 3, settings().get("desk_xp"))
     p.pat()
-    check("petting again right away gives nothing more", settings().get("desk_xp") == 1)
+    check("petting again right away gives nothing more", settings().get("desk_xp") == 3)
     for _ in range(100):
         p.earn("snack")
-    check("no daily limit: 100 snacks give 200", settings().get("desk_xp") == 201, settings().get("desk_xp"))
-    check("level rose to 8 without Claude Code", p.level == 8, p.level)
-    # focus counts 1 per 5 minutes
+    check("no daily limit: 100 snacks give 500", settings().get("desk_xp") == 503, settings().get("desk_xp"))
+    check("level rose to 12 without Claude Code", p.level == 12, p.level)
+    # focus counts 1 a minute
     p.focus_started = time.time() - 25 * 60; p.focus_until = time.time()
     p.log_focus(time.time())
-    check("25 minutes of focus gives 5", settings().get("desk_xp") == 206, settings().get("desk_xp"))
+    check("25 minutes of focus gives 25", settings().get("desk_xp") == 528, settings().get("desk_xp"))
     s = settings(); s["xp_hello"] = "2000-01-01"; json.dump(s, open("probe-level.json", "w", encoding="utf-8"))
     g["idle_seconds"] = lambda: 0
     p.daily_hello()
-    check("first hello of the day gives 5", settings().get("desk_xp") == 211, settings().get("desk_xp"))
+    check("first hello of the day gives 40", settings().get("desk_xp") == 568, settings().get("desk_xp"))
     p.earn("hello"); before = settings().get("desk_xp"); p.daily_hello()
     check("hello only once a day", settings().get("desk_xp") == before)
+    p.next_together = 0; p.together(time.time()); after = settings().get("desk_xp")
+    check("a minute together gives 1", after == before + 1, (before, after))
+    p.together(time.time())
+    check("not twice in the same minute", settings().get("desk_xp") == after)
+    g["idle_seconds"] = lambda: 600; p.next_together = 0; p.together(time.time())
+    check("nobody there: nothing", settings().get("desk_xp") == after)
+    g["idle_seconds"] = lambda: 0
+    X = g["DESK_XP"]
+    day = 6 * 60 * X["time"] + X["hello"] + 10 * X["pat"] + 5 * X["snack"] + X["ball"] + 25  # 6 hours, a little play, one 25-minute focus
+    check("6 hours a day with a little play: level 20 within 3 days", g["level_of"](3 * day) >= 20, (day, g["level_of"](3 * day)))
     # with Claude Code: both add up, and the first read does not throw a party
     n = len(parties)
     json.dump({"mood": "idle", "level": 24, "xp": 2256}, open("probe-level-state.json", "w", encoding="utf-8"))
@@ -62,6 +72,6 @@ def steps():
     s = settings(); s["desk_xp"] = g["xp_for"](20); json.dump(s, open("probe-level.json", "w", encoding="utf-8")); p.refresh_level(cheer=False)
     check("desktop XP alone can reach 별빛 (level 20)", p.level == 20, p.level)
 def done():
-    check("level up has a party", any("레벨 8" in c for c in parties), parties)
+    check("level up has a party", any("레벨 12" in c for c in parties), parties)
     print("errors:", errs or "none", "| passed", sum(results), "/", len(results)); p.quit()
 p.root.after(1500, go); p.root.after(30000, done); p.root.mainloop()
