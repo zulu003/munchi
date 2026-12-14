@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.45"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.46"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -6121,6 +6121,10 @@ class Pet:
         bw, bh = self.bubble_size
         at = (int(self.x + self.W / 2 - bw / 2), max(int(self.y) - bh + 2 * S, 0))
         at = self.make_room(at, bw, bh)
+        # keep it on the pet's monitor, so a pet peeking out from the edge of the screen still
+        # shows its whole bubble instead of half of it
+        l, t, r, b = self.where()
+        at = (int(min(max(at[0], l + 2), max(l + 2, r - bw - 2))), int(min(max(at[1], t), max(t, b - bh))))
         if at != self.bubble_at:
             self.bubble_at = at
             self.bubble.geometry(f"+{at[0]}+{at[1]}")
