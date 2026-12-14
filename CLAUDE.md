@@ -15,6 +15,10 @@
 - 시험할 때 미디어 키, 화면 캡처, 종료를 실제로 누르지 않아요. 심부름 시험은 `open_url`을 막아 두고 해요.
 - 시험 설치는 `--test-root` / `-Root`와 `-NoTask`를 붙여 임시 폴더에만 해요. `uninstall.ps1` 시험에는 반드시 `-NoTask`를 붙여요.
 - 내가 띄운 프로그램만 꺼요.
+- **옮기기 쉽게 일해요.** 2027년 1월 20일쯤 새 컴퓨터로 옮겨요. 그래서
+  - 스크립트에 `C:/Users/User/...` 같은 이 컴퓨터만의 경로를 쓰지 않아요. `os.path.expanduser("~/.claude/...")`나 `$env:USERPROFILE`을 써요.
+  - 남겨야 할 건 이 컴퓨터에만 두지 않아요. 공개해도 되는 건 이 저장소, 숨은 내용·시안·작업 스크립트는 `munchi-secret`에 커밋하고 바로 푸시해요.
+  - 알아낸 사실이나 정한 규칙은 Claude 기억 노트가 아니라 이 파일(또는 비밀 노트)에 적어요. 기억 노트는 새 컴퓨터로 따라오지 않아요.
 - 저작권: 실존 캐릭터나 로고는 넣지 않아요. 그 캐릭터를 떠올리게 하는 옷 정도만 넣어요.
 - 커밋에 사용자 개인 메일을 넣지 않아요. git 사용자 정보는 이 저장소에만 설정돼 있어요(zulu003, noreply 주소). 직접 쓴 커밋 끝에는 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`을 붙여요. `release.py`가 만드는 커밋에는 붙이지 않아요. main에 배포·푸시하는 건 허락받았어요.
 
@@ -26,7 +30,7 @@
 | Claude Code 모드 | `~/.claude/mods/pixel-pet/` (`hooks/register.tsx`, 그림 `hooks/skins.ts`) |
 | 공개 저장소 | `zulu003/munchi`, 이 폴더 (`~/.claude/munchi-repo`) |
 | 펫을 켜는 예약 작업 | 작업 스케줄러의 "뭉치" |
-| 파이썬 (PIL, numpy 있음) | `C:/Users/User/AppData/Local/Python/pythoncore-3.14-64/python.exe` |
+| 파이썬 (PIL, numpy 있음) | 옛 노트북: `%LOCALAPPDATA%/Python/pythoncore-3.14-64/python.exe`. 새 컴퓨터에서는 그 컴퓨터의 경로로 바꿔 적어요. |
 
 **작업 순서:** 항상 **실제 펫 파일**(`~/.claude/pixel-pet`)을 고쳐요. 그다음 `release.py`가 그 파일을 저장소로 복사해요. 저장소의 `desktop/desktop_pet.pyw`를 직접 고치면 다음 배포 때 덮어써져요.
 
@@ -40,7 +44,9 @@
    - `gh repo clone zulu003/munchi-secret ~/.claude/munchi-secret` (비공개)
 3. 두 저장소 모두에 커밋 정보를 저장소 안에만 설정해요. `git config user.name zulu003`, `git config user.email 351738202+zulu003@users.noreply.github.com`
 4. 뭉치를 설치해서 실제 펫 파일을 만들어요. 릴리스의 `Munchi-Setup.exe`를 실행하거나 `setup/install.ps1`을 실행하면 돼요. 그러면 `~/.claude/pixel-pet`, `~/.claude/mods/pixel-pet`, 예약 작업 "뭉치"가 생겨요. `release.py`는 이 실제 파일을 복사해서 배포하니까 이 단계가 꼭 필요해요.
-5. 아래 표의 파이썬 경로는 옛 노트북 기준이에요. 새 컴퓨터의 경로로 읽어요.
+5. 위 표의 파이썬 경로를 새 컴퓨터 경로로 고쳐요.
+6. 뭉치가 쌓은 기록(친밀도, 입은 옷, 찾은 모임, 레벨 등)을 옮기려면, 예전 노트북의 `~/.claude/pixel-pet/settings.json`과 `state.json`을 새 컴퓨터의 같은 자리에 복사해요. 설치 프로그램은 있던 `settings.json`을 지우지 않고 고른 값만 덮어써요. 이 두 파일에는 알림 같은 개인 기록이 있으니 공개 저장소에는 올리지 않아요.
+7. `python dev/probes/probe_parse.py` 같은 시험을 한 번 돌려서 잘 되는지 확인해요(경로는 모두 `~` 기준이라 그대로 돌아요).
 
 예전 노트북의 Claude 기억 노트는 따라오지 않아요. 필요한 건 모두 이 파일과 비공개 저장소에 적어 두었어요.
 
@@ -67,7 +73,7 @@ python setup/release.py "배포 메모"
 | `make_mod_skins.py` | 스킨 폴더를 모드 그림 파일로 바꿔요. `python make_mod_skins.py <skins 폴더> <skins.ts>` |
 | `readme_art.py` | README 그림을 다시 만들어요(배너, 행진 움짤, 친구 12마리, 버튼, 아이콘). `python readme_art.py banner parade skins` 처럼 골라서 만들 수 있고, `out/`에 저장돼요. 만든 그림은 `docs/`, `docs/readme/`로 복사해요. |
 | `v2/` | v2.0.0 계획(`계획.md`: 정한 것, 기능 목록, 만드는 순서), 시안 그림 1~10, 시안을 다시 그리는 `*_sian.py`. 저장소 안 파일만 읽어서 새 컴퓨터에서도 돌아가요. |
-| `probes/*.py` | 실제 펫 코드를 불러와 시험해요. 각자 `probe-*.json` 설정 파일을 써요. 지금까지 모두 통과했어요(말 알아듣기 89/89, 맛 21/21, 옷장 6/6, 심부름, 벽 말풍선 4/4). |
+| `probes/*.py` | 실제 펫 코드를 불러와 시험해요. 각자 `probe-*.json` 설정 파일을 써요. 지금까지 모두 통과했어요(말 알아듣기 89/89, 맛 21/21, 옷장 6/6, 심부름, 벽 말풍선 4/4, 레벨 17/17). 시험 설정 파일이 남지 않게 임시 폴더에서 실행해요. 옷장 시험은 2분쯤 걸려요. |
 
 ## 지금 상태 (v1.0.46, 2026-12-14)
 
@@ -77,6 +83,12 @@ python setup/release.py "배포 메모"
 - **찾기 심부름:** 항공권, 숙소, 지도, 쇼핑, 뉴스, 영상 검색을 열어 줘요(네이버/구글).
 - **이웃 뭉치:** 같은 네트워크의 뭉치끼리 놀러 가요.
 - **최근 고친 것:** 벽에 숨었을 때 말풍선이 화면 안으로 들어와요(v1.0.46). README 그림의 음식 친구들을 새 도트로 바꿨어요.
+
+## 레벨과 경험치
+
+- 레벨 = Claude Code 경험치(모드의 `xp`, 도구 1번에 +1, 패널 간식 +2) + 바탕화면 경험치(`settings.json`의 `desk_xp`). 레벨 n은 경험치 4×(n−1)²부터예요.
+- 바탕화면 경험치(v1.0.49~): 컴퓨터 앞에 함께 있는 1분마다 +1(5분 넘게 자리를 비우면 안 쌓여요), 쓰다듬기 +3(8초에 한 번), 간식 먹기 +5, 공 던지기 +5, 심부름 +3, 하루 첫 만남 +40, 집중 타이머 1분마다 +1. 하루 상한은 없어요. 사용자가 "Claude Code 없이도 3일 안에 레벨 20"을 원해서, 하루 6시간 쓰고 조금 놀아 주면 3일에 레벨 20이 되게 맞췄어요(`probe_level.py`가 확인해요).
+- 모드는 펫 설정의 `desk_xp`를 3초마다 읽어 패널에 합친 레벨을 보여 줘요. 말로 "레벨"이라고 하면 펫이 레벨과 남은 경험치를 알려 줘요.
 
 ## 남은 일
 

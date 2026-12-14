@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.46"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.49"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -535,6 +535,19 @@ def talk_line(pet, topic, avoid=()):
 
 
 HEARTS = [10, 30, 70, 150]  # points for each heart of friendship
+
+
+# Level: Claude Code work (the mod's xp) plus time together on the desktop, so it grows without Claude Code too.
+# tuned so about 6 hours a day at the computer, with a little play, reaches level 20 (1444 XP) in 3 days
+DESK_XP = {"pat": 3, "snack": 5, "ball": 5, "errand": 3, "hello": 40, "time": 1}  # time: each minute someone is there; focus: 1 a minute
+
+
+def level_of(xp):
+    return int(math.sqrt(max(0, xp) / 4)) + 1
+
+
+def xp_for(level):
+    return (level - 1) * (level - 1) * 4
 
 
 def heart_level(points):
@@ -1992,6 +2005,7 @@ HELP_TABS = [
         ("내 이름은 ○○", "이름을 기억해요", "1.0.20", False), ("나 ○○ 좋아해", "좋아하는 걸 기억해요", "1.0.20", False),
         ("내가 뭐 좋아하는지 알아?", "기억한 것 보기", "1.0.20", True),
         ("성격", "친구들 성격 보기", "1.0.18", True), ("친밀도", "하트 보기", "1.0.12", True),
+        ("레벨", "레벨과 남은 경험치 보기", "1.0.47", True),
         ("단짝 누구야?", "단짝·라이벌 보기", "1.0.20", True),
     ]),
     ("옷장·집", "🏠", "#E8A87C", [
@@ -2579,6 +2593,8 @@ def parse_command(text):
         return "persona", None
     if re.match(r"^(친밀도|하트|우정|얼마나\s*친해|친한\s*정도)", t):
         return "hearts", None
+    if re.match(r"^(레벨|경험치|몇\s*레벨|레벨\s*몇)", t):
+        return "level", None
     # D-day
     if re.match(r"^(d-?day|디데이)\s*(목록|보여\s*줘|보여|뭐|확인|보기)?\s*[?]?$", t):
         return "dday_list", None
@@ -3100,7 +3116,9 @@ class Pet:
         self.platforms = []
         self.climb_to = 0.0
 
-        self.file_mood, self.note, self.level = "idle", "", 1
+        self.file_mood, self.note = "idle", ""
+        self.code_xp = 0  # from Claude Code, through state.json
+        self.level = level_of(int(load_settings().get("desk_xp", 0) or 0))
         self.local_mood, self.local_until = None, 0.0
         self.state_mtime = 0.0
         self.last_note = ""
@@ -4540,6 +4558,8 @@ class Pet:
             self.say("\n".join(["성격"] + rows) if rows else "스킨을 입으면 성격이 생겨요~", 3 + 1.2 * len(rows), True)
         elif action == "hearts":
             self.show_hearts()
+        elif action == "level":
+            self.say(self.level_report(), 4, True)
         elif action == "birthday":
             save_settings(birthday=arg)
             mo, d = (int(x) for x in arg.split("-"))
@@ -5659,6 +5679,24 @@ class Pet:
             return False
         return self.state == "rest" or self.pause > 0 or not PACE.get(self.mood(), 0)
 
+    def together(self, now):
+        """Each minute someone is at the computer with the pet is worth a little XP."""
+        if self.friend_of is not None or now < getattr(self, "next_together", 0):
+            return
+        self.next_together = now + 60
+        if idle_seconds() < 300:
+            self.earn("time")
+
+    def daily_hello(self):
+        """The first time someone is at the computer each day: a little XP for coming back."""
+        if self.friend_of is not None or idle_seconds() > 120:
+            return
+        today = time.strftime("%Y-%m-%d")
+        if load_settings().get("xp_hello") == today:
+            return
+        save_settings(xp_hello=today)
+        self.earn("hello")
+
     def morning_note(self, now):
         """Once a day, the first time someone is at the computer between 6 and noon:
         today's weather and the D-days coming up."""
@@ -5865,6 +5903,7 @@ class Pet:
         self.focus_log = {d: self.focus_log[d] for d in keep}
         save_settings(focus_log=self.focus_log)
         self.focus_started = 0.0
+        self.earn("focus", mins)
 
     def focus_report(self):
         now = time.time()
@@ -5943,6 +5982,7 @@ class Pet:
                                                           "심부름 완료! 천천히 보세요~"])
                                + ("\n(가격은 예약 전에 한 번 더 확인해요!)" if kind in ("flight", "hotel", "shop") else ""))
                 self.bond(1)
+                self.earn("errand")
             else:
                 self.say("브라우저를 못 열었어요…", 2.5, True)
         self.root.after(1600, go)
@@ -6002,6 +6042,8 @@ class Pet:
             if idle_seconds() < 300:  # tell about deadlines when someone is there
                 self.check_deadlines(now)
             self.morning_note(now)
+            self.daily_hello()
+            self.together(now)
         if self.focus_until and now >= self.focus_until:
             kind, self.focus_until = self.focus_kind, 0.0
             if kind == "focus":
@@ -6071,12 +6113,10 @@ class Pet:
             with open(STATE_FILE, encoding="utf-8") as f:
                 data = json.load(f)
             self.file_mood = data.get("mood", "idle")
-            level = int(data.get("level", 1))
-            if (self.friend_of is None and getattr(self, "seen_level", None) is not None
-                    and level > self.seen_level and not self.dnd()):
-                self.root.after(500, lambda lv=level: self.start_party(f"레벨 {lv} 달성! 파티다~!"))
-            self.seen_level = level
-            self.level = level
+            xp = data.get("xp")
+            self.code_xp = int(xp) if xp is not None else xp_for(int(data.get("level", 1)))
+            self.refresh_level(cheer=getattr(self, "seen_level", None) is not None)
+            self.seen_level = self.level
             done, took = data.get("doneAt"), data.get("took", 0)
             if self.friend_of is None and done != self.last_done:
                 fresh = self.last_done is not None or (done and time.time() * 1000 - done < 30_000)
@@ -6374,6 +6414,32 @@ class Pet:
                 self.root.after(5500, lambda: main.closet is None and not main.hidden_by and main.summon_closet(
                     want="베프", only=[self], line="♥ 베프 옷이 생겼어요! 입어 볼래?"))
 
+    def earn(self, kind, points=None):
+        """Desktop time counts toward the level too (no daily limit: petting already has its own pause)."""
+        main = self.friend_of or self
+        if main is not self:
+            return main.earn(kind, points)
+        points = DESK_XP.get(kind, 1) if points is None else points
+        if points <= 0:
+            return
+        save_settings(desk_xp=int(load_settings().get("desk_xp", 0) or 0) + points)
+        self.refresh_level()
+
+    def refresh_level(self, cheer=True):
+        level = level_of(self.code_xp + int(load_settings().get("desk_xp", 0) or 0))
+        if cheer and self.friend_of is None and level > self.level and not self.dnd():
+            self.root.after(500, lambda lv=level: self.start_party(f"레벨 {lv} 달성! 파티다~!"))
+        self.level = level
+        if self.friend_of is None:
+            for p in self.others():
+                p.level = level
+
+    def level_report(self):
+        total = self.code_xp + int(load_settings().get("desk_xp", 0) or 0)
+        lv = level_of(total)
+        left = xp_for(lv + 1) - total
+        return f"지금 레벨 {lv}이에요! 다음 레벨까지 경험치 {left} 남았어요\n(쓰다듬고, 간식 주고, 같이 놀면 쌓여요)"
+
     def show_hearts(self):
         aff = load_settings().get("affinity", {})
         rows = [f"{n} {hearts_text(v)}" for n, v in sorted(aff.items(), key=lambda kv: -kv[1]) if v > 0]
@@ -6398,6 +6464,7 @@ class Pet:
         if time.time() - self.last_bond > 8:
             self.last_bond = time.time()
             self.bond(2)
+            self.earn("pat")
         if not self.soften():
             self.maybe_jealous()
 
@@ -6463,6 +6530,7 @@ class Pet:
 
     def play_ball(self):
         self.drop_item("ball", 45, self.poke_ball)
+        self.earn("ball")
         self.kicks = 0
         self.set_local("star", 2, random.choice(["공놀이 하자!", "공이다~!", "던져 줘서 고마워!"]))
 
@@ -6532,6 +6600,7 @@ class Pet:
             self.state, self.state_until = "eat", now + 2.6
             self.say(random.choice(["냠냠냠…", "우물우물…", "앙!"]), 2)
             self.bond(3)
+            self.earn("snack")
             for i, p in enumerate(o for o in self.others() if o.is_food() and getattr(o, "alive", True)):
                 self.root.after(500 + i * 700, lambda p=p: (p.set_local("oops", 2), p.hop(-6),
                                                             p.say(random.choice(FOOD_SHOCK), 2, force=True)))

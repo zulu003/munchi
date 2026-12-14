@@ -1,6 +1,6 @@
-src = open(r"C:/Users/User/.claude/pixel-pet/desktop_pet.pyw", encoding="utf-8-sig").read()
+src = open(__import__("os").path.expanduser(r"~/.claude/pixel-pet/desktop_pet.pyw"), encoding="utf-8-sig").read()
 src = src.replace('kernel32.CreateMutexW(None, False, "pixel-pet-munchi")', 'None').replace("    sys.exit(0)", "    pass", 1).replace('if __name__ == "__main__":', 'if False:')
-g = {"__name__": "probe", "__file__": r"C:/Users/User/.claude/pixel-pet/desktop_pet.pyw"}; exec(compile(src, "pet", "exec"), g)
+g = {"__name__": "probe", "__file__": __import__("os").path.expanduser(r"~/.claude/pixel-pet/desktop_pet.pyw")}; exec(compile(src, "pet", "exec"), g)
 cases = {
  "간식": ("snack", None), "간식 줘": ("snack", None), "배고파": ("snack", None), "사과 줘": ("snack", None),
  "공": ("ball", None), "공 던져 줘": ("ball", None), "공부할래": ("focus", None), "파티!": ("party", None),

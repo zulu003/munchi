@@ -42,6 +42,9 @@ const PACE: Record<Mood, number> = {
 
 const level = (xp: number) => Math.floor(Math.sqrt(xp / 4)) + 1
 const xpFor = (lv: number) => (lv - 1) * (lv - 1) * 4
+// XP the desktop pet earned (petting, snacks, play), read from its settings: the level counts both.
+let deskXp = 0
+const totalXp = (p: Pet) => p.xp + deskXp
 
 const NOTES: Record<Mood, string> = {
   idle: '빈둥빈둥… 일 없나요?',
@@ -294,11 +297,11 @@ async function setMood($: EngineInterface, mood: Mood, note?: string, backAfterM
 }
 
 async function gainXp($: EngineInterface, amount: number) {
-  const before = level((await read($, pet)).xp)
+  const before = level(totalXp(await read($, pet)))
   await update($, pet, (p): Pet => ({ ...p, xp: p.xp + amount }))
   const p = await read($, pet)
   await $.store.set('xp', p.xp)
-  const after = level(p.xp)
+  const after = level(totalXp(p))
   if (after > before) {
     $.ui.toast(`${NAME}가 레벨 ${after}이 됐어요!`)
     await setMood($, 'party', `레벨 업! 이제 Lv.${after}`, 5000)
@@ -356,7 +359,7 @@ export const register: Register = on => {
     let shared = ''
     $.clock.every(500, async () => {
       const p = await read($, pet)
-      const out = JSON.stringify({ mood: p.mood, note: p.note, level: level(p.xp), xp: p.xp, doneAt: lastDoneAt, took: lastTook,
+      const out = JSON.stringify({ mood: p.mood, note: p.note, level: level(totalXp(p)), xp: p.xp, doneAt: lastDoneAt, took: lastTook,
         waitingSince, waitingTool })
       if (out === shared) return
       shared = out
@@ -366,7 +369,8 @@ export const register: Register = on => {
     $.clock.every(3000, async () => {
       if (!home) return
       try {
-        const saved = JSON.parse(await $.fs.read(home + DESKTOP_SETTINGS)) as { skin?: string | null; look?: string | null }
+        const saved = JSON.parse(await $.fs.read(home + DESKTOP_SETTINGS)) as { skin?: string | null; look?: string | null; desk_xp?: number }
+        deskXp = Number(saved.desk_xp ?? 0) || 0
         const name = (saved.look ?? saved.skin ?? '').replace(/\.png$/, '')
         if (name in SKINS && name !== skinName) {
           skinName = name
@@ -497,7 +501,7 @@ export const register: Register = on => {
     const els = $.ui.resolve(e)
     const { Box, Text, Button } = els
     const p = await read($, pet)
-    const lv = level(p.xp)
+    const lv = level(totalXp(p))
     const at = await read($, pos)
     const alt = `${NAME}: ${p.note}`
     // Svg is the desktop's; elsewhere the pet is a little text face.
@@ -514,7 +518,7 @@ export const register: Register = on => {
 
     const from = xpFor(lv)
     const to = xpFor(lv + 1)
-    const filled = Math.round(((p.xp - from) / (to - from)) * 10)
+    const filled = Math.round(((totalXp(p) - from) / (to - from)) * 10)
     const bar = '■'.repeat(filled) + '□'.repeat(10 - filled)
 
     return (
@@ -525,7 +529,7 @@ export const register: Register = on => {
         </Text>
         <Text>{p.note}</Text>
         <Text dimColor>
-          {bar} {p.xp - from}/{to - from}
+          {bar} {totalXp(p) - from}/{to - from}
         </Text>
         <Box flexDirection="row" gap={1}>
           <Button
@@ -553,7 +557,7 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e)
     const els = $.ui.resolve(e)
     const p = await read($, pet)
-    const lv = level(p.xp)
+    const lv = level(totalXp(p))
     if (!('Svg' in els)) {
       const { Text } = els
       const at = await read($, pos)

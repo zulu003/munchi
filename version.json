@@ -1,9 +1,9 @@
 {
- "version": "1.0.46",
- "notes": "벽에 숨었을 때 말풍선이 반으로 잘리지 않고 화면 안에 다 보여요",
+ "version": "1.0.49",
+ "notes": "컴퓨터 앞에 함께 있는 시간에도 경험치가 쌓여요. 쓰다듬기, 간식, 공놀이, 하루 첫 만남, 집중 타이머 경험치도 늘렸어요. 하루 몇 시간 쓰면서 조금 놀아 주면 3일쯤에 레벨 20이 돼요.",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "9dcd52f1034ee84d2c7e973a9cb21ed919058bf3cd64c137adaa5c739ad56a1c",
+  "desktop/desktop_pet.pyw": "b80fb3d6ea307090e86e4719e0d45e9fc3a77a5ebaea5e8efa5a90eafc93a2a6",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
@@ -504,7 +504,7 @@
   "desktop/skins/펭귄_star.png": "f9e77ea650b4b2856adc1265e119e99cd03962be69bf410cea62a650dfbb4efe",
   "mod/pixel-pet/.claude-plugin/plugin.json": "c8da19effc1b7e1084b96034138ad22dda215e488ee8d4bf3aa2b21157f6e9f0",
   "mod/pixel-pet/hooks/hooks.json": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828",
-  "mod/pixel-pet/hooks/register.tsx": "026f251756f1d7ae490e2c87be569153f1fc0e26e7895c52da559e43fcea10af",
+  "mod/pixel-pet/hooks/register.tsx": "05d03f88644765aedd57ed0e4e80bfb30b49018e7dbc64a935784723c264aca1",
   "mod/pixel-pet/hooks/skins.ts": "313c66968a287240ec07663d4645da2b685c86295ed75e80f6b4698bc0006591",
   "mod/pixel-pet/types/index.d.ts": "bac6df8e83c1aaf74d8ec602b26085481cb8966170ad634402f459f12bc37ced"
  },
