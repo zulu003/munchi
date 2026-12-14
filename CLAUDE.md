@@ -15,6 +15,10 @@
 - 시험할 때 미디어 키, 화면 캡처, 종료를 실제로 누르지 않아요. 심부름 시험은 `open_url`을 막아 두고 해요.
 - 시험 설치는 `--test-root` / `-Root`와 `-NoTask`를 붙여 임시 폴더에만 해요. `uninstall.ps1` 시험에는 반드시 `-NoTask`를 붙여요.
 - 내가 띄운 프로그램만 꺼요.
+- **옮기기 쉽게 일해요.** 2027년 1월 20일쯤 새 컴퓨터로 옮겨요. 그래서
+  - 스크립트에 `C:/Users/User/...` 같은 이 컴퓨터만의 경로를 쓰지 않아요. `os.path.expanduser("~/.claude/...")`나 `$env:USERPROFILE`을 써요.
+  - 남겨야 할 건 이 컴퓨터에만 두지 않아요. 공개해도 되는 건 이 저장소, 숨은 내용·시안·작업 스크립트는 `munchi-secret`에 커밋하고 바로 푸시해요.
+  - 알아낸 사실이나 정한 규칙은 Claude 기억 노트가 아니라 이 파일(또는 비밀 노트)에 적어요. 기억 노트는 새 컴퓨터로 따라오지 않아요.
 - 저작권: 실존 캐릭터나 로고는 넣지 않아요. 그 캐릭터를 떠올리게 하는 옷 정도만 넣어요.
 - 커밋에 사용자 개인 메일을 넣지 않아요. git 사용자 정보는 이 저장소에만 설정돼 있어요(zulu003, noreply 주소). 직접 쓴 커밋 끝에는 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`을 붙여요. `release.py`가 만드는 커밋에는 붙이지 않아요. main에 배포·푸시하는 건 허락받았어요.
 
@@ -26,7 +30,7 @@
 | Claude Code 모드 | `~/.claude/mods/pixel-pet/` (`hooks/register.tsx`, 그림 `hooks/skins.ts`) |
 | 공개 저장소 | `zulu003/munchi`, 이 폴더 (`~/.claude/munchi-repo`) |
 | 펫을 켜는 예약 작업 | 작업 스케줄러의 "뭉치" |
-| 파이썬 (PIL, numpy 있음) | `C:/Users/User/AppData/Local/Python/pythoncore-3.14-64/python.exe` |
+| 파이썬 (PIL, numpy 있음) | 옛 노트북: `%LOCALAPPDATA%/Python/pythoncore-3.14-64/python.exe`. 새 컴퓨터에서는 그 컴퓨터의 경로로 바꿔 적어요. |
 
 **작업 순서:** 항상 **실제 펫 파일**(`~/.claude/pixel-pet`)을 고쳐요. 그다음 `release.py`가 그 파일을 저장소로 복사해요. 저장소의 `desktop/desktop_pet.pyw`를 직접 고치면 다음 배포 때 덮어써져요.
 
@@ -40,7 +44,9 @@
    - `gh repo clone zulu003/munchi-secret ~/.claude/munchi-secret` (비공개)
 3. 두 저장소 모두에 커밋 정보를 저장소 안에만 설정해요. `git config user.name zulu003`, `git config user.email 351738202+zulu003@users.noreply.github.com`
 4. 뭉치를 설치해서 실제 펫 파일을 만들어요. 릴리스의 `Munchi-Setup.exe`를 실행하거나 `setup/install.ps1`을 실행하면 돼요. 그러면 `~/.claude/pixel-pet`, `~/.claude/mods/pixel-pet`, 예약 작업 "뭉치"가 생겨요. `release.py`는 이 실제 파일을 복사해서 배포하니까 이 단계가 꼭 필요해요.
-5. 아래 표의 파이썬 경로는 옛 노트북 기준이에요. 새 컴퓨터의 경로로 읽어요.
+5. 위 표의 파이썬 경로를 새 컴퓨터 경로로 고쳐요.
+6. 뭉치가 쌓은 기록(친밀도, 입은 옷, 찾은 모임, 레벨 등)을 옮기려면, 예전 노트북의 `~/.claude/pixel-pet/settings.json`과 `state.json`을 새 컴퓨터의 같은 자리에 복사해요. 설치 프로그램은 있던 `settings.json`을 지우지 않고 고른 값만 덮어써요. 이 두 파일에는 알림 같은 개인 기록이 있으니 공개 저장소에는 올리지 않아요.
+7. `python dev/probes/probe_parse.py` 같은 시험을 한 번 돌려서 잘 되는지 확인해요(경로는 모두 `~` 기준이라 그대로 돌아요).
 
 예전 노트북의 Claude 기억 노트는 따라오지 않아요. 필요한 건 모두 이 파일과 비공개 저장소에 적어 두었어요.
 

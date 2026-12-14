@@ -1,6 +1,6 @@
 import json, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-SK = r"C:/Users/User/.claude/pixel-pet/skins"
+SK = __import__("os").path.expanduser(r"~/.claude/pixel-pet/skins")
 OUT = "out"
 CREAM, BROWN, PINK, SAND, PEACH = (255,246,229), (74,42,23), (255,199,190), (227,200,147), (247,201,160)
 FB = r"C:/Windows/Fonts/malgunbd.ttf"

@@ -1,7 +1,7 @@
 import json, traceback, time
-src = open(r"C:/Users/User/.claude/pixel-pet/desktop_pet.pyw", encoding="utf-8-sig").read()
+src = open(__import__("os").path.expanduser(r"~/.claude/pixel-pet/desktop_pet.pyw"), encoding="utf-8-sig").read()
 src = src.replace('kernel32.CreateMutexW(None, False, "pixel-pet-munchi")', 'None').replace("    sys.exit(0)", "    pass", 1).replace('if __name__ == "__main__":', 'if False:')
-g = {"__name__": "probe", "__file__": r"C:/Users/User/.claude/pixel-pet/desktop_pet.pyw"}; exec(compile(src, "pet", "exec"), g)
+g = {"__name__": "probe", "__file__": __import__("os").path.expanduser(r"~/.claude/pixel-pet/desktop_pet.pyw")}; exec(compile(src, "pet", "exec"), g)
 g["SETTINGS_FILE"] = "probe-flavour.json"; json.dump({"skin": "도넛.png", "surprises": False}, open("probe-flavour.json", "w", encoding="utf-8"))
 p = g["Pet"](); p.pranks_on.set(False); p.next_tag = 1e18
 errs = []; ok = []
