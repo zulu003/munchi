@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.42"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.43"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1294,14 +1294,22 @@ def pair_status(fun, fight):
 
 FOOD_SKINS = {"도넛", "버거", "식빵"}  # they see a snack as one of their own
 # food friends don't wear clothes: the wardrobe changes their flavour (name@초코.png, ...). The first is the plain picture.
-FLAVOURS = {"도넛": ["딸기", "크림", "초코"], "식빵": ["버터", "토스트", "딸기잼"], "버거": ["치즈", "토마토", "더블"]}
+FLAVOURS = {"도넛": ["딸기", "크림", "초코", "말차", "레몬", "블루베리"], "식빵": ["버터", "토스트", "딸기잼", "계란", "초코잼", "꿀"],
+            "버거": ["치즈", "토마토", "더블", "베이컨", "새우", "불고기"]}
 FLAVOUR_NAMES = {"딸기": "딸기 글레이즈", "크림": "크림 가득", "초코": "초코 무지개", "버터": "버터", "토스트": "노릇노릇 토스트",
-                 "딸기잼": "딸기잼", "치즈": "치즈", "토마토": "토마토", "더블": "더블 패티"}
+                 "딸기잼": "딸기잼", "치즈": "치즈", "토마토": "토마토", "더블": "더블 패티", "말차": "말차", "레몬": "레몬",
+                 "블루베리": "블루베리", "계란": "계란 토스트", "초코잼": "초코잼", "꿀": "꿀", "베이컨": "베이컨",
+                 "새우": "새우", "불고기": "불고기"}
 FLAVOUR_SAY = {"딸기": ["딸기 맛으로 돌아왔어요~", "핑크핑크 기본이 최고!"], "크림": ["크림 꽉꽉 채웠어요!", "말랑말랑 크림 도넛~"],
                "초코": ["초코 맛이다~ 달콤해!", "무지개 스프링클 반짝!"], "버터": ["버터 한 조각 올렸어요~", "고소고소~"],
                "토스트": ["노릇노릇 구워졌어요!", "바삭바삭 토스트 등장!"], "딸기잼": ["딸기잼 듬뿍~!", "새콤달콤 잼 발랐어요"],
                "치즈": ["치즈버거로 돌아왔어요!", "치즈 쭈욱~"], "토마토": ["토마토 넣었어요! 상큼해~", "건강한 버거예요!"],
-               "더블": ["패티 두 장! 든든해!", "더블로 업그레이드!"]}
+               "더블": ["패티 두 장! 든든해!", "더블로 업그레이드!"],
+               "말차": ["말차 맛이에요~ 쌉싸름 달콤!", "초록초록 말차 도넛!"], "레몬": ["상큼한 레몬 맛!", "새콤새콤~ 눈이 번쩍!"],
+               "블루베리": ["블루베리 톡톡!", "보라보라 블루베리~"], "계란": ["계란 프라이 올렸어요!", "반숙 노른자 말랑~"],
+               "초코잼": ["초코잼 듬뿍 발랐어요!", "달콤 초코 토스트~"], "꿀": ["꿀 주르륵~ 달달해!", "꿀 토스트 등장!"],
+               "베이컨": ["바삭바삭 베이컨!", "베이컨 치즈버거예요~"], "새우": ["탱글탱글 새우버거!", "새우 꼬리 보여요?"],
+               "불고기": ["달콤 짭짤 불고기!", "불고기버거 등장~"]}
 
 
 def flavour_of(root):
@@ -2470,9 +2478,13 @@ def parse_command(text):
         return "closet", None
     if re.search(r"맛\s*(을|좀)?\s*(바꿔|바꾸|바뀌|변신|골라)", t):
         return "closet", None
-    for flav in sorted({f for fl in FLAVOURS.values() for f in fl}, key=len, reverse=True):
-        if re.search(rf"{flav}\s*(맛|버거|도넛|토스트|식빵|패티)?\s*(으로|로)?\s*(바꿔|바뀌어|변신|해\s*줘|될래|돼)", t):
-            return "flavour", flav
+    hits = []  # the flavour named first wins ("계란 토스트로" is 계란, not 토스트)
+    for flav in {f for fl in FLAVOURS.values() for f in fl}:
+        m = re.search(rf"{flav}\s*(맛|버거|도넛|토스트|식빵|패티)?\s*(으로|로)?\s*(바꿔|바뀌어|변신|해\s*줘|될래|돼)", t)
+        if m:
+            hits.append((m.start(), -len(flav), flav))
+    if hits:
+        return "flavour", min(hits)[2]
     wear = r"(입|써|씌워|껴|끼워|해\s*줘|달아|할래|채워)"
     for key, words in OUTFIT_WORDS.items():
         if re.search(rf"({words}).*{wear}", t):
@@ -6554,9 +6566,15 @@ class Pet:
 
     def summon_closet(self, want=None, surprise=False, only=None, line=None, everyone=False):
         """The wardrobe drops in; everyone goes in one by one and comes out in something new."""
+        reuse = None
         if self.closet is not None and self.closet.alive:
-            self.say("옷장 벌써 나와 있어요~", 2)
-            return
+            if not (want or everyone or only):
+                self.say("옷장 벌써 나와 있어요~", 2)
+                return
+            if getattr(self.closet, "leaving", False):  # it is just going: ask again once it has gone
+                self.root.after(2500, lambda: self.summon_closet(want, surprise, only, line, everyone))
+                return
+            reuse = self.closet  # a wish while the wardrobe is out: use the one that is here
         if self.hidden_by:
             return
         target = only[0] if only else self
@@ -6577,11 +6595,14 @@ class Pet:
         if not l + 80 < x < r - 80:
             x = target.x + target.W / 2 - side * random.uniform(150, 260)
         w = len(CLOSET_ART["closed"][0]) * Closet.Z
-        self.closet = c = Closet(self.root, max(l, min(r - w, x - w / 2)), t - 40)
-        c.surprise = surprise
+        if reuse is not None:
+            c = reuse
+        else:
+            self.closet = c = Closet(self.root, max(l, min(r - w, x - w / 2)), t - 40)
+            c.surprise = surprise
         now = time.time()
         self.next_prank = max(self.next_prank, now + 120)
-        line_up = [p for p in (only or self.group()) if p.skin and p.state != "held"]
+        line_up = [p for p in (only or self.group()) if p.skin and p.state != "held" and not (reuse and p.dress)]
         uniform = None
         dressers = [p for p in line_up if not p.is_food()]
         if surprise and len(dressers) >= 3 and random.random() < 0.2:  # now and then: everyone the same
@@ -6627,7 +6648,7 @@ class Pet:
             self.root.after(900 + 500 * i, lambda p=p: (p.set_local("star", 2), p.hop(-6),
                                                         p.say(random.choice(["나도 나도!", "두근두근", "내 차례도 있지?",
                                                                              "와아~ 옷 갈아입자!"]), 1.6, force=True)))
-        if not line_up:
+        if not line_up and reuse is None:
             self.say("스킨을 입어야 옷을 입을 수 있어요~", 3)
             self.root.after(3000, c.destroy)
 
