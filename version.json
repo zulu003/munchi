@@ -1,9 +1,9 @@
 {
- "version": "1.0.47",
- "notes": "Claude Code를 안 써도 레벨이 올라요. 쓰다듬기, 간식, 공놀이, 집중 타이머, 하루 첫 만남으로 경험치가 쌓여요(하루 최대 60). \"레벨\"이라고 말하면 지금 레벨을 알려 줘요.",
+ "version": "1.0.48",
+ "notes": "바탕화면 경험치의 하루 상한을 없앴어요. 같이 논 만큼 레벨이 올라요.",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "d0568ae5dac4aea6097a2c7d250302a2d0a85f75594462cbfbc9941ad849a92c",
+  "desktop/desktop_pet.pyw": "e5cb2c2fc56a35c9be30ee1f1667f47a604eb8d0ae779858d1a0a6c5697a7e10",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",

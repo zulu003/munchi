@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.47"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.48"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -538,7 +538,6 @@ HEARTS = [10, 30, 70, 150]  # points for each heart of friendship
 
 
 # Level: Claude Code work (the mod's xp) plus time together on the desktop, so it grows without Claude Code too.
-DESK_XP_DAILY = 60  # the most the desktop adds in a day: steady, not a race
 DESK_XP = {"pat": 1, "snack": 2, "ball": 2, "errand": 1, "hello": 5}  # focus: 1 for every 5 minutes
 
 
@@ -6407,19 +6406,14 @@ class Pet:
                     want="베프", only=[self], line="♥ 베프 옷이 생겼어요! 입어 볼래?"))
 
     def earn(self, kind, points=None):
-        """Desktop time counts toward the level, up to DESK_XP_DAILY a day."""
+        """Desktop time counts toward the level too (no daily limit: petting already has its own pause)."""
         main = self.friend_of or self
         if main is not self:
             return main.earn(kind, points)
         points = DESK_XP.get(kind, 1) if points is None else points
-        today = time.strftime("%Y-%m-%d")
-        saved = load_settings()
-        day = saved.get("desk_xp_day") or {}
-        used = int(day.get("got", 0)) if day.get("date") == today else 0
-        points = min(points, DESK_XP_DAILY - used)
         if points <= 0:
             return
-        save_settings(desk_xp=int(saved.get("desk_xp", 0) or 0) + points, desk_xp_day={"date": today, "got": used + points})
+        save_settings(desk_xp=int(load_settings().get("desk_xp", 0) or 0) + points)
         self.refresh_level()
 
     def refresh_level(self, cheer=True):
