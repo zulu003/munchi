@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.38"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.39"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1979,7 +1979,7 @@ HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank t
     ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와", "친밀도",
               "내 생일은 ○○월 ○○일", "옷장", "리본 입어", "옷 벗어", "뭉치 집", "일어나", "선물 상자",
               "단짝 누구야?", "내 이름은 ○○", "나 ○○ 좋아해"]),
-    ("뭉치", "#B8B0A8", ["방해금지 1시간", "30분 숨어", "나와", "스킨 고양이", "설정 내보내기", "업데이트"]),
+    ("뭉치", "#B8B0A8", ["방해금지 1시간", "30분 숨어", "나와", "스킨 고양이", "크기 작게", "설정 내보내기", "업데이트"]),
 ]
 HELP_TEXT = ("이렇게 말해 보세요\n"
              "알림  30분 뒤에 빨래 · 3시에 회의 · 매일 9시에 약 먹기 · 평일 10시 회의 · 알림 목록\n"
@@ -2385,6 +2385,14 @@ def parse_command(text):
     m = re.match(r"^(소리|볼륨|음량)\s*(좀\s*)?(많이\s*)?(줄여|낮춰|작게|내려|키워|높여|크게|올려)", t)
     if m:
         return "media", ("down" if m.group(4) in ("줄여", "낮춰", "작게", "내려") else "up", 10 if m.group(3) else 5)
+    m = re.match(r"^(?:뭉치\s*)?(?:크기|사이즈|몸집)\s*(?:를|좀)?\s*(작게|줄여|보통|원래대로|기본|크게|키워)", t)
+    if m:
+        w = m.group(1)
+        return "size", "small" if w in ("작게", "줄여") else "big" if w in ("크게", "키워") else "normal"
+    if re.match(r"^(작아져|작아지자|작아져\s*줘|좀\s*작아져)$", t):
+        return "size", "small"
+    if re.match(r"^(커져|커지자|커져\s*줘|좀\s*커져)$", t):
+        return "size", "big"
     if re.match(r"^(음소거|뮤트|소리\s*(꺼|끄|켜)|음소거\s*(해제|풀어))", t):
         return "media", ("mute", 1)
     if re.match(r"^다음\s*(곡|노래|음악|영상|트랙)", t):
@@ -2632,6 +2640,19 @@ def time_look(name, hour=None):
     return path if os.path.exists(os.path.join(SKIN_DIR, path)) else name
 
 
+SIZES = [("small", "작게"), ("normal", "보통"), ("big", "크게")]
+
+
+def skin_zoom(base):
+    """Screen pixels per skin pixel for a skin whose own zoom is base, at the chosen size."""
+    size = load_settings().get("size", "normal")
+    if size == "small":
+        return max(2, base - 1)
+    if size == "big":
+        return base + 1
+    return base
+
+
 def load_skin_set(name):
     """The skin, its mood pictures (name_happy.png, ...) and its cheek spots."""
     name = time_look(name)
@@ -2642,7 +2663,7 @@ def load_skin_set(name):
             spec = json.load(f)
     except (OSError, ValueError):
         pass
-    zoom = int(spec.get("zoom", SKIN_ZOOM))  # screen pixels per skin pixel
+    zoom = skin_zoom(int(spec.get("zoom", SKIN_ZOOM)))  # screen pixels per skin pixel
     skin = load_skin(os.path.join(SKIN_DIR, name), zoom)
     skin["moods"] = {}
     for mood in MOODS:
@@ -2928,6 +2949,11 @@ class Pet:
             pick_ai.add_radiobutton(label=name + ("…" if key == "custom" else ""), value=key, variable=self.ai_var,
                                     command=lambda k=key: self.pick_ai(k))
         self.settings_menu.add_cascade(label="내가 쓰는 AI (더블클릭하면 열려요)", menu=pick_ai)
+        self.size_var = tk.StringVar(value=load_settings().get("size", "normal"))
+        sizes = tk.Menu(self.menu, tearoff=0)
+        for key, label in SIZES:
+            sizes.add_radiobutton(label=label, value=key, variable=self.size_var, command=lambda k=key: self.set_size(k))
+        self.settings_menu.add_cascade(label="크기", menu=sizes)
         self.clip_var = tk.BooleanVar(value=bool(load_settings().get("clip_history", False)))
         self.settings_menu.add_checkbutton(label="클립보드 기록 (복사한 글 10개 기억, 끄면 잊어요)", variable=self.clip_var,
                                            command=lambda: self.run_command("클립보드 기록 켜" if self.clip_var.get()
@@ -3637,6 +3663,7 @@ class Pet:
             changes["ai"] = data["ai"]
             changes["ai_custom"] = data.get("ai_custom", "")
             self.ai_var.set(data["ai"])
+        new_size = data.get("size") if data.get("size") in dict(SIZES) else None
         if data.get("hotkey") in HOTKEYS:
             changes["hotkey"] = self.hotkey = data["hotkey"]
             self.hotkey_var.set(self.hotkey)
@@ -3644,6 +3671,8 @@ class Pet:
         skin = data.get("skin")
         if skin and skin != self.skin_name and skin in skin_files():
             self.set_skin(skin, quiet=True)
+        if new_size:
+            self.set_size(new_size, quiet=True)
         self.say(f"설정을 불러왔어요! 할 일 {len(self.todos)}개, 알림 {len(self.reminders)}개, "
                  f"바로가기 {len(self.shortcuts)}개", 4, True)
 
@@ -4210,6 +4239,8 @@ class Pet:
             self.open_ai("claude")
         elif action == "open_ai":
             self.open_ai(arg or self.ai_var.get())
+        elif action == "size":
+            self.set_size(arg)
         elif action == "pat":
             self.pat()
         elif action == "chat_hello":
@@ -6736,6 +6767,25 @@ class Pet:
         if not quiet:
             self.say("변신!" if name else "원래대로!", 2)
             self.state, self.platform, self.vy = "fall", None, -6
+
+    def set_size(self, key, quiet=False):
+        if key not in dict(SIZES):
+            return
+        main = self.friend_of or self
+        if hasattr(main, "size_var"):
+            main.size_var.set(key)
+        same = load_settings().get("size", "normal") == key
+        save_settings(size=key)
+        if not same:
+            for q in main.group():
+                if q.skin_name:
+                    feet = q.y + q.FOOT
+                    q.set_skin(q.skin_name, quiet=True)
+                    q.y = feet - q.FOOT  # the window follows on the next tick
+        if not quiet:
+            line = {"small": ["작아졌어요! 쪼꼬미~", "콩알만 해졌다!"], "normal": ["원래 크기로 돌아왔어요!", "딱 좋아요~"],
+                    "big": ["커졌어요! 쿵쿵!", "이만큼 컸어요!"]}[key]
+            main.say(("이미 " + dict(SIZES)[key] + "예요!") if same else random.choice(line), 2.5)
 
     def quit(self):
         if self.tray is not None:

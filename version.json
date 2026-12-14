@@ -1,9 +1,9 @@
 {
- "version": "1.0.38",
- "notes": "설치 프로그램: 완료 화면에 '지금 바로 뭉치 만나기', 화면 읽기·키보드로 모든 버튼 누르기, 친구 이름 잘림 수정 / winget 없어도 python.org에서 Python 설치 / 오리 파란 우비, 작은 새 나비넥타이, 데빌 하트 눈 잘 보이게 / 링크 미리보기 그림",
+ "version": "1.0.39",
+ "notes": "크기 고르기: 우클릭 → 설정 → 크기 (작게/보통/크게), '크기 작게'·'커져'처럼 말로도 돼요",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "a6630cf3310b0c2e7f2034944da23914e82ac1dc875c9e894f9d035fea5fed8c",
+  "desktop/desktop_pet.pyw": "1b4b34c2dbb660919bf1cb7b26d9330f6a32cbb03a262fad398d7271de1a4b02",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
