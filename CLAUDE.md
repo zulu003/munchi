@@ -7,7 +7,7 @@
 
 - **사용자에게는 한국어로** 답해요.
 - 이름은 **뭉치**예요. "곰돌이 펫"이라고 부르지 않아요. 곰돌이는 기본 곰 스킨 이름일 뿐이에요.
-- **이스터에그는 힌트 금지.** README, 도움말, 메뉴, 배포 메모, 모임 도감 어디에도 적지 않아요. 사용자가 "우연히 발견했으면 좋겠다"고 했어요. 숨은 내용은 이 공개 저장소가 아니라 이 컴퓨터의 `~/.claude/pixel-pet/개발-비밀노트.md`에만 적어요. 있으면 먼저 읽어요.
+- **이스터에그는 힌트 금지.** README, 도움말, 메뉴, 배포 메모, 모임 도감 어디에도 적지 않아요. 사용자가 "우연히 발견했으면 좋겠다"고 했어요. 숨은 내용은 이 공개 저장소가 아니라 **비공개 저장소 `zulu003/munchi-secret`**의 `개발-비밀노트.md`에만 적어요. 작업 전에 `~/.claude/munchi-secret`에 받아 두고 먼저 읽어요. 이스터에그를 바꾸면 그 노트도 고쳐서 그쪽에 푸시해요.
 - **그림은 시안부터 보여 줘요.** 바로 넣지 말고 PIL로 크게 그린 비교 그림을 먼저 보내고, 사용자가 고르면 넣어요.
 - **사용자가 고른 스킨을 바꾸지 않아요.** 시험은 `probe-*.json` 같은 따로 만든 설정 파일로만 해요.
 - 펫 크기는 사용자가 원할 때만 바꿔요(기본은 "보통").
@@ -29,6 +29,20 @@
 | 파이썬 (PIL, numpy 있음) | `C:/Users/User/AppData/Local/Python/pythoncore-3.14-64/python.exe` |
 
 **작업 순서:** 항상 **실제 펫 파일**(`~/.claude/pixel-pet`)을 고쳐요. 그다음 `release.py`가 그 파일을 저장소로 복사해요. 저장소의 `desktop/desktop_pet.pyw`를 직접 고치면 다음 배포 때 덮어써져요.
+
+## 새 컴퓨터에서 처음 시작할 때
+
+2027년 1월 말에 예전 노트북을 처분해요. 새 컴퓨터에서는 이 순서로 준비해요.
+
+1. 파이썬을 설치하고 `pip install pillow numpy`를 실행해요. 깃허브 CLI(`gh`)도 설치하고 `gh auth login`으로 zulu003 계정에 로그인해요.
+2. 저장소 두 개를 받아요.
+   - `gh repo clone zulu003/munchi ~/.claude/munchi-repo`
+   - `gh repo clone zulu003/munchi-secret ~/.claude/munchi-secret` (비공개)
+3. 두 저장소 모두에 커밋 정보를 저장소 안에만 설정해요. `git config user.name zulu003`, `git config user.email 351738202+zulu003@users.noreply.github.com`
+4. 뭉치를 설치해서 실제 펫 파일을 만들어요. 릴리스의 `Munchi-Setup.exe`를 실행하거나 `setup/install.ps1`을 실행하면 돼요. 그러면 `~/.claude/pixel-pet`, `~/.claude/mods/pixel-pet`, 예약 작업 "뭉치"가 생겨요. `release.py`는 이 실제 파일을 복사해서 배포하니까 이 단계가 꼭 필요해요.
+5. 아래 표의 파이썬 경로는 옛 노트북 기준이에요. 새 컴퓨터의 경로로 읽어요.
+
+예전 노트북의 Claude 기억 노트는 따라오지 않아요. 필요한 건 모두 이 파일과 비공개 저장소에 적어 두었어요.
 
 ## 배포
 
