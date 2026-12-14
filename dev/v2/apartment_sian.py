@@ -99,8 +99,9 @@ def theme_room(d, n, x0, y0, x1, fl):
         d.rectangle((x1 - 27, fl - 30, x1 - 18, fl - 21), fill=(230,180,110), outline=D, width=2)
 
 # ---------------------------------------------------------------- 가. 단면 아파트 (인형의 집)
-def dollhouse(night=False, who=ORDER, sleep=False, themed=True):
-    cols, rows = 4, 3
+def dollhouse(night=False, who=ORDER, sleep=False, themed=True, rows=3, empty_plain=False, away=(), guests=()):
+    """away: 집을 비운 방 번호, guests: (방 번호, 친구 이름) 놀러 온 친구"""
+    cols = 4
     rw, rh = 120, 96
     W = cols * rw + 24; H = rows * rh + 84
     im = Image.new("RGBA", (W, H), (0,0,0,0)); d = ImageDraw.Draw(im)
@@ -115,19 +116,25 @@ def dollhouse(night=False, who=ORDER, sleep=False, themed=True):
         for c in range(cols):
             i = r * cols + c
             x0 = 12 + c * rw; y0 = 72 + r * rh
-            wall = THEME_WALL[who[i]] if themed and i < len(who) else WALLS[i % len(WALLS)]
+            wall = THEME_WALL[who[i]] if themed and i < len(who) and who[i] else ((246,240,230) if empty_plain else WALLS[i % len(WALLS)])
             if night: wall = tuple(int(v * 0.55) for v in wall) if i % 3 else wall
             d.rectangle((x0, y0, x0 + rw - 6, y0 + rh - 6), fill=wall, outline=D, width=3)
             d.rectangle((x0 + 3, y0 + rh - 18, x0 + rw - 9, y0 + rh - 9), fill=(214,170,120))  # 바닥
             fl = y0 + rh - 18
-            if themed and i < len(who):
+            if themed and i < len(who) and who[i]:
                 theme_room(d, who[i], x0 + 3, y0 + 3, x0 + rw - 9, fl)
                 if night and i % 3: d.rectangle((x0 + 3, y0 + 3, x0 + rw - 9, fl), outline=None)
-            else:
+            elif not empty_plain:
                 if i % 2 == 0: bed(d, x0 + rw - 52, fl, WALLS[(i + 2) % len(WALLS)])
                 else: lamp(d, x0 + rw - 26, fl, night)
                 d.rectangle((x0 + 10, y0 + 10, x0 + 34, y0 + 30), fill=(40,46,84) if night else (198,224,250), outline=D, width=3)
-            if i < len(who):
+            for gi, gn in guests:
+                if gi == i:
+                    g = pet(gn, "happy"); g = g.resize((g.width * 2 // 3, g.height * 2 // 3), Image.NEAREST)
+                    clip_into(im, g, (x0 + 3, y0 + 3, x0 + rw - 9, y0 + rh - 9), x0 + 78, fl + 4)
+                    clip_into(im, gift(2), (x0 + 3, y0 + 3, x0 + rw - 9, y0 + rh - 9), x0 + 100, fl + 2)
+                    d = ImageDraw.Draw(im)
+            if i < len(who) and who[i] and i not in away:
                 p = sleeping(who[i]) if sleep else pet(who[i])
                 p = p.resize((p.width * 2 // 3, p.height * 2 // 3), Image.NEAREST)
                 clip_into(im, p, (x0 + 3, y0 + 3, x0 + rw - 9, y0 + rh - 9), x0 + 40, fl + 4)
