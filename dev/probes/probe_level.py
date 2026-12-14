@@ -1,5 +1,5 @@
 # Desktop XP: the level grows on the desktop too (petting, snacks, play, focus, the first hello of a day),
-# up to DESK_XP_DAILY a day, and adds to the XP from Claude Code.
+# with no daily limit, and adds to the XP from Claude Code.
 import json, os, time, traceback
 PET = os.path.expanduser(r"~/.claude/pixel-pet/desktop_pet.pyw")
 src = open(PET, encoding="utf-8-sig").read()
@@ -26,7 +26,7 @@ def go():
     p.root.after(1200, done)
 def steps():
     print("   on start (first hello of the day may already count):", settings().get("desk_xp"), "level", p.level)
-    s = settings(); s.update(desk_xp=0, desk_xp_day={}, xp_hello=time.strftime("%Y-%m-%d"))
+    s = settings(); s.update(desk_xp=0, xp_hello=time.strftime("%Y-%m-%d"))
     json.dump(s, open("probe-level.json", "w", encoding="utf-8")); p.level = 1; p.refresh_level(cheer=False)
     check("no Claude Code: starts at level 1", p.level == 1, p.level)
     p.last_bond = 0; p.pat()
@@ -35,17 +35,16 @@ def steps():
     check("petting again right away gives nothing more", settings().get("desk_xp") == 1)
     for _ in range(100):
         p.earn("snack")
-    check("daily cap is 60", settings().get("desk_xp") == 60, settings().get("desk_xp"))
-    check("level rose to 4 without Claude Code", p.level == 4, p.level)
-    # next day: the cap starts over, focus counts 1 per 5 minutes
-    s = settings(); s["desk_xp_day"]["date"] = "2000-01-01"; json.dump(s, open("probe-level.json", "w", encoding="utf-8"))
+    check("no daily limit: 100 snacks give 200", settings().get("desk_xp") == 201, settings().get("desk_xp"))
+    check("level rose to 8 without Claude Code", p.level == 8, p.level)
+    # focus counts 1 per 5 minutes
     p.focus_started = time.time() - 25 * 60; p.focus_until = time.time()
     p.log_focus(time.time())
-    check("25 minutes of focus gives 5", settings().get("desk_xp") == 65, settings().get("desk_xp"))
+    check("25 minutes of focus gives 5", settings().get("desk_xp") == 206, settings().get("desk_xp"))
     s = settings(); s["xp_hello"] = "2000-01-01"; json.dump(s, open("probe-level.json", "w", encoding="utf-8"))
     g["idle_seconds"] = lambda: 0
     p.daily_hello()
-    check("first hello of the day gives 5", settings().get("desk_xp") == 70, settings().get("desk_xp"))
+    check("first hello of the day gives 5", settings().get("desk_xp") == 211, settings().get("desk_xp"))
     p.earn("hello"); before = settings().get("desk_xp"); p.daily_hello()
     check("hello only once a day", settings().get("desk_xp") == before)
     # with Claude Code: both add up, and the first read does not throw a party
@@ -63,6 +62,6 @@ def steps():
     s = settings(); s["desk_xp"] = g["xp_for"](20); json.dump(s, open("probe-level.json", "w", encoding="utf-8")); p.refresh_level(cheer=False)
     check("desktop XP alone can reach 별빛 (level 20)", p.level == 20, p.level)
 def done():
-    check("level up has a party", any("레벨 4" in c for c in parties), parties)
+    check("level up has a party", any("레벨 8" in c for c in parties), parties)
     print("errors:", errs or "none", "| passed", sum(results), "/", len(results)); p.quit()
 p.root.after(1500, go); p.root.after(30000, done); p.root.mainloop()
