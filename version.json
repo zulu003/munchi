@@ -1,9 +1,9 @@
 {
- "version": "1.0.50",
- "notes": "이웃 뭉치에게 장난치러 갔다가 던져지거나 잡혀서 혼나면, 집에 돌아와서 무슨 일이 있었는지 슬프게 하소연해요. 쓰다듬어 주면 위로받고 기운을 차려요.",
+ "version": "1.0.51",
+ "notes": "우클릭 메뉴를 9줄로 줄였어요. 노는 건 '같이 놀기', 타이머와 방해 금지는 '집중 · 방해 금지'로 묶고, 크기·스킨·AI·알림·업데이트 같은 설정은 새 '뭉치 설정' 창(탭 4개)으로 옮겼어요. '설정'이라고 말해도 열려요.",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "5c325f7b8779cf2f7277a767993f8134de1e7bbaa62da8d470866806bc06e1a6",
+  "desktop/desktop_pet.pyw": "3ccc8727e63f9e6d7fcac58e673f6c359deb96034a348525876461a8f36d11e6",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",

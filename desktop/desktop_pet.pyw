@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.50"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.51"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -2039,7 +2039,7 @@ HELP_TABS = [
         ("방해금지 1시간", "조용히 있기", "1.0.0", False), ("30분 숨어", "잠깐 숨기", "1.0.0", False),
         ("나와", "다시 나오기", "1.0.0", True), ("스킨 고양이", "스킨 바꾸기", "1.0.0", False),
         ("깜짝 이벤트 꺼", "저절로 생기는 이벤트 끄기", "1.0.14", False),
-        ("설정 내보내기", "설정 백업", "1.0.0", True), ("업데이트", "새 버전 확인", "1.0.0", True),
+        ("설정", "뭉치 설정 창 열기", "1.0.51", True), ("설정 내보내기", "설정 백업", "1.0.0", True), ("업데이트", "새 버전 확인", "1.0.0", True),
         ("클로드 열어", "클로드 열기", "1.0.0", True), ("클로드한테 ○○ 물어봐", "클로드에게 묻기", "1.0.0", False),
     ]),
 ]
@@ -2479,6 +2479,8 @@ def parse_command(text):
         return "export", None
     if re.match(r"^(설정|세팅)\s*(불러오기|불러와|가져오기|가져와|복원)", t):
         return "import", None
+    if re.match(r"^(뭉치\s*)?(설정|세팅)\s*(창|열어|열어\s*줘|보여\s*줘|좀)?\s*[?!.~]*$", t):
+        return "settings", None
     # 이웃 뭉치 (before the friend words: '이웃 친구 누구 있어?')
     if re.match(r"^이웃\s*(?:뭉치)?\s*(켜|켜\s*줘|시작|열어)", t):
         return "lan", "on"
@@ -3229,12 +3231,10 @@ class Pet:
         self.claude_here = has_claude()
         self.double_var = tk.StringVar(value=load_settings().get("double", "auto"))
         self.menu.add_command(label="말 걸기…", command=self.open_ask)
-        self.menu.add_command(label="할 수 있는 말 보기", command=self.show_help)
         self.ai_var = tk.StringVar(value=load_settings().get("ai", "claude"))
         if self.ai_var.get() not in AI_NAMES:
             self.ai_var.set("claude")
-        self.ai_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_ai_menu)
-        self.menu.add_cascade(label="AI 열기", menu=self.ai_menu)
+        self.ai_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_ai_menu)  # in 뭉치 설정 now
         double = tk.Menu(self.menu, tearoff=0)
         for key, label in DOUBLE_CHOICES:
             double.add_radiobutton(label=label, value=key, variable=self.double_var,
@@ -3285,16 +3285,20 @@ class Pet:
         self.settings_menu.add_command(label="설정 불러오기…", command=self.import_settings)
         self.menu.add_separator()
         self.menu.add_command(label="간식 주기", command=self.snack)
-        self.menu.add_command(label="공 던져주기", command=self.play_ball)
+        self.menu.add_command(label="공 던져 주기", command=self.play_ball)
         self.closet_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_closet_menu)
         self.menu.add_cascade(label="옷장", menu=self.closet_menu)
-        self.menu.add_command(label="뭉치 집 부르기", command=lambda: self.summon_house(night=False))
-        self.menu.add_command(label="선물 상자", command=self.show_gifts)
-        self.menu.add_command(label="춤춰!", command=lambda: self.antic("dance"))
-        self.menu.add_command(label="쓰다듬기", command=self.pat)
-        self.menu.add_command(label="따라와!", command=self.follow)
-        self.menu.add_command(label="재우기", command=lambda: self.set_local("sleepy", 20, "쿨쿨…"))
-        self.menu.add_separator()
+        play = tk.Menu(self.menu, tearoff=0)
+        play.add_command(label="쓰다듬기", command=self.pat)
+        play.add_command(label="춤춰!", command=lambda: self.antic("dance"))
+        play.add_command(label="따라와!", command=self.follow)
+        play.add_command(label="파티하자!", command=lambda: self.start_party("파티다~!"))
+        play.add_command(label="재우기", command=lambda: self.set_local("sleepy", 20, "쿨쿨…"))
+        play.add_separator()
+        play.add_command(label="뭉치 집 부르기", command=lambda: self.summon_house(night=False))
+        play.add_command(label="선물 상자", command=self.show_gifts)
+        self.play_menu = play
+        self.menu.add_cascade(label="같이 놀기", menu=play)
         timer = tk.Menu(self.menu, tearoff=0)
         focus = tk.Menu(timer, tearoff=0)
         for m in FOCUS_CHOICES:
@@ -3317,41 +3321,41 @@ class Pet:
         timer.add_separator()
         timer.add_checkbutton(label="1시간마다 물·스트레칭 알림", variable=self.remind_on,
                               command=lambda: save_settings(remind=self.remind_on.get()))
-        self.menu.add_cascade(label="집중 타이머", menu=timer)
-        self.menu.add_command(label="파티하자!", command=lambda: self.start_party("파티다~!"))
-        self.dnd_menu = tk.Menu(self.menu, tearoff=0)
+        self.menu.add_cascade(label="집중 · 방해 금지", menu=timer)
+        self.dnd_menu = tk.Menu(timer, tearoff=0)
         self.dnd_menu.add_command(label="30분 동안", command=lambda: self.set_dnd(30))
         self.dnd_menu.add_command(label="1시간 동안", command=lambda: self.set_dnd(60))
         self.dnd_menu.add_command(label="2시간 동안", command=lambda: self.set_dnd(120))
         self.dnd_menu.add_command(label="끌 때까지", command=lambda: self.set_dnd(None))
         self.dnd_menu.add_separator()
         self.dnd_menu.add_command(label="방해 금지 끄기", command=lambda: self.set_dnd(0))
-        self.menu.add_cascade(label="방해 금지", menu=self.dnd_menu)
-        self.menu.add_command(label="30분 숨기 (트레이 아이콘으로 불러와요)", command=lambda: self.hide_for(30))
+        timer.add_separator()
+        timer.add_cascade(label="방해 금지", menu=self.dnd_menu)
+        timer.add_command(label="30분 숨기 (트레이 아이콘으로 불러와요)", command=lambda: self.hide_for(30))
         self.friend_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_friend_menu)
-        self.menu.add_cascade(label="친구", menu=self.friend_menu)
+        self.menu.add_cascade(label="친구 · 이웃 뭉치", menu=self.friend_menu)
         self.lan_var = tk.BooleanVar(value=False)
-        self.lan_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_lan_menu)
-        self.menu.add_cascade(label="이웃 뭉치 (같은 와이파이)", menu=self.lan_menu)
+        self.lan_menu = tk.Menu(self.friend_menu, tearoff=0, postcommand=self.fill_lan_menu)
         if not load_settings().get("lan_id"):
             save_settings(lan_id=secrets.token_hex(6), lan_name="뭉치#%04d" % secrets.randbelow(10000))
         if load_settings().get("lan_on"):
             self.root.after(3000, lambda: self.lan_start(quiet=True))
-        pranks = tk.Menu(self.menu, tearoff=0)
+        pranks = tk.Menu(play, tearoff=0)
         pranks.add_checkbutton(label="장난 모드", variable=self.pranks_on)
         pranks.add_separator()
         pranks.add_command(label="커서 물고 도망", command=lambda: self.start_prank("bite"))
         pranks.add_command(label="창 내려버리기", command=lambda: self.start_prank("shove"))
         pranks.add_command(label="창 위에서 쿵쿵", command=lambda: self.start_prank("stomp"))
         pranks.add_command(label="숨바꼭질", command=lambda: self.start_prank("hide"))
-        self.menu.add_cascade(label="장난", menu=pranks)
+        play.add_separator()
+        play.add_cascade(label="장난", menu=pranks)
+        play.add_command(label="창 돌려놔", command=self.give_back)
         self.skin = None
         self.skin_name = None
-        self.skin_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_skin_menu)
-        self.menu.add_cascade(label="스킨", menu=self.skin_menu)
-        self.menu.add_cascade(label="설정", menu=self.settings_menu)
-        self.menu.add_command(label="창 돌려놔", command=self.give_back)
+        self.skin_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_skin_menu)  # in 뭉치 설정 now
+        self.settings_win = None
         self.menu.add_separator()
+        self.menu.add_command(label="뭉치 설정…", command=self.open_settings)
         self.menu.add_command(label="뭉치 보내기 (종료)", command=self.quit)
 
         c = self.canvas
@@ -3534,6 +3538,8 @@ class Pet:
             m.add_command(label="모두 보내기", command=self.toggle_friend)
         m.add_separator()
         m.add_command(label="모임 도감 (이스터에그)", command=self.show_meetups)
+        m.add_separator()
+        m.add_cascade(label="이웃 뭉치 (같은 와이파이)", menu=self.lan_menu)
 
     def call_friend(self, name):
         self.last_asked = time.time()
@@ -3948,6 +3954,184 @@ class Pet:
             entry.icursor("end")
             self.update_hint(entry, hint)
         return "break"  # keep the focus in the box
+
+    def open_settings(self, tab=None):
+        """뭉치 설정: what is picked or turned on and off, in tabs. The right-click menu keeps the playing."""
+        main = self.friend_of or self
+        if main is not self:
+            return main.open_settings(tab)
+        self.close_settings()
+        self.close_help()
+        bg, box, text_fg, dim, accent, off = "#2B2522", "#3A322E", "#F4EDE8", "#A89A90", "#E07B53", "#5A4E48"
+        win = tk.Toplevel(self.root)
+        self.settings_win = win
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.attributes("-alpha", 0.0)
+        win.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        top = tk.Frame(win, bg=bg, cursor="fleur")
+        top.pack(fill="x", padx=14, pady=(10, 6))
+        title = tk.Label(top, text="뭉치 설정", bg=bg, fg=text_fg, font=("Malgun Gothic", 12, "bold"))
+        title.pack(side="left")
+        tk.Label(top, text=f"v{VERSION}", bg=bg, fg=dim, font=("Malgun Gothic", 8)).pack(side="left", padx=(6, 0), pady=(4, 0))
+        close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Segoe UI Symbol", 11), cursor="hand2")
+        close.pack(side="right")
+        close.bind("<Button-1>", lambda e: self.close_settings())
+        drag = {}
+        def grab(e):
+            drag["at"] = (e.x_root - win.winfo_x(), e.y_root - win.winfo_y())
+        def move(e):
+            if "at" in drag:
+                win.geometry(f"+{e.x_root - drag['at'][0]}+{e.y_root - drag['at'][1]}")
+        for w in (top, title):
+            w.bind("<ButtonPress-1>", grab)
+            w.bind("<B1-Motion>", move)
+        win.bind("<Escape>", lambda e: self.close_settings())
+        tabrow = tk.Frame(win, bg=bg)
+        tabrow.pack(fill="x", padx=12, pady=(0, 8))
+        body = tk.Frame(win, bg=bg, width=420, height=400)
+        body.pack(fill="both", padx=14, pady=(0, 14))
+        body.pack_propagate(False)
+
+        def row(label, hint=None):
+            r = tk.Frame(body, bg=bg)
+            r.pack(fill="x", pady=4)
+            left = tk.Frame(r, bg=bg)
+            left.pack(side="left", fill="x", expand=True)
+            tk.Label(left, text=label, bg=bg, fg=text_fg, font=("Malgun Gothic", 10)).pack(anchor="w")
+            if hint:
+                tk.Label(left, text=hint, bg=bg, fg=dim, font=("Malgun Gothic", 8)).pack(anchor="w")
+            return r
+
+        def switch(label, var, command, hint=None):
+            c = tk.Canvas(row(label, hint), width=40, height=22, bg=bg, highlightthickness=0, cursor="hand2")
+            c.pack(side="right")
+            def draw():
+                c.delete("all")
+                on = bool(var.get())
+                fill = accent if on else off
+                c.create_oval(1, 1, 21, 21, fill=fill, outline="")
+                c.create_oval(19, 1, 39, 21, fill=fill, outline="")
+                c.create_rectangle(11, 1, 29, 21, fill=fill, outline="")
+                x = 20 if on else 2
+                c.create_oval(x + 2, 4, x + 16, 18, fill="#FFFFFF", outline="")
+            def flip(e):
+                var.set(not var.get())
+                command()
+                draw()
+            c.bind("<Button-1>", flip)
+            draw()
+
+        def choose(label, choices, var, command, hint=None, short=None):
+            mb = tk.Menubutton(row(label, hint), bg=box, fg=text_fg, activebackground=off, activeforeground=text_fg,
+                               relief="flat", font=("Malgun Gothic", 9), padx=10, pady=3, cursor="hand2", width=14, anchor="w")
+            menu = tk.Menu(mb, tearoff=0)
+            mb["menu"] = menu
+            names = dict(choices)
+            names.update(short or {})
+            def shown():
+                mb.config(text=names.get(var.get(), var.get()) + "  ▼")
+            for value, text in choices:
+                menu.add_radiobutton(label=text, value=value, variable=var,
+                                     command=lambda v=value: (command(v), shown()))
+            shown()
+            mb.pack(side="right")
+
+        def action(label, button, command, hint=None):
+            b = tk.Label(row(label, hint), text=button, bg=box, fg=text_fg, font=("Malgun Gothic", 9), padx=10, pady=3,
+                         cursor="hand2")
+            b.pack(side="right")
+            b.bind("<Enter>", lambda e: b.config(bg=off))
+            b.bind("<Leave>", lambda e: b.config(bg=box))
+            b.bind("<Button-1>", lambda e: command())
+            return b
+
+        def open_menu(label, button, fill_menu):
+            mb = tk.Menubutton(row(label), text=button + "  ▼", bg=box, fg=text_fg, activebackground=off,
+                               activeforeground=text_fg, relief="flat", font=("Malgun Gothic", 9), padx=10, pady=3,
+                               cursor="hand2")
+            menu = tk.Menu(mb, tearoff=0, postcommand=lambda: fill_menu(menu))
+            mb["menu"] = menu
+            mb.pack(side="right")
+
+        def ais(menu):
+            menu.delete(0, "end")
+            custom = load_settings().get("ai_custom") or ""
+            for key, name, _ in AIS:
+                if key != "none" and (key != "custom" or custom):
+                    menu.add_command(label=name, command=lambda k=key: self.open_ai(k))
+
+        skin_var = tk.StringVar(value=self.skin_name or DEFAULT_SKIN)
+
+        def general():
+            choose("크기", SIZES, self.size_var, self.set_size)
+            choose("스킨", [(n, n[:-4]) for n in skin_files()], skin_var, self.set_skin, "직접 그린 스킨도 넣을 수 있어요")
+            choose("내가 쓰는 AI", [(k, n + ("…" if k == "custom" else "")) for k, n, _ in AIS], self.ai_var, self.pick_ai,
+                   "더블클릭하면 열려요")
+            choose("더블클릭하면", DOUBLE_CHOICES, self.double_var, lambda v: save_settings(double=v),
+                   short={"auto": "알아서", "claude": "고른 AI 열기", "talk": "말 걸기 칸"})
+            choose("말 걸기 단축키", [(k, v[0]) for k, v in HOTKEYS.items()], self.hotkey_var, lambda v: self.set_hotkey())
+            choose("찾기 심부름 사이트", (("naver", "네이버"), ("google", "구글")), self.errand_var, self.set_errand_site)
+            open_menu("AI 열기", "열기", ais)
+
+        def alarms():
+            switch("1시간마다 물·스트레칭 알림", self.remind_on, lambda: save_settings(remind=self.remind_on.get()))
+            switch("깜짝 이벤트", self.surprise_var, lambda: save_settings(surprises=self.surprise_var.get()),
+                   "가끔 공·간식·옷장이 저절로 나타나요")
+            switch("밤에는 뭉치 집에서 자기", self.house_var, lambda: save_settings(house_night=self.house_var.get()),
+                   "오래 자리를 비우면 집에 들어가 자요")
+            switch("클립보드 기록", self.clip_var,
+                   lambda: self.run_command("클립보드 기록 켜" if self.clip_var.get() else "클립보드 기록 꺼"),
+                   "복사한 글 10개를 기억해요. 끄면 잊어요")
+
+        def pranks():
+            switch("장난 모드", self.pranks_on, lambda: None, "가끔 커서를 물고 가거나 창 위에서 쿵쿵 뛰어요")
+            action("장난치다 내린 창", "돌려놔", self.give_back)
+            tk.Label(body, text="장난은 우클릭 → 같이 놀기 → 장난에서 바로 시킬 수도 있어요", bg=bg, fg=dim,
+                     font=("Malgun Gothic", 8), wraplength=380, justify="left").pack(anchor="w", pady=(10, 0))
+
+        def updates():
+            switch("자동 업데이트", self.auto_update_var, lambda: save_settings(auto_update=self.auto_update_var.get()),
+                   "6시간마다 새 버전을 확인해요")
+            action(f"지금 버전 v{VERSION}", "지금 확인", lambda: self.check_update(by_hand=True))
+            action("할 수 있는 말", "보기", lambda: (self.close_settings(), self.show_help()))
+            action("설정 내보내기", "바탕화면에 저장", self.export_settings, "다른 컴퓨터로 옮길 때 써요")
+            action("설정 불러오기", "파일 고르기…", self.import_settings)
+
+        pages = [("일반", general), ("알림", alarms), ("장난", pranks), ("업데이트", updates)]
+        chips = {}
+
+        def show(name):
+            for w in body.winfo_children():
+                w.destroy()
+            for n, chip in chips.items():
+                chip.config(bg=accent if n == name else box, fg="#FFFFFF" if n == name else text_fg)
+            dict(pages)[name]()
+
+        for name, _ in pages:
+            chip = tk.Label(tabrow, text=name, bg=box, fg=text_fg, font=("Malgun Gothic", 9, "bold"), padx=12, pady=3,
+                            cursor="hand2")
+            chip.pack(side="left", padx=2)
+            chip.bind("<Button-1>", lambda e, n=name: show(n))
+            chips[name] = chip
+        show(tab if tab in dict(pages) else "일반")
+        win.update_idletasks()
+        l, t, r, b = self.where()
+        w, h = win.winfo_reqwidth(), win.winfo_reqheight()
+        x = int(max(l + 8, min(r - w - 8, self.x + self.W / 2 - w / 2)))
+        y = int(max(t + 8, min(b - h - 8, self.y - h - 12)))
+        win.geometry(f"+{x}+{y}")
+        win.attributes("-alpha", 1.0)
+        win.focus_force()
+
+    def close_settings(self):
+        win = getattr(self, "settings_win", None)
+        self.settings_win = None
+        if win is not None:
+            try:
+                win.destroy()
+            except tk.TclError:
+                pass
 
     def set_hotkey(self):
         self.hotkey = self.hotkey_var.get()
@@ -4430,6 +4614,8 @@ class Pet:
                 self.say(f"{arg}번 D-day는 없어요", 2, True)
         elif action == "export":
             self.export_settings()
+        elif action == "settings":
+            self.open_settings()
         elif action == "import":
             self.import_settings()
         elif action == "hide":
@@ -6328,7 +6514,7 @@ class Pet:
                 continue
             m.add_command(label=("● " if key == mine else "") + name, command=lambda k=key: self.open_ai(k))
         m.add_separator()
-        m.add_command(label="내가 쓰는 AI 바꾸기는 설정에서", state="disabled")
+        m.add_command(label="내가 쓰는 AI 바꾸기는 뭉치 설정에서", state="disabled")
 
     def pick_ai(self, key):
         """Settings → the AI a double click opens. "직접 고른 것" asks where to go."""
@@ -6389,11 +6575,15 @@ class Pet:
         except (tk.TclError, AttributeError):
             pass
         try:
-            idx = main.menu.index("end")
-            for i in range(idx + 1):
-                if main.menu.type(i) == "cascade" and main.menu.entrycget(i, "menu") == str(main.dnd_menu):
-                    main.menu.entryconfig(i, label=main.dnd_label())
-        except tk.TclError:
+            for menu in (main.menu, main.timer_menu):
+                for i in range(menu.index("end") + 1):
+                    if menu.type(i) != "cascade":
+                        continue
+                    if menu.entrycget(i, "menu") == str(main.dnd_menu):
+                        menu.entryconfig(i, label=main.dnd_label())
+                    elif menu.entrycget(i, "menu") == str(main.timer_menu):
+                        menu.entryconfig(i, label="집중 · 방해 금지" + (" (방해 금지 켜짐)" if main.dnd() else ""))
+        except (tk.TclError, AttributeError):
             pass
         if self.friend_of is None:
             try:
@@ -7557,7 +7747,7 @@ class Pet:
         friends[who] = {"name": name, "key": key, "since": int(time.time())}
         save_settings(lan_friends=friends)
         self.hop(-9)
-        self.set_local("party", 4, f"{name}랑 이웃 친구가 됐어요!\n우클릭 → 이웃 뭉치에서 놀러 갈 수 있어요")
+        self.set_local("party", 4, f"{name}랑 이웃 친구가 됐어요!\n우클릭 → 친구 · 이웃 뭉치 → 이웃 뭉치에서 놀러 갈 수 있어요")
 
     def lan_unfriend(self, who):
         friends = dict(load_settings().get("lan_friends", {}))
@@ -7593,7 +7783,7 @@ class Pet:
         others = [n["name"] for w, n in self.lan_near.items() if w not in friends]
         text = ("이웃 친구\n" + "\n".join(rows)) if rows else "아직 이웃 친구가 없어요."
         if others:
-            text += "\n\n근처에 켜진 뭉치: " + ", ".join(others) + "\n(우클릭 → 이웃 뭉치 → 새 친구 맺기)"
+            text += "\n\n근처에 켜진 뭉치: " + ", ".join(others) + "\n(우클릭 → 친구 · 이웃 뭉치 → 이웃 뭉치 → 새 친구 맺기)"
         self.say(text, 5 + len(rows), True)
 
     def fill_lan_menu(self):
@@ -7637,7 +7827,7 @@ class Pet:
             self.say("먼저 이웃 뭉치를 켜 주세요. ('이웃 켜')", 3, True)
             return
         if not friends:
-            self.say("아직 이웃 친구가 없어요. 우클릭 → 이웃 뭉치 → 새 친구 맺기!", 3, True)
+            self.say("아직 이웃 친구가 없어요. 우클릭 → 친구 · 이웃 뭉치 → 이웃 뭉치 → 새 친구 맺기!", 3, True)
             return
         if name:
             hits = [w for w, f in friends.items() if name.lower() in f["name"].lower()]
