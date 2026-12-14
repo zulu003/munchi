@@ -12,6 +12,8 @@ param(
     [switch]$NoShortcut,               # 바탕화면 아이콘 만들지 않기
     [switch]$NoClaudeMod,              # Claude 입력창 뭉치 설치하지 않기
     [switch]$NoUpdate,                 # 자동 업데이트 끄기
+    [switch]$NoStart,                  # 설치 프로그램이 마지막 화면에서 켜요: 여기서는 켜지 않기
+    [switch]$CheckPythonDownload,      # 시험용: winget이 없을 때 python.org에서 받을 주소만 확인
     [switch]$FromSetup                 # 설치 프로그램이 실행함: 진행 단계를 STEP 줄로 알려요
 )
 $ErrorActionPreference = 'Stop'
@@ -58,26 +60,59 @@ function Find-Python {
     }
     return $null
 }
+# winget이 없거나 실패하면: python.org에서 공식 설치 파일을 받아서 이 사용자에게만 조용히 설치해요
+function Get-PythonInstallerUrl {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12  # 오래된 Windows도 python.org에 닿게
+    $global:ProgressPreference = 'SilentlyContinue'  # 진행 표시를 끄면 받기가 훨씬 빨라요
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }
+    $index = (Invoke-WebRequest 'https://www.python.org/ftp/python/' -UseBasicParsing).Content
+    $versions = [regex]::Matches($index, 'href="(3\.(13|14)\.\d+)/"') | ForEach-Object { $_.Groups[1].Value } |
+        Sort-Object { [version]$_ } -Descending
+    foreach ($v in $versions) {  # the newest one that still has a Windows installer (old ones get source-only fixes)
+        $url = "https://www.python.org/ftp/python/$v/python-$v-$arch.exe"
+        try { $r = Invoke-WebRequest $url -Method Head -UseBasicParsing; if ($r.StatusCode -eq 200) { return $url } } catch { }
+    }
+    return $null
+}
+function Install-PythonDirect {
+    $url = Get-PythonInstallerUrl
+    if (-not $url) { return $false }
+    $file = Join-Path $env:TEMP ([IO.Path]::GetFileName($url))
+    Say "python.org에서 받는 중: $url"
+    Invoke-WebRequest $url -OutFile $file -UseBasicParsing
+    $sig = Get-AuthenticodeSignature $file  # 진짜 Python 재단 서명인지 확인하고 실행해요
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Python Software Foundation') {
+        Remove-Item $file -Force -ErrorAction SilentlyContinue
+        Write-Host '  받은 Python 설치 파일의 서명이 맞지 않아서 실행하지 않았어요.' -ForegroundColor Red
+        return $false
+    }
+    $p = Start-Process $file -ArgumentList '/quiet', 'InstallAllUsers=0', 'PrependPath=1', 'Include_test=0', 'Include_launcher=0', 'Include_tcltk=1' -Wait -PassThru
+    Remove-Item $file -Force -ErrorAction SilentlyContinue
+    return $p.ExitCode -eq 0
+}
+if ($CheckPythonDownload) { Get-PythonInstallerUrl; exit 0 }  # 시험용: 받을 주소만 보여 줘요
+
 $python = Find-Python
 if (-not $python) {
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        Write-Host '  Python이 없고, 자동으로 설치할 winget도 없어요.' -ForegroundColor Red
-        Say 'https://www.python.org/downloads/ 에서 Python을 설치한 뒤 다시 실행해 주세요.'
-        exit 1
-    }
     Step 1 'Python 설치 중 (1~3분)'
     Say 'Python이 없어서 설치하는 중이에요. 1~3분 걸려요...'
-    winget install --id Python.Python.3.13 --scope user --silent --accept-package-agreements --accept-source-agreements | Out-Host
-    $python = Find-Python
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        winget install --id Python.Python.3.13 --scope user --silent --accept-package-agreements --accept-source-agreements | Out-Host
+        $python = Find-Python
+    }
+    if (-not $python) {
+        try { if (Install-PythonDirect) { $python = Find-Python } } catch { Say "python.org에서 받지 못했어요: $($_.Exception.Message)" }
+    }
     if (-not $python) {
         Write-Host '  Python 설치가 끝나지 않았어요.' -ForegroundColor Red
-        Say '설치하기.cmd를 한 번 더 실행해 주세요. 그래도 안 되면 python.org에서 직접 설치해 주세요.'
+        Say '인터넷 연결을 확인하고 한 번 더 실행해 주세요. 그래도 안 되면 https://www.python.org/downloads/ 에서 직접 설치해 주세요.'
         exit 1
     }
 }
 $pythonw = Join-Path (Split-Path $python) 'pythonw.exe'
 if (-not (Test-Path $pythonw)) { $pythonw = $python }
 Say "Python: $pythonw"
+if ($FromSetup) { Write-Output "PYTHONW $pythonw" }
 
 # 2. 파일 복사 (기존 설정과 상태 파일은 그대로 둬요)
 Step 2 '친구들 데려오기'
@@ -180,7 +215,8 @@ Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" 
     Where-Object { $_.CommandLine -like '*desktop_pet*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 Start-Sleep -Milliseconds 500
-if ($NoAutostart) { Start-Process -FilePath $pythonw -ArgumentList "`"$script`"" -WorkingDirectory $petDir }
+if ($NoStart) { }
+elseif ($NoAutostart) { Start-Process -FilePath $pythonw -ArgumentList "`"$script`"" -WorkingDirectory $petDir }
 else { Start-ScheduledTask -TaskName $taskName }
 Step 9 '끝'
 

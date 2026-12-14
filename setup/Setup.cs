@@ -40,8 +40,45 @@ namespace Munchi
         }
     }
 
-    // a rounded, chunky button drawn from a Border (keyboard: Tab to it, Enter or Space)
-    public class PillButton : Border
+    // something you can press: mouse, Enter/Space, and UI Automation (screen readers can read and press it)
+    public class Tap : Border
+    {
+        public Action Go;
+        public string Role = "button";  // button, radio or check (what a screen reader calls it)
+        public Tap()
+        {
+            Focusable = true; FocusVisualStyle = null; Cursor = Cursors.Hand;
+            if (Background == null) Background = Brushes.Transparent;
+            MouseLeftButtonUp += delegate { if (Go != null) Go(); };
+            KeyDown += (s, e) => { if ((e.Key == Key.Enter || e.Key == Key.Space) && Go != null) { Go(); e.Handled = true; } };
+        }
+        protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() { return new TapPeer(this); }
+    }
+
+    public class TapPeer : System.Windows.Automation.Peers.FrameworkElementAutomationPeer, System.Windows.Automation.Provider.IInvokeProvider
+    {
+        public TapPeer(Tap owner) : base(owner) { }
+        protected override string GetClassNameCore() { return "Tap"; }
+        protected override System.Windows.Automation.Peers.AutomationControlType GetAutomationControlTypeCore()
+        {
+            string r = ((Tap)Owner).Role;
+            return r == "radio" ? System.Windows.Automation.Peers.AutomationControlType.RadioButton
+                 : r == "check" ? System.Windows.Automation.Peers.AutomationControlType.CheckBox
+                 : System.Windows.Automation.Peers.AutomationControlType.Button;
+        }
+        public override object GetPattern(System.Windows.Automation.Peers.PatternInterface p)
+        {
+            return p == System.Windows.Automation.Peers.PatternInterface.Invoke ? this : base.GetPattern(p);
+        }
+        public void Invoke()
+        {
+            var t = (Tap)Owner;
+            if (t.IsEnabled && t.Go != null) t.Dispatcher.BeginInvoke(t.Go);
+        }
+    }
+
+    // a rounded, chunky button (keyboard: Tab to it, Enter or Space)
+    public class PillButton : Tap
     {
         public event Action Click;
         Color bg, hover;
@@ -55,9 +92,6 @@ namespace Munchi
             BorderThickness = new Thickness(3);
             CornerRadius = new CornerRadius(16);
             Padding = primary ? new Thickness(26, 8, 26, 9) : new Thickness(18, 7, 18, 8);
-            Cursor = Cursors.Hand;
-            Focusable = true;
-            FocusVisualStyle = null;
             var t = Ui.Head(text, size, Ui.Brown);
             Child = t;
             if (primary) Margin = new Thickness(0, 0, 3, 3);
@@ -65,8 +99,7 @@ namespace Munchi
             AutomationPropertiesHelper.SetName(this, text);
             MouseEnter += delegate { if (Enabled) Background = new SolidColorBrush(hover); };
             MouseLeave += delegate { Background = new SolidColorBrush(bg); };
-            MouseLeftButtonUp += delegate { if (Enabled && Click != null) Click(); };
-            KeyDown += (s, e) => { if (Enabled && (e.Key == Key.Enter || e.Key == Key.Space) && Click != null) { Click(); e.Handled = true; } };
+            Go = () => { if (Enabled && Click != null) Click(); };
             GotKeyboardFocus += delegate { BorderBrush = new SolidColorBrush(Ui.C("#E0605A")); };
             LostKeyboardFocus += delegate { BorderBrush = new SolidColorBrush(Ui.Brown); };
         }
@@ -205,6 +238,8 @@ namespace Munchi
         int stepNow;
         string stepText = "";
         bool installDone, installFailed;
+        bool meetNow = true, petStarted;
+        string pythonw;
         readonly List<string> log = new List<string>();
         DispatcherTimer timer;
         int tick;
@@ -255,6 +290,7 @@ namespace Munchi
                 Loaded += delegate { StartInstall(); };
             }
             KeyDown += (s, e) => { if (e.Key == Key.Escape && page != 4) Close(); };
+            Closed += delegate { StartPet(); };
         }
 
         bool DetectClaude()
@@ -433,15 +469,11 @@ namespace Munchi
                 string name = Pets[i, 0], key = Pets[i, 1];
                 bool on = name == skin;
                 var pic = Ui.Pic(key, 54); pic.MaxWidth = 64; pic.VerticalAlignment = VerticalAlignment.Bottom;
-                var picBox = new Grid { Height = 60 }; picBox.Children.Add(pic);
+                var picBox = new Grid { Height = 58 }; picBox.Children.Add(pic);
                 var label = Ui.Head(name, 14, Ui.Brown); label.HorizontalAlignment = HorizontalAlignment.Center;
-                var cell = Ui.Box(Ui.Col(4, picBox, label), on ? "#FFE3DD" : "#FFFFFF", on ? "#E0605A" : "#E3C893", 3, 16, new Thickness(4, 6, 4, 6));
-                cell.Margin = new Thickness(4); cell.Cursor = Cursors.Hand; cell.Height = 96;
-                cell.Focusable = true;
-                System.Windows.Automation.AutomationProperties.SetName(cell, name);
                 string n = name;
-                cell.MouseLeftButtonUp += delegate { skin = n; ShowPage(1); };
-                cell.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { skin = n; ShowPage(1); } };
+                var cell = Card(Ui.Col(4, picBox, label), on, new Thickness(4, 6, 4, 6), name + (on ? " (골랐어요)" : ""), "radio", () => { skin = n; ShowPage(1); });
+                cell.Margin = new Thickness(4); cell.MinHeight = 106;
                 grid.Children.Add(cell);
             }
             body.Content = Ui.Col(4,
@@ -463,12 +495,9 @@ namespace Munchi
                 var badge = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(12), BorderBrush = Ui.B(Ui.Brown), BorderThickness = new Thickness(2), Background = Ui.B(Ais[i, 3]), Child = new TextBlock { Text = Ais[i, 2], FontFamily = Ui.Font, FontWeight = FontWeights.Bold, FontSize = 16, Foreground = Ui.B(Ui.Brown), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
                 var words = Ui.Col(2, Ui.Head(Ais[i, 1], 16, Ui.Brown), Ui.Text(Ais[i, 4], 12, Ui.Soft));
                 words.VerticalAlignment = VerticalAlignment.Center;
-                var cell = Ui.Box(Ui.Row(10, badge, words), on ? "#FFE3DD" : "#FFFFFF", on ? "#E0605A" : "#E3C893", 3, 16, new Thickness(10, 8, 8, 8));
-                cell.Margin = new Thickness(4); cell.Height = 70; cell.Cursor = Cursors.Hand; cell.Focusable = true;
-                System.Windows.Automation.AutomationProperties.SetName(cell, Ais[i, 1]);
                 string k = key;
-                cell.MouseLeftButtonUp += delegate { ai = k; ShowPage(2); };
-                cell.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { ai = k; ShowPage(2); } };
+                var cell = Card(Ui.Row(10, badge, words), on, new Thickness(10, 8, 8, 8), Ais[i, 1] + (on ? " (골랐어요)" : ""), "radio", () => { ai = k; ShowPage(2); });
+                cell.Margin = new Thickness(4); cell.Height = 70;
                 grid.Children.Add(cell);
             }
             var col = Ui.Col(4,
@@ -511,11 +540,8 @@ namespace Munchi
                 var track = new Border { Width = 46, Height = 26, CornerRadius = new CornerRadius(13), BorderBrush = Ui.B(Ui.Brown), BorderThickness = new Thickness(3), Background = Ui.B(on ? "#7CC46A" : "#E3C893"), Child = knob, VerticalAlignment = VerticalAlignment.Center };
                 var words = Ui.Col(3, Ui.Head(opt.Item1, 15, Ui.Brown), Ui.Text(opt.Item2, 12, Ui.Soft));
                 words.VerticalAlignment = VerticalAlignment.Center; words.Width = 210;
-                var cell = Ui.Box(Ui.Row(12, track, words), "#FFFFFF", "#E3C893", 3, 16, new Thickness(12, 10, 10, 10));
-                cell.Margin = new Thickness(6); cell.Cursor = Cursors.Hand; cell.Focusable = true;
-                System.Windows.Automation.AutomationProperties.SetName(cell, opt.Item1 + (on ? " 켜짐" : " 꺼짐"));
-                cell.MouseLeftButtonUp += delegate { opt.Item4(!opt.Item3()); ShowPage(3); };
-                cell.KeyDown += (s, e) => { if (e.Key == Key.Enter || e.Key == Key.Space) { opt.Item4(!opt.Item3()); ShowPage(3); } };
+                var cell = Card(Ui.Row(12, track, words), false, new Thickness(12, 10, 10, 10), opt.Item1 + (on ? " 켜짐" : " 꺼짐"), "check", () => { opt.Item4(!opt.Item3()); ShowPage(3); });
+                cell.Margin = new Thickness(6);
                 grid.Children.Add(cell);
             }
             var head = new Grid();
@@ -658,6 +684,7 @@ namespace Munchi
                 if (!shortcut) a.Append(" -NoShortcut");
                 if (!(ai == "claude" && claudeMod)) a.Append(" -NoClaudeMod");
                 if (!autoUpdate) a.Append(" -NoUpdate");
+                a.Append(" -NoStart");  // the last screen starts the pet
                 if (testRoot != null) a.Append(" -Root ").Append(Q(testRoot)).Append(" -NoTask");
                 a.Append("; exit $LASTEXITCODE");
                 var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + a.ToString().Replace("\"", "\\\"") + "\"")
@@ -673,6 +700,7 @@ namespace Munchi
                     while ((line = p.StandardOutput.ReadLine()) != null)
                     {
                         lock (log) log.Add(line);
+                        if (line.StartsWith("PYTHONW ")) pythonw = line.Substring(8).Trim();
                         var m = Regex.Match(line, "^STEP (\\d+) (.*)$");
                         if (m.Success)
                         {
@@ -696,6 +724,7 @@ namespace Munchi
             Dispatcher.BeginInvoke((Action)(() =>
             {
                 installFailed = result != 0;
+                installedOk = result == 0;
                 installDone = true; progress = 100;
                 if (steps != null) DrawSteps();
             }));
@@ -773,9 +802,12 @@ namespace Munchi
             card.Margin = new Thickness(0, 12, 0, 0);
             body.Content = Ui.Col(0, head, card);
 
-            var skip = new TextBlock { Text = "건너뛰기", FontFamily = Ui.Font, FontSize = 13, Foreground = Ui.B(Ui.Soft), TextDecorations = TextDecorations.Underline, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 0, 0) };
-            skip.MouseLeftButtonUp += delegate { ShowPage(6); };
-            skip.Margin = new Thickness(0); var left = Ui.Row(18, Dots(5), skip);
+            var skipText = new TextBlock { Text = "건너뛰기", FontFamily = Ui.Font, FontSize = 13, Foreground = Ui.B(Ui.Soft), TextDecorations = TextDecorations.Underline };
+            var skip = new Tap { Child = skipText, Go = () => ShowPage(6), VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(4, 2, 4, 2) };
+            System.Windows.Automation.AutomationProperties.SetName(skip, "건너뛰기");
+            skip.GotKeyboardFocus += delegate { skipText.Foreground = Ui.B(Ui.Red); };
+            skip.LostKeyboardFocus += delegate { skipText.Foreground = Ui.B(Ui.Soft); };
+            var left = Ui.Row(14, Dots(5), skip);
             var prev = Secondary("← 이전", () => { tip = Math.Max(0, tip - 1); ShowPage(5); });
             prev.SetEnabled(tip > 0);
             var next = tip < 3 ? Primary("다음 →", () => { tip++; ShowPage(5); }) : Primary("다 알았어요!", () => ShowPage(6));
@@ -792,20 +824,71 @@ namespace Munchi
             string mine = "bear";
             for (int i = 0; i < Pets.GetLength(0); i++) if (Pets[i, 0] == skin) mine = Pets[i, 1];
             var friends = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 108 };
-            foreach (var k in new[] { "rabbit", "cat", mine == "bear" ? "bear_happy" : mine, "penguin", "donut" })
+            // the chosen friend big in the middle, four others around it (never the same one twice)
+            var others = new List<string>();
+            foreach (var o in new[] { "rabbit", "cat", "penguin", "donut", "duck", "bear" }) if (o != mine && others.Count < 4) others.Add(o);
+            var row = new List<string> { others[0], others[1], mine == "bear" ? "bear_happy" : mine, others[2], others[3] };
+            foreach (var k in row)
             {
                 var p = Ui.Pic(k, k == "bear_happy" || k == mine ? 100 : 56);
                 p.VerticalAlignment = VerticalAlignment.Bottom; p.Margin = new Thickness(9, 0, 9, 0);
                 friends.Children.Add(p);
             }
             var h = Ui.Head(updating ? "새 버전으로 바꿨어요!" : "설치 끝! 이제 화면에서 만나요", 30, Ui.Brown); h.HorizontalAlignment = HorizontalAlignment.Center;
-            var p2 = Ui.Text(skin + (HasBatchim(skin) ? "이가" : "가") + " 화면 위에 나타났어요. 우클릭하면 메뉴가 나와요.", 15, Ui.Soft); p2.HorizontalAlignment = HorizontalAlignment.Center;
+            string who = skin + (HasBatchim(skin) ? "이가" : "가");
+            string later = autostart ? "다음에 컴퓨터를 켜면 " + who + " 나와요." : (shortcut ? "바탕화면의 뭉치 아이콘을 누르면 " + who + " 나와요." : "설치 프로그램을 다시 실행하면 만날 수 있어요.");
+            var p2 = Ui.Text(meetNow ? "완료를 누르면 " + who + " 화면 위로 폴짝 떨어져요. 우클릭하면 메뉴가 나와요." : later, 15, Ui.Soft); p2.HorizontalAlignment = HorizontalAlignment.Center;
+            // "meet now" check box, on by default
+            var tick = new TextBlock { Text = meetNow ? "✓" : "", FontWeight = FontWeights.Bold, FontSize = 15, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -2, 0, 0) };
+            var boxMark = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(7), BorderBrush = Ui.B(Ui.Brown), BorderThickness = new Thickness(3), Background = Ui.B(meetNow ? "#7CC46A" : "#FFFFFF"), Child = tick };
+            var label = Ui.Head("지금 바로 뭉치 만나기", 15, Ui.Brown); label.VerticalAlignment = VerticalAlignment.Center;
+            var check = Ui.Row(10, boxMark, label);
+            var checkHit = new Tap { Child = check, Padding = new Thickness(6, 4, 6, 4), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, Role = "check" };
+            System.Windows.Automation.AutomationProperties.SetName(checkHit, "지금 바로 뭉치 만나기" + (meetNow ? " 켜짐" : " 꺼짐"));
+            checkHit.Go = () => { meetNow = !meetNow; refocus = "meet"; ShowPage(6); };
+            if (refocus == "meet") Dispatcher.BeginInvoke((Action)(() => checkHit.Focus()), DispatcherPriority.Loaded);
+            checkHit.GotKeyboardFocus += delegate { checkHit.BorderBrush = Ui.B(Ui.Red); };
+            checkHit.LostKeyboardFocus += delegate { checkHit.BorderBrush = Brushes.Transparent; };
             var col = Ui.Col(10, stars, h, p2, friends);
             col.Margin = new Thickness(0, 6, 0, 0);
             body.Content = col;
             var done = Primary("완료", Close);
-            SetFooter(Dots(6), done);
-            done.Focus();
+            SetFooter(Dots(6), checkHit, done);
+            if (refocus != "meet") done.Focus();
+        }
+
+        bool installedOk;
+
+        // after a good install: wake the pet (through the log-on task when there is one, so it runs as it will every day)
+        void StartPet()
+        {
+            if (!installedOk || !meetNow || petStarted) return;
+            petStarted = true;
+            string petDir = System.IO.Path.Combine(root, ".claude", "pixel-pet");
+            string script = System.IO.Path.Combine(petDir, "desktop_pet.pyw");
+            try
+            {
+                if (testRoot != null)  // a test install: only say what would run
+                    File.WriteAllText(System.IO.Path.Combine(testRoot, "would-start.txt"), (autostart ? "task" : pythonw + " " + script), Encoding.UTF8);
+                else if (autostart)
+                    Process.Start(new ProcessStartInfo("schtasks.exe", "/run /tn 뭉치") { UseShellExecute = false, CreateNoWindow = true });
+                else if (pythonw != null)
+                    Process.Start(new ProcessStartInfo(pythonw, "\"" + script + "\"") { WorkingDirectory = petDir, UseShellExecute = false });
+            }
+            catch (Exception) { }
+        }
+
+        string refocus;
+        Tap Card(UIElement child, bool on, Thickness pad, string name, string role, Action go)
+        {
+            var t = new Tap { Child = child, Background = Ui.B(on ? "#FFE3DD" : "#FFFFFF"), BorderBrush = Ui.B(on ? "#E0605A" : "#E3C893"),
+                              BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(16), Padding = pad, Role = role };
+            System.Windows.Automation.AutomationProperties.SetName(t, name);
+            t.Go = () => { refocus = name; go(); };
+            t.GotKeyboardFocus += delegate { t.BorderBrush = Ui.B(Ui.Red); };
+            t.LostKeyboardFocus += delegate { t.BorderBrush = Ui.B(on ? "#E0605A" : "#E3C893"); };
+            if (refocus == name) Dispatcher.BeginInvoke((Action)(() => t.Focus()), DispatcherPriority.Loaded);
+            return t;
         }
 
         static bool HasBatchim(string word)
@@ -848,6 +931,7 @@ namespace Munchi
             for (tip = 0; tip < 4; tip++) { ShowPage(5); snap("6-tutorial-" + (tip + 1)); }
             tip = 0;
             ShowPage(6); snap("7-done");
+            skin = "고양이"; meetNow = false; ShowPage(6); snap("7-done-cat-off"); skin = "곰돌이"; meetNow = true;
             log.Add("winget: 설치하지 못했어요"); ShowPage(4); PageFailed(); snap("8-failed");
         }
     }

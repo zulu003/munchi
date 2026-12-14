@@ -30,7 +30,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.37"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.38"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -761,6 +761,8 @@ def wear_glasses(a):
 
 def wear_bowtie(a):
     nx, ny = a["neck"]
+    if a.get("tie") == "small":  # little birds: a tie their own size
+        return _rows(["oo.oo", "obkho", "oo.oo"], {"o": "#1C2557", "b": "#4A63C9", "k": "#1C2557", "h": "#8FA3EE"}, nx - 2, ny)
     return _rows(["oo...oo", "obbobho", "obsksbo", "osbobso", "oo...oo"],
                  {"o": "#1C2557", "b": "#4A63C9", "s": "#33479B", "k": "#1C2557", "h": "#8FA3EE"}, nx - 3, ny - 1)
 
@@ -904,18 +906,25 @@ def wear_orangebow(a):
                  {"o": "#7A3A0A", "b": "#F29C38", "s": "#D9761E", "k": "#4B2E83", "h": "#FFD08A"}, nx - 3, ny - 1)
 
 
+# a yellow raincoat, or a sky-blue one on a skin that is yellow itself ("rain": "blue" in its wear spots)
+RAIN = {"yellow": ("#7A5A12", "#FFD84A", "#E0B030", "#FFF2B0", "#F4C542"),
+        "blue": ("#1E4F7A", "#5BB8F0", "#3A8FC9", "#C2E8FF", "#3A8FC9")}
+
+
 def wear_rainhat(a):
     hx, hy = a["head"]
     w = a["head_w"]
+    out, base, shade, hi, trim = RAIN[a.get("rain", "yellow")]
     m = {(hx - ww // 2 + i, hy - 3 + j) for j, ww in enumerate([w - 6, w - 2, w]) for i in range(ww)}
-    px = _shade(m, "#7A5A12", "#FFD84A", "#E0B030", "#FFF2B0")
+    px = _shade(m, out, base, shade, hi)
     for i in range(w + 4):
-        px[(hx - (w + 4) // 2 + i, hy)] = "#7A5A12" if i in (0, w + 3) else "#F4C542"
+        px[(hx - (w + 4) // 2 + i, hy)] = out if i in (0, w + 3) else trim
     return px
 
 
 def wear_raincoat(a):
-    return _collar(a, "#7A5A12", "#FFD84A", "#E0B030", "#FFF2B0", trim=["#F4C542"], dots="#FFFFFF")
+    out, base, shade, hi, trim = RAIN[a.get("rain", "yellow")]
+    return _collar(a, out, base, shade, hi, trim=[trim], dots="#FFFFFF")
 
 
 def wear_strawhat(a):
@@ -1003,8 +1012,10 @@ def wear_spots(skin, spec):
     """Where clothes go on this skin, in its own pixels."""
     w = spec.get("wear")
     if w:
-        return {"head": tuple(w["head"]), "head_w": int(w["head_w"]), "eyes": [tuple(e) for e in w["eyes"]],
-                "neck": tuple(w["neck"]), "neck_w": int(w["neck_w"])}
+        spots = {"head": tuple(w["head"]), "head_w": int(w["head_w"]), "eyes": [tuple(e) for e in w["eyes"]],
+                 "neck": tuple(w["neck"]), "neck_w": int(w["neck_w"])}
+        spots.update({k: str(w[k]) for k in ("tie", "rain") if k in w})  # small tie, other raincoat colour
+        return spots
     z = skin["zoom"]
     fw, fh = skin["w"] // z, skin["h"] // z
     hx, top = int(skin["head"][0] * fw), int(skin["head"][1] // z)
