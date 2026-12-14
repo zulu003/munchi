@@ -19,18 +19,23 @@ It mirrors the mood the Claude Code pixel-pet mod writes to state.json.
 
 import ctypes
 import ctypes.wintypes as wt
+import hashlib
+import hmac
+import ipaddress
 import json
 import math
 import os
 import random
 import re
+import secrets
+import socket
 import subprocess
 import sys
 import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.39"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.40"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1979,7 +1984,7 @@ HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank t
     ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와", "친밀도",
               "내 생일은 ○○월 ○○일", "옷장", "리본 입어", "옷 벗어", "뭉치 집", "일어나", "선물 상자",
               "단짝 누구야?", "내 이름은 ○○", "나 ○○ 좋아해"]),
-    ("뭉치", "#B8B0A8", ["방해금지 1시간", "30분 숨어", "나와", "스킨 고양이", "크기 작게", "설정 내보내기", "업데이트"]),
+    ("뭉치", "#B8B0A8", ["방해금지 1시간", "30분 숨어", "나와", "스킨 고양이", "크기 작게", "이웃 켜", "○○한테 놀러 가", "설정 내보내기", "업데이트"]),
 ]
 HELP_TEXT = ("이렇게 말해 보세요\n"
              "알림  30분 뒤에 빨래 · 3시에 회의 · 매일 9시에 약 먹기 · 평일 10시 회의 · 알림 목록\n"
@@ -2360,6 +2365,13 @@ def parse_command(text):
         return "export", None
     if re.match(r"^(설정|세팅)\s*(불러오기|불러와|가져오기|가져와|복원)", t):
         return "import", None
+    # 이웃 뭉치 (before the friend words: '이웃 친구 누구 있어?')
+    if re.match(r"^이웃\s*(?:뭉치)?\s*(켜|켜\s*줘|시작|열어)", t):
+        return "lan", "on"
+    if re.match(r"^이웃\s*(?:뭉치)?\s*(꺼|꺼\s*줘|끄|그만|닫아)", t):
+        return "lan", "off"
+    if re.match(r"^이웃\s*(?:뭉치)?\s*(?:친구|목록)?\s*(?:누구|뭐)?\s*(?:있어|보여\s*줘|알려\s*줘)?\??$", t):
+        return "lan", "list"
     m = re.match(r"^(?:(\d+)\s*(분|시간)\s*(?:동안\s*)?)?(숨어|숨겨|숨기|사라져|안\s*보이게)", t)
     if m:
         n = int(m.group(1)) if m.group(1) else 30
@@ -2385,6 +2397,9 @@ def parse_command(text):
     m = re.match(r"^(소리|볼륨|음량)\s*(좀\s*)?(많이\s*)?(줄여|낮춰|작게|내려|키워|높여|크게|올려)", t)
     if m:
         return "media", ("down" if m.group(4) in ("줄여", "낮춰", "작게", "내려") else "up", 10 if m.group(3) else 5)
+    m = re.match(r"^(?:(.+?)\s*(?:한테|에게|네\s*집에|네\s*집|네|집에)\s*)?(?:몰래\s*)?놀러\s*(?:가|가자|가\s*줘|갔다\s*와|가서\s*때려)", t)
+    if m:
+        return "lan_visit", (m.group(1) or "").strip() or None
     m = re.match(r"^(?:뭉치\s*)?(?:크기|사이즈|몸집)\s*(?:를|좀)?\s*(작게|줄여|보통|원래대로|기본|크게|키워)", t)
     if m:
         w = m.group(1)
@@ -2770,6 +2785,136 @@ def skin_marks(mood, tick, w, h, top, dy, cheeks, has_picture):
     return out
 
 
+# ----- 이웃 뭉치: pets on the same Wi-Fi visit each other. Off unless the person turns it on. -----
+# Safety: only friends both people accepted (a 4-digit code checked on both screens) can visit;
+# every visit is signed with the pair's own key and works once; private network addresses only;
+# a few visits an hour; never while busy, hidden or in do-not-disturb; nothing but tiny messages travels.
+LAN_PORT = 47231          # everyone's hello goes here (UDP broadcast on the local network)
+LAN_MAGIC = "munchi-lan-1"
+LAN_MAX_PACKET = 1400
+LAN_HELLO_EVERY = 5       # seconds between hellos
+LAN_GONE = 20             # no hello for this long: not here any more
+LAN_VISITS_FRIEND = 3     # visits taken from one friend in an hour
+LAN_VISITS_ALL = 6        # from all friends together in an hour
+LAN_VISIT_GAP = 120       # seconds between two visits from the same friend
+LAN_SEND_GAP = 60         # and before going out to the same friend again
+LAN_CLOCK = 300           # a signed message this far from now (either way) is thrown away
+# RFC 3526 group 14 (2048-bit MODP, a safe prime) for the pairing key exchange
+DH_P = int("FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DD"
+           "EF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7ED"
+           "EE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3DC2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F"
+           "83655D23DCA3AD961C62F356208552BB9ED529077096966D670C354E4ABC9804F1746C08CA18217C32905E462E36CE3B"
+           "E39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9DE2BCBF6955817183995497CEA956AE515D2261898FA0510"
+           "15728E5A8AACAA68FFFFFFFFFFFFFFFF", 16)
+
+
+def lan_private(ip):
+    """Only addresses of a home or office network (and this computer, for trying it out)."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return a.version == 4 and (a.is_private or a.is_link_local) and not a.is_unspecified and not a.is_multicast
+
+
+def lan_mac(key_hex, msg):
+    body = json.dumps({k: v for k, v in msg.items() if k != "mac"}, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hmac.new(bytes.fromhex(key_hex), body.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def lan_key(secret, their_pub):
+    """The pair's shared key from my secret and their public number (Diffie-Hellman)."""
+    pub = int(their_pub, 16)
+    if not 2 <= pub <= DH_P - 2:
+        raise ValueError("bad public number")
+    shared = pow(pub, secret, DH_P)
+    return hashlib.sha256(shared.to_bytes(256, "big") + b"munchi-neighbour").hexdigest()
+
+
+def lan_code(key_hex):
+    """The 4-digit code both screens show while pairing: the same only when nobody sits in between."""
+    return "%04d" % (int(hashlib.sha256(bytes.fromhex(key_hex) + b"code").hexdigest(), 16) % 10000)
+
+
+def lan_clean(text, most=16):
+    text = "".join(ch for ch in str(text or "") if ch.isprintable()).strip()
+    return text[:most] or "뭉치"
+
+
+def lan_broadcasts():
+    """x.y.z.255 for each of this computer's network addresses (as well as 255.255.255.255)."""
+    out = []
+    try:
+        for ip in socket.gethostbyname_ex(socket.gethostname())[2]:
+            if lan_private(ip) and not ip.startswith("127."):
+                out.append(ip.rsplit(".", 1)[0] + ".255")
+    except OSError:
+        pass
+    return out
+
+
+class Lan:
+    """Two UDP sockets: one hears everyone's hello on LAN_PORT, one is this pet's own door."""
+
+    def __init__(self):
+        self.hello = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.door = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            self.hello.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            self.hello.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            self.hello.bind(("", LAN_PORT))
+            self.door.bind(("", 0))
+        except OSError:
+            self.close()
+            raise
+        self.port = self.door.getsockname()[1]
+        self.where = ["255.255.255.255"] + lan_broadcasts()
+        for s in (self.hello, self.door):
+            s.setblocking(False)
+
+    def shout(self, msg):
+        data = json.dumps(msg, ensure_ascii=False).encode("utf-8")
+        for to in self.where:
+            try:
+                self.hello.sendto(data, (to, LAN_PORT))
+            except OSError:
+                pass
+
+    def send(self, addr, msg):
+        try:
+            self.door.sendto(json.dumps(msg, ensure_ascii=False).encode("utf-8"), addr)
+        except OSError:
+            pass
+
+    def read(self, most=40):
+        out = []
+        for s in (self.hello, self.door):
+            for _ in range(most):
+                try:
+                    data, addr = s.recvfrom(4096)
+                except ConnectionResetError:  # Windows says so after a message to a closed door: go on
+                    continue
+                except OSError:
+                    break
+                if len(data) > LAN_MAX_PACKET or not lan_private(addr[0]):
+                    continue
+                try:
+                    msg = json.loads(data.decode("utf-8"))
+                except (UnicodeDecodeError, ValueError):
+                    continue
+                if (isinstance(msg, dict) and msg.get("m") == LAN_MAGIC and isinstance(msg.get("t"), str)
+                        and isinstance(msg.get("id"), str) and 0 < len(msg["id"]) <= 16):
+                    out.append((msg, addr))
+        return out
+
+    def close(self):
+        for s in (self.hello, self.door):
+            try:
+                s.close()
+            except OSError:
+                pass
+
+
 def skin_files():
     os.makedirs(SKIN_DIR, exist_ok=True)
     names = [f for f in os.listdir(SKIN_DIR) if f.lower().endswith(".png")]
@@ -2789,6 +2934,8 @@ class Pet:
     house = home = trip = None
     memo = {}
     exit_dir = 0  # stomping off home in a huff: which way
+    visitor = None  # a neighbour's pet on a visit: {"name", "phase": in | bonk | flee, "until"}
+    lan = None  # the network, while 이웃 뭉치 is on (main pet only)
     def __init__(self, master=None, friend_of=None, skin=None):
         self.W, self.H, self.FOOT = DEFAULT_SIZE
         self.friend_of = friend_of  # the main pet, when this one is its friend
@@ -2915,6 +3062,8 @@ class Pet:
         self.hotkey_down = False
         self.win_at = None
         self.next_frame = time.perf_counter()
+        self.lan_near, self.lan_pending, self.lan_seen, self.lan_got, self.lan_sent, self.lan_asks = {}, {}, {}, [], {}, {}
+        self.lan_next_hello, self.lan_dialog = 0.0, False
 
         self.menu = tk.Menu(self.root, tearoff=0)
         if friend_of is not None:
@@ -3018,6 +3167,13 @@ class Pet:
         self.menu.add_command(label="30분 숨기 (트레이 아이콘으로 불러와요)", command=lambda: self.hide_for(30))
         self.friend_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_friend_menu)
         self.menu.add_cascade(label="친구", menu=self.friend_menu)
+        self.lan_var = tk.BooleanVar(value=False)
+        self.lan_menu = tk.Menu(self.menu, tearoff=0, postcommand=self.fill_lan_menu)
+        self.menu.add_cascade(label="이웃 뭉치 (같은 와이파이)", menu=self.lan_menu)
+        if not load_settings().get("lan_id"):
+            save_settings(lan_id=secrets.token_hex(6), lan_name="뭉치#%04d" % secrets.randbelow(10000))
+        if load_settings().get("lan_on"):
+            self.root.after(3000, lambda: self.lan_start(quiet=True))
         pranks = tk.Menu(self.menu, tearoff=0)
         pranks.add_checkbutton(label="장난 모드", variable=self.pranks_on)
         pranks.add_separator()
@@ -3254,7 +3410,7 @@ class Pet:
         return (getattr(self, "alive", True) and self.state in ("walk", "rest") and not self.goal and self.play is None
                 and self.dress is None and not self.exit_dir
                 and self.sulk is None and self.skit_until <= time.time()
-                and self.tag_target is None and time.time() >= self.flee_until)
+                and self.tag_target is None and time.time() >= self.flee_until and self.visitor is None)
 
     def start_play(self, kind, asked_by=None, partner=None):
         """Start a game with the friend. asked_by: the pet whose menu asked (it talks first)."""
@@ -3601,6 +3757,8 @@ class Pet:
     def export_settings(self):
         self.last_asked = time.time()
         data = load_settings()
+        for key in ("lan_friends", "lan_id"):  # the neighbours' keys stay on this computer
+            data.pop(key, None)
         data["_뭉치"] = "뭉치 설정 (설정 불러오기로 되살려요)"
         name = time.strftime("뭉치-설정-%Y%m%d.json")
         path = os.path.join(desktop_dir(), name)
@@ -4241,6 +4399,16 @@ class Pet:
             self.open_ai(arg or self.ai_var.get())
         elif action == "size":
             self.set_size(arg)
+        elif action == "lan":
+            main = self.friend_of or self
+            if arg == "on":
+                main.lan_start()
+            elif arg == "off":
+                main.lan_stop()
+            else:
+                main.lan_list()
+        elif action == "lan_visit":
+            (self.friend_of or self).lan_visit_named(arg)
         elif action == "pat":
             self.pat()
         elif action == "chat_hello":
@@ -4511,12 +4679,18 @@ class Pet:
             if self.x <= l or self.x >= r - self.W:
                 self.state = "trip"
                 user32.ShowWindow(self.frame_hwnd(), 0)
-                self.root.after(int(random.uniform(20, 45) * 1000), self.trip_back)
+                if tr.get("visit"):
+                    self.lan_go(tr)
+                else:
+                    self.root.after(int(random.uniform(20, 45) * 1000), self.trip_back)
         else:
             tr["walked"] = tr.get("walked", 0) + 3.0
             if tr["walked"] >= 140 or not l < self.x < r - self.W:
                 self.trip = None
-                self.present_gift()
+                if tr.get("visit"):
+                    self.lan_report(tr)
+                else:
+                    self.present_gift()
 
     def trip_back(self):
         if not getattr(self, "alive", True) or self.trip is None or self.state != "trip":
@@ -5586,6 +5760,8 @@ class Pet:
         self.root.after(700, paste)
 
     def check_clock(self, now):
+        if self.lan is not None:
+            self.lan_tick(now)
         self.check_waiting(now)
         self.check_reminders(now)
         self.check_shutdown(now)
@@ -6768,6 +6944,416 @@ class Pet:
             self.say("변신!" if name else "원래대로!", 2)
             self.state, self.platform, self.vy = "fall", None, -6
 
+    # ----- 이웃 뭉치 -----
+
+    def lan_start(self, quiet=False):
+        if self.lan is not None:
+            if not quiet:
+                self.say("이웃 뭉치는 벌써 켜져 있어요!", 2, True)
+            return True
+        try:
+            self.lan = Lan()
+        except OSError as ex:
+            self.lan = None
+            self.lan_var.set(False)
+            save_settings(lan_on=False)
+            self.say(f"와이파이 연결을 못 열었어요: {ex}", 4, True)
+            return False
+        self.lan_var.set(True)
+        save_settings(lan_on=True)
+        self.lan_next_hello = 0.0
+        if not quiet:
+            self.say("이웃 뭉치 켰어요! 같은 와이파이의 뭉치를 찾아볼게요.\n"
+                     "Windows가 방화벽을 물어보면 '개인 네트워크'만 허용해 주세요.", 7, True)
+        return True
+
+    def lan_stop(self, quiet=False):
+        if self.lan is not None:
+            self.lan.close()
+        self.lan = None
+        self.lan_near, self.lan_pending = {}, {}
+        self.lan_var.set(False)
+        save_settings(lan_on=False)
+        if not quiet:
+            self.say("이웃 뭉치 껐어요. 이제 아무도 못 찾아오고, 아무 신호도 안 보내요.", 3.5, True)
+
+    def lan_tick(self, now):
+        if now >= self.lan_next_hello:
+            s = load_settings()
+            self.lan_next_hello = now + LAN_HELLO_EVERY
+            self.lan.shout({"m": LAN_MAGIC, "t": "hi", "id": s["lan_id"], "name": s.get("lan_name"),
+                            "skin": (self.skin_name or "곰돌이.png")[:-4], "port": self.lan.port})
+            self.lan_near = {k: v for k, v in self.lan_near.items() if now - v["seen"] < LAN_GONE}
+            for who, pend in list(self.lan_pending.items()):
+                if now > pend["until"]:
+                    del self.lan_pending[who]
+                    if pend["role"] == "ask":
+                        self.say(f"{pend['name']}한테서 대답이 없어요. 다음에 다시 해 봐요!", 3, True)
+            self.lan_seen = {n: at for n, at in self.lan_seen.items() if now - at < 2 * LAN_CLOCK}
+            self.lan_got = [(w, at) for w, at in self.lan_got if now - at < 3600]
+        for msg, addr in self.lan.read():
+            try:
+                self.lan_heard(msg, addr, now)
+            except Exception as ex:  # a strange message never stops the pet
+                print("lan:", ex, file=sys.stderr)
+
+    def lan_send(self, who, t, key, **extra):
+        """A signed message to one neighbour; returns its one-time number."""
+        near = self.lan_near.get(who)
+        if self.lan is None or near is None:
+            return None
+        msg = {"m": LAN_MAGIC, "t": t, "id": load_settings()["lan_id"], "to": who, "ts": int(time.time()),
+               "n": secrets.token_hex(8), **extra}
+        msg["mac"] = lan_mac(key, msg)
+        self.lan.send(near["addr"], msg)
+        return msg["n"]
+
+    def lan_signed_ok(self, msg, key, me, now):
+        mac = msg.get("mac")
+        if not isinstance(mac, str) or not hmac.compare_digest(mac, lan_mac(key, msg)):
+            return False
+        ts, n = msg.get("ts"), msg.get("n")
+        if msg.get("to") != me or not isinstance(ts, int) or abs(now - ts) > LAN_CLOCK:
+            return False
+        if not isinstance(n, str) or n in self.lan_seen:  # each message works only once
+            return False
+        self.lan_seen[n] = now
+        return True
+
+    def lan_heard(self, msg, addr, now):
+        s = load_settings()
+        me, who, t = s.get("lan_id"), msg["id"], msg["t"]
+        if who == me:
+            return
+        friends = s.get("lan_friends", {})
+        if t == "hi":
+            port = msg.get("port")
+            if isinstance(port, int) and 1024 <= port <= 65535:
+                skin = lan_clean(msg.get("skin"))
+                self.lan_near[who] = {"name": lan_clean(msg.get("name")), "addr": (addr[0], port), "seen": now,
+                                      "skin": skin if skin + ".png" in skin_files() else "곰돌이"}
+            return
+        near = self.lan_near.get(who)
+        if near is None or near["addr"][0] != addr[0]:  # only from where its hello came from
+            return
+        pend = self.lan_pending.get(who)
+        if t == "pair?":
+            self.lan_asked(who, msg, near, now)
+        elif t == "pair-pub":
+            if pend and pend["role"] == "ask" and "key" not in pend and isinstance(msg.get("pub"), str):
+                pend["key"] = lan_key(pend["secret"], msg["pub"])
+                pend["until"] = now + 120
+                self.set_local("happy", 8, f"{pend['name']} 화면에 확인 코드 {lan_code(pend['key'])}이 떴어요.\n"
+                                           f"번호가 같으면 친구 쪽에서 '예'를 누르면 돼요!")
+        elif t == "pair-no":
+            if pend and pend["role"] == "ask" and msg.get("to") == me:
+                del self.lan_pending[who]
+                self.set_local("meh", 3, f"{pend['name']}가 지금은 친구 안 한대요…")
+        elif t == "pair-ok":
+            if pend and pend["role"] == "ask" and "key" in pend and self.lan_signed_ok(msg, pend["key"], me, now):
+                del self.lan_pending[who]
+                self.lan_befriend(who, pend["name"], pend["key"])
+                self.lan_send(who, "pair-done", pend["key"])
+        elif t == "pair-done":
+            if pend and pend["role"] == "answer" and pend.get("yes") and self.lan_signed_ok(msg, pend["key"], me, now):
+                del self.lan_pending[who]
+                self.lan_befriend(who, pend["name"], pend["key"])
+        elif who in friends and self.lan_signed_ok(msg, friends[who]["key"], me, now):
+            key, name = friends[who]["key"], friends[who]["name"]
+            if t == "visit":
+                why = self.lan_why_not(who, now)
+                self.lan_send(who, "visit-no" if why else "visit-ok", key, re=msg["n"], why=why or "")
+                if not why:
+                    self.lan_got.append((who, now))
+                    skin = lan_clean(msg.get("skin"))
+                    self.lan_welcome(name, skin + ".png" if skin + ".png" in skin_files() else "곰돌이.png")
+            elif t in ("visit-ok", "visit-no"):
+                tr = self.trip
+                if tr and tr.get("visit") == who and tr.get("n") == msg.get("re") and "result" not in tr:
+                    tr["result"] = "ok" if t == "visit-ok" else (msg.get("why") if msg.get("why") in ("busy", "limit") else "busy")
+                    self.root.after(8000 if t == "visit-ok" else 2500, self.trip_back)
+            elif t == "bye":
+                friends = dict(friends)
+                friends.pop(who, None)
+                save_settings(lan_friends=friends)
+                self.set_local("cry", 3, f"{name}랑 이웃 친구가 끊겼어요…")
+
+    # pairing: A asks, B sees a code and says yes, both keep the key
+    def lan_pair(self, who):
+        near = self.lan_near.get(who)
+        if self.lan is None or near is None:
+            self.say("그 뭉치가 지금 안 보여요.", 2.5, True)
+            return
+        if any(p["role"] == "ask" for p in self.lan_pending.values()):
+            self.say("지금 다른 친구 신청을 기다리는 중이에요.", 2.5, True)
+            return
+        secret = secrets.randbits(256)
+        self.lan_pending[who] = {"role": "ask", "secret": secret, "name": near["name"], "until": time.time() + 60}
+        s = load_settings()
+        self.lan.send(near["addr"], {"m": LAN_MAGIC, "t": "pair?", "id": s["lan_id"], "to": who,
+                                     "name": s.get("lan_name"), "pub": format(pow(2, secret, DH_P), "x")})
+        self.set_local("happy", 4, f"{near['name']}한테 친구 신청했어요! 친구 화면에 물어보는 창이 떠요.")
+
+    def lan_asked(self, who, msg, near, now):
+        me = load_settings().get("lan_id")
+        if (msg.get("to") != me or now < self.lan_asks.get(who, 0) or self.lan_dialog or self.dnd()
+                or who in self.lan_pending or not isinstance(msg.get("pub"), str)):
+            return  # said no lately, another question open, or do-not-disturb: no window pops up
+        self.lan_asks[who] = now + 30  # one question at a time from the same pet
+        secret = secrets.randbits(256)
+        key = lan_key(secret, msg["pub"])
+        self.lan_pending[who] = {"role": "answer", "key": key, "name": near["name"], "until": now + 120}
+        self.lan.send(near["addr"], {"m": LAN_MAGIC, "t": "pair-pub", "id": me, "to": who,
+                                     "pub": format(pow(2, secret, DH_P), "x")})
+        self.root.after(200, lambda: self.lan_question(who, near["name"], key))
+
+    def lan_question(self, who, name, key):
+        from tkinter import messagebox
+        self.lan_dialog = True
+        box = tk.Toplevel(self.root)
+        box.withdraw()
+        box.attributes("-topmost", True)
+        try:
+            yes = messagebox.askyesno(
+                "이웃 뭉치 친구 신청",
+                f"같은 와이파이의 '{name}'가 이웃 친구를 하고 싶대요.\n\n확인 코드:  {lan_code(key)}\n\n"
+                "상대 화면에 뜬 코드와 같을 때만 '예'를 눌러 주세요.\n"
+                "친구가 되면 서로 놀러 가서 장난칠 수 있어요. (한 시간에 몇 번까지만)", parent=box)
+        finally:
+            box.destroy()
+            self.lan_dialog = False
+        pend = self.lan_pending.get(who)
+        if pend is None or pend["role"] != "answer":
+            if yes:
+                self.say("시간이 지나서 신청이 사라졌어요. 다시 신청해 달라고 해 주세요.", 3, True)
+            return
+        if yes:
+            pend["yes"], pend["until"] = True, time.time() + 30
+            self.lan_send(who, "pair-ok", key)
+        else:
+            del self.lan_pending[who]
+            self.lan_asks[who] = time.time() + 600  # no more asking for 10 minutes
+            near = self.lan_near.get(who)
+            if near and self.lan is not None:
+                self.lan.send(near["addr"], {"m": LAN_MAGIC, "t": "pair-no", "id": load_settings()["lan_id"], "to": who})
+
+    def lan_befriend(self, who, name, key):
+        friends = dict(load_settings().get("lan_friends", {}))
+        friends[who] = {"name": name, "key": key, "since": int(time.time())}
+        save_settings(lan_friends=friends)
+        self.hop(-9)
+        self.set_local("party", 4, f"{name}랑 이웃 친구가 됐어요!\n우클릭 → 이웃 뭉치에서 놀러 갈 수 있어요")
+
+    def lan_unfriend(self, who):
+        friends = dict(load_settings().get("lan_friends", {}))
+        f = friends.pop(who, None)
+        if f is None:
+            return
+        self.lan_send(who, "bye", f["key"])
+        save_settings(lan_friends=friends)
+        self.lan_asks[who] = time.time() + 86400  # and no asking again today
+        self.say(f"{f['name']}랑 이웃 친구를 끊었어요.", 2.5, True)
+
+    def lan_rename(self):
+        from tkinter import simpledialog
+        box = tk.Toplevel(self.root)
+        box.withdraw()
+        box.attributes("-topmost", True)
+        try:
+            name = simpledialog.askstring("이웃 뭉치", "이웃에게 보일 이름 (12자까지)\n진짜 이름 말고 별명을 써 주세요",
+                                          initialvalue=load_settings().get("lan_name", ""), parent=box)
+        finally:
+            box.destroy()
+        if name and name.strip():
+            save_settings(lan_name=lan_clean(name, 12))
+            self.lan_next_hello = 0.0
+            self.say(f"이제 이웃에게 '{lan_clean(name, 12)}'(으)로 보여요!", 2.5, True)
+
+    def lan_list(self):
+        if self.lan is None:
+            self.say("이웃 뭉치가 꺼져 있어요. '이웃 켜'라고 말하면 켜져요.", 3, True)
+            return
+        friends = load_settings().get("lan_friends", {})
+        rows = [f"{f['name']} {'(와이파이에 있어요)' if w in self.lan_near else '(지금 없어요)'}" for w, f in friends.items()]
+        others = [n["name"] for w, n in self.lan_near.items() if w not in friends]
+        text = ("이웃 친구\n" + "\n".join(rows)) if rows else "아직 이웃 친구가 없어요."
+        if others:
+            text += "\n\n근처에 켜진 뭉치: " + ", ".join(others) + "\n(우클릭 → 이웃 뭉치 → 새 친구 맺기)"
+        self.say(text, 5 + len(rows), True)
+
+    def fill_lan_menu(self):
+        m = self.lan_menu
+        m.delete(0, "end")
+        self.lan_var.set(self.lan is not None)
+        m.add_checkbutton(label="이웃 뭉치 켜기", variable=self.lan_var,
+                          command=lambda: self.lan_start() if self.lan_var.get() else self.lan_stop())
+        if self.lan is None:
+            m.add_command(label="켜면 같은 와이파이의 친구 뭉치랑 서로 놀러 갈 수 있어요", state="disabled")
+            return
+        s = load_settings()
+        friends = s.get("lan_friends", {})
+        m.add_separator()
+        if not friends:
+            m.add_command(label="아직 이웃 친구가 없어요", state="disabled")
+        for who, f in sorted(friends.items(), key=lambda kv: kv[1]["name"]):
+            here = who in self.lan_near
+            m.add_command(label=f"{f['name']}네 놀러 가기 (콩! 하고 도망)" if here else f"{f['name']} (지금 없어요)",
+                          state="normal" if here else "disabled", command=lambda w=who: self.lan_visit(w))
+        m.add_separator()
+        new = tk.Menu(m, tearoff=0)
+        others = [(w, n) for w, n in self.lan_near.items() if w not in friends]
+        for w, n in others:
+            new.add_command(label=f"{n['name']} ({n['skin']})", command=lambda w=w: self.lan_pair(w))
+        if not others:
+            new.add_command(label="근처에 켜진 뭉치가 없어요", state="disabled")
+        m.add_cascade(label="새 친구 맺기", menu=new)
+        if friends:
+            bye = tk.Menu(m, tearoff=0)
+            for who, f in friends.items():
+                bye.add_command(label=f["name"], command=lambda w=who: self.lan_unfriend(w))
+            m.add_cascade(label="친구 끊기", menu=bye)
+        m.add_command(label=f"이웃에게 보일 이름 바꾸기 (지금: {s.get('lan_name')})", command=self.lan_rename)
+        m.add_command(label=f"놀러 오기는 친구마다 한 시간에 {LAN_VISITS_FRIEND}번까지, 방해 금지 중엔 안 와요", state="disabled")
+
+    # visiting: walk off the screen, the visit goes over the network, walk back in and tell
+    def lan_visit_named(self, name):
+        friends = load_settings().get("lan_friends", {})
+        if self.lan is None:
+            self.say("먼저 이웃 뭉치를 켜 주세요. ('이웃 켜')", 3, True)
+            return
+        if not friends:
+            self.say("아직 이웃 친구가 없어요. 우클릭 → 이웃 뭉치 → 새 친구 맺기!", 3, True)
+            return
+        if name:
+            hits = [w for w, f in friends.items() if name.lower() in f["name"].lower()]
+            if not hits:
+                self.say(f"'{name}'라는 이웃 친구는 없어요.", 2.5, True)
+                return
+        else:
+            hits = list(friends)
+        here = [w for w in hits if w in self.lan_near]
+        self.lan_visit(random.choice(here or hits))
+
+    def lan_visit(self, who):
+        f = load_settings().get("lan_friends", {}).get(who)
+        if f is None:
+            return
+        now = time.time()
+        if self.lan is None or who not in self.lan_near:
+            self.say(f"{f['name']}는 지금 와이파이에 없어요. (꺼져 있거나 다른 곳에 있어요)", 3, True)
+            return
+        if now < self.lan_sent.get(who, 0):
+            self.say(f"방금 다녀왔어요! {int(self.lan_sent[who] - now) + 1}초만 쉬었다 갈게요", 2.5, True)
+            return
+        if self.trip is not None or self.state != "walk" or not self.free() or self.hidden_by:
+            self.say("지금은 바빠요~ 조금 있다 갈게요", 2, True)
+            return
+        self.lan_sent[who] = now + LAN_SEND_GAP
+        l, t, r, b = self.where()
+        self.trip = {"phase": "out", "dir": -1 if self.x + self.W / 2 < (l + r) / 2 else 1, "visit": who, "name": f["name"]}
+        self.pause = 0
+        self.set_local("mischief", 2.5, random.choice([f"{f['name']}네 놀러 갔다 올게! 히히", "몰래 다녀올게~ 쉿!", "콩! 하고 올게!"]))
+
+    def lan_go(self, tr):
+        f = load_settings().get("lan_friends", {}).get(tr["visit"])
+        tr["n"] = self.lan_send(tr["visit"], "visit", f["key"], skin=(self.skin_name or "곰돌이.png")[:-4], act="bonk") if f else None
+        if tr["n"] is None:
+            tr["result"] = "none"
+            self.root.after(2500, self.trip_back)
+            return
+
+        def no_answer():
+            if self.trip is tr and "result" not in tr:
+                tr["result"] = "none"
+                self.trip_back()
+        self.root.after(7000, no_answer)
+
+    def lan_report(self, tr):
+        name, res = tr["name"], tr.get("result", "none")
+        if res == "ok":
+            self.hop(-9)
+            self.set_local("mischief", 4, random.choice([f"{name}네 뭉치 콩! 하고 도망쳐 왔지롱~ 히히",
+                                                         "성공! 엄청 놀라던데? 히히히", "콩! 하고 튀었어요. 안 잡혔다~"]))
+            self.bond(1)
+        elif res == "limit":
+            self.set_local("meh", 3.5, f"{name}네서 '오늘은 그만 좀 와!'래요… 이따가 가요")
+        elif res == "busy":
+            self.set_local("meh", 3, f"{name}는 지금 바쁘대요. 다음에 갈게요!")
+        else:
+            self.set_local("confused", 3.5, f"{name}네 갔는데 아무도 안 나왔어요…\n(친구 컴퓨터의 방화벽을 확인해 보세요)")
+
+    # being visited
+    def lan_why_not(self, who, now):
+        if (self.dnd() or self.hidden_by or self.focus_until or self.house is not None or self.home is not None
+                or self.trip is not None or self.dress is not None or self.closet is not None
+                or self.state in ("held", "bite", "chase", "shove", "stomp", "hide", "follow", "rush", "dress", "home", "trip")
+                or any(f.visitor for f in self.friends)):
+            return "busy"
+        mine = [at for w, at in self.lan_got if w == who]
+        if (len(mine) >= LAN_VISITS_FRIEND or len(self.lan_got) >= LAN_VISITS_ALL
+                or (mine and now - max(mine) < LAN_VISIT_GAP)):
+            return "limit"
+        return None
+
+    def lan_welcome(self, name, skin):
+        l, t, r, b = self.where()
+        side = 1 if self.x + self.W / 2 > (l + r) / 2 else -1  # in from the edge nearer to us
+        v = Pet(self.root, friend_of=self, skin=skin)
+        self.friends.append(v)
+        v.visitor = {"name": name, "phase": "in", "until": time.time() + 20}
+        v.x = float(r - v.W - 1 if side > 0 else l + 1)
+        v.y = float(b - v.FOOT)
+        v.state, v.platform, v.vy, v.vx = "walk", None, 0, 0
+        v.dir = -side
+        v.set_local("mischief", 3, f"({name}네 뭉치) 놀러 왔지롱~")
+
+    def run_visit(self, now, l, r):
+        vs = self.visitor
+        main = self.friend_of
+        if main is None or not getattr(main, "alive", True) or (now > vs["until"] and vs["phase"] != "flee"):
+            vs["phase"] = "flee"
+        cx = self.x + self.W / 2
+        if vs["phase"] == "in":
+            mx = main.x + main.W / 2
+            self.dir = 1 if mx > cx else -1
+            if abs(mx - cx) > (self.W + main.W) * 0.42:
+                self.x = max(l, min(r - self.W, self.x + self.dir * 4.6))
+                if self.tick % 4 == 0:
+                    self.step += 1
+            else:
+                vs["phase"], vs["until"] = "bonk", now + 20
+                self.set_local("mischief", 2, "콩!")
+                main.lan_bonked(self, vs["name"])
+        elif vs["phase"] == "flee":
+            away = vs.setdefault("away", -1 if main is None or cx < main.x + main.W / 2 else 1)
+            self.dir = away
+            self.x += away * 7.5
+            if self.tick % 3 == 0:
+                self.step += 1
+            if self.x <= l or self.x >= r - self.W:
+                if main is not None and self in main.friends:
+                    main.friends.remove(self)
+                self.visitor = None
+                self.root.after(10, self.destroy)
+
+    def lan_bonked(self, v, name):
+        self.set_local("dizzy", 2, random.choice(["아얏!", "으악!", "뭐, 뭐야?!"]))
+        self.pause = 0
+
+        def run():
+            if getattr(v, "alive", True) and v.visitor:
+                v.visitor["phase"] = "flee"
+                v.say(random.choice(["히히 메롱~", "약오르지~", "잡아 봐라~"]), 1.5)
+        self.root.after(700, run)
+
+        def chase():
+            if getattr(v, "alive", True) and self.free() and self.state == "walk":
+                self.tag_target, self.tag_until = v, time.time() + 3.5
+                self.set_local("angry", 3, random.choice([f"야! {name}네 뭉치! 거기 서!", "거기 서~!!", "잡히면 혼난다!"]))
+        self.root.after(1500, chase)
+        self.root.after(6500, lambda: self.dnd() or self.set_local("angry", 3, random.choice(
+            ["흥! 다음엔 내가 놀러 갈 거야!", "두고 보자… 복수할 거야!", f"{name}네 가서 똑같이 해 줄 테다!"])))
+
     def set_size(self, key, quiet=False):
         if key not in dict(SIZES):
             return
@@ -6794,6 +7380,8 @@ class Pet:
         self.close_ask()
         if self.confetti is not None and self.confetti.poll() is None:
             self.confetti.kill()
+        if self.lan is not None:
+            self.lan.close()
         for f in self.friends:
             f.destroy()
         self.root.destroy()
@@ -7112,6 +7700,8 @@ class Pet:
                 pass
             elif self.exit_dir:
                 self.walk_off(l, r)
+            elif self.visitor is not None:
+                self.run_visit(now, l, r)
             elif self.trip is not None:
                 self.run_trip(now, l, r)
             elif self.home is not None:

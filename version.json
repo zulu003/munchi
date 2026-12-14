@@ -1,9 +1,9 @@
 {
- "version": "1.0.39",
- "notes": "크기 고르기: 우클릭 → 설정 → 크기 (작게/보통/크게), '크기 작게'·'커져'처럼 말로도 돼요",
+ "version": "1.0.40",
+ "notes": "이웃 뭉치: 같은 와이파이의 다른 컴퓨터 뭉치와 친구 맺고 놀러 가서 콩! 하고 도망치기 (확인 코드로 친구 맺기, 서명된 신호, 한 시간에 3번, 방해 금지 중엔 안 와요, 기본은 꺼짐)",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "1b4b34c2dbb660919bf1cb7b26d9330f6a32cbb03a262fad398d7271de1a4b02",
+  "desktop/desktop_pet.pyw": "2fe91d21b7cf7de7024425d5a1da11fc70efa023b9ebe341b350b5788293e365",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
