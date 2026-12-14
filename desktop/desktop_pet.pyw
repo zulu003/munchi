@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.49"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.50"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -2943,6 +2943,15 @@ LAN_VISITS_FRIEND = 3     # visits taken from one friend in an hour
 LAN_VISITS_ALL = 6        # from all friends together in an hour
 LAN_VISIT_GAP = 120       # seconds between two visits from the same friend
 LAN_SEND_GAP = 60         # and before going out to the same friend again
+# what a visiting munchi can get for its prank, and how it tells about it back home
+LAN_HURT = {
+    "thrown": ["흑흑… {name}네 갔다가 붙잡혀서 휙 던져졌어요…", "{name}네서 날아갔어요… 빙글빙글 너무 무서웠어요 ㅠㅠ",
+               "콩 하고 도망치려다가 잡혀서 던져졌어요… 엉덩이 아파요"],
+    "caught": ["{name}네 뭉치한테 잡혀서 꿀밤 맞았어요… 아파요 ㅠㅠ", "도망치다 잡혔어요… 꿀밤 콩 맞았어요 흑흑",
+               "{name}네 뭉치 엄청 빨라요… 잡혀서 혼났어요 ㅠㅠ"],
+    "grabbed": ["{name}네서 덜렁 들려서 쫓겨났어요… 창피해요", "{name}네 주인님한테 붙잡혔어요… 심장 떨어질 뻔했어요",
+                "잡혀서 대롱대롱 매달렸어요… 무서웠어요 ㅠㅠ"],
+}
 LAN_CLOCK = 300           # a signed message this far from now (either way) is thrown away
 # RFC 3526 group 14 (2048-bit MODP, a safe prime) for the pairing key exchange
 DH_P = int("FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DD"
@@ -3149,6 +3158,7 @@ class Pet:
         self.grumpy = None  # what it will be cross about when it lands
 
         self.tag_target, self.tag_until, self.flee_until = None, 0.0, 0.0
+        self.comfort_until = 0.0  # back from a prank gone wrong: wants a pat
         self.play = None  # playing with the friend: {"kind", "partner", "phase", "until"}
         self.sulk = None  # after a quarrel: {"with", "until"}; then they make up when they meet
         self.party_until = 0.0
@@ -5227,6 +5237,13 @@ class Pet:
         if abs(cx - ox) < (self.W + other.W) * 0.3:
             self.tag_target = None
             other.flee_until = 0
+            if other.visitor is not None:
+                other.hurt_visitor("caught")
+                other.visitor["phase"] = "flee"
+                self.set_local("angry", 2.5, random.choice(["잡았다! 꿀밤 콩!", "딱 걸렸어! 꿀밤이다!", "잡았다! 다신 오지 마!"]))
+                other.set_local("cry", 2.5, random.choice(["아야! 미안해~", "으앙, 잡혔다…", "아얏! 잘못했어요!"]))
+                self.pause = 50
+                return
             self.set_local("party", 2.5, "잡았다!")
             self.bond(1)
             other.bond(1)
@@ -6223,7 +6240,12 @@ class Pet:
             self.vx = max(-45, min(45, (e.x_root - x0) / frames))
             self.vy = max(-45, min(45, (e.y_root - y0) / frames))
             self.state = "fall"
-            if abs(self.vx) + abs(self.vy) > 18:
+            if self.visitor is not None:
+                self.hurt_visitor("thrown" if abs(self.vx) + abs(self.vy) > 18 else "grabbed")
+                self.visitor["phase"] = "flee"
+                self.say(random.choice(["으아악! 던지지 마~!", "잘못했어요~!!", "꺄악! 집에 갈래!"])
+                         if abs(self.vx) + abs(self.vy) > 18 else random.choice(["히익, 내려 줘요…", "자, 잘못했어요…"]), 1.8, True)
+            elif abs(self.vx) + abs(self.vy) > 18:
                 now = time.time()
                 self.throws = [t for t in self.throws if now - t < 30] + [now]
                 if len(self.throws) >= 3:
@@ -6449,6 +6471,16 @@ class Pet:
         self.say("친밀도\n" + "\n".join(rows[:8]), 4 + 0.6 * min(8, len(rows)), True)
 
     def pat(self):
+        if self.comfort_until > time.time():
+            self.comfort_until = 0.0
+            self.set_local("love", 3.5, random.choice(["흑… 고마워요. 이제 괜찮아요!", "헤헤, 위로받으니까 다 나았어요!",
+                                                       "토닥토닥 최고… 다음엔 안 잡힐 거야!"]))
+            self.hop(-6)
+            if time.time() - self.last_bond > 8:
+                self.last_bond = time.time()
+                self.bond(2)
+                self.earn("pat")
+            return
         level = heart_level(self.hearts())
         if self.skin_name == "고양이.png" and level < 3 and random.random() < 0.35:  # not in the mood… or is it
             self.set_local("meh", 2, "흥, 그만해…")
@@ -7441,12 +7473,20 @@ class Pet:
                 if not why:
                     self.lan_got.append((who, now))
                     skin = lan_clean(msg.get("skin"))
-                    self.lan_welcome(name, skin + ".png" if skin + ".png" in skin_files() else "곰돌이.png")
+                    self.lan_welcome(name, skin + ".png" if skin + ".png" in skin_files() else "곰돌이.png", who)
             elif t in ("visit-ok", "visit-no"):
                 tr = self.trip
                 if tr and tr.get("visit") == who and tr.get("n") == msg.get("re") and "result" not in tr:
                     tr["result"] = "ok" if t == "visit-ok" else (msg.get("why") if msg.get("why") in ("busy", "limit") else "busy")
-                    self.root.after(8000 if t == "visit-ok" else 2500, self.trip_back)
+                    self.root.after(25000 if t == "visit-ok" else 2500, self.trip_back)
+            elif t == "visit-end":
+                hurt = [h for h in str(msg.get("hurt", "")).split(",") if h in LAN_HURT][:3]
+                tr = self.trip
+                if tr and tr.get("visit") == who and "result" in tr:
+                    tr["hurt"] = hurt
+                    self.root.after(1500, self.trip_back)
+                elif hurt:
+                    self.root.after(1500, lambda: self.lan_sulk(name, hurt))  # already home: it tells now
             elif t == "bye":
                 friends = dict(friends)
                 friends.pop(who, None)
@@ -7645,7 +7685,9 @@ class Pet:
 
     def lan_report(self, tr):
         name, res = tr["name"], tr.get("result", "none")
-        if res == "ok":
+        if res == "ok" and tr.get("hurt"):
+            self.lan_sulk(name, tr["hurt"])
+        elif res == "ok":
             self.hop(-9)
             self.set_local("mischief", 4, random.choice([f"{name}네 뭉치 콩! 하고 도망쳐 왔지롱~ 히히",
                                                          "성공! 엄청 놀라던데? 히히히", "콩! 하고 튀었어요. 안 잡혔다~"]))
@@ -7656,6 +7698,20 @@ class Pet:
             self.set_local("meh", 3, f"{name}는 지금 바쁘대요. 다음에 갈게요!")
         else:
             self.set_local("confused", 3.5, f"{name}네 갔는데 아무도 안 나왔어요…\n(친구 컴퓨터의 방화벽을 확인해 보세요)")
+
+    def lan_sulk(self, name, hurt):
+        """Back from a prank that went wrong: it tells what happened there, and wants comforting."""
+        if not getattr(self, "alive", True) or self.dnd():
+            return
+        first = random.choice(LAN_HURT[hurt[0]]).format(name=name)
+        self.set_local("cry", 5, first)
+        self.comfort_until = time.time() + 60
+        self.hop(-3)
+        more = [random.choice(LAN_HURT[h]).format(name=name) for h in hurt[1:2]]
+        if more:
+            self.root.after(5200, lambda: self.comfort_until > time.time() and self.set_local("cry", 4, "게다가… " + more[0]))
+        self.root.after(5200 + 4200 * len(more), lambda: self.comfort_until > time.time() and self.set_local(
+            "cry", 4, random.choice(["너무 슬퍼요… 쓰다듬어 줘요 ㅠㅠ", "흑흑… 위로해 줘요…", "다신 안 갈래… 토닥토닥 해 줘요"])))
 
     # being visited
     def lan_why_not(self, who, now):
@@ -7670,12 +7726,12 @@ class Pet:
             return "limit"
         return None
 
-    def lan_welcome(self, name, skin):
+    def lan_welcome(self, name, skin, who=None):
         l, t, r, b = self.where()
         side = 1 if self.x + self.W / 2 > (l + r) / 2 else -1  # in from the edge nearer to us
         v = Pet(self.root, friend_of=self, skin=skin)
         self.friends.append(v)
-        v.visitor = {"name": name, "phase": "in", "until": time.time() + 20}
+        v.visitor = {"name": name, "phase": "in", "until": time.time() + 20, "who": who, "hurt": []}
         v.x = float(r - v.W - 1 if side > 0 else l + 1)
         v.y = float(b - v.FOOT)
         v.state, v.platform, v.vy, v.vx = "walk", None, 0, 0
@@ -7708,8 +7764,21 @@ class Pet:
             if self.x <= l or self.x >= r - self.W:
                 if main is not None and self in main.friends:
                     main.friends.remove(self)
+                if main is not None and vs.get("who"):
+                    main.lan_send_back(vs)
                 self.visitor = None
                 self.root.after(10, self.destroy)
+
+    def lan_send_back(self, vs):
+        """Tell the visitor's home how it went here: thrown, caught, picked up (or nothing)."""
+        f = load_settings().get("lan_friends", {}).get(vs["who"])
+        if f:
+            self.lan_send(vs["who"], "visit-end", f["key"], hurt=",".join(vs.get("hurt", [])[:3]))
+
+    def hurt_visitor(self, what):
+        """A visitor that got its comeuppance here: its home hears about it later."""
+        if self.visitor is not None and what not in self.visitor["hurt"]:
+            self.visitor["hurt"].append(what)
 
     def lan_bonked(self, v, name):
         self.set_local("dizzy", 2, random.choice(["아얏!", "으악!", "뭐, 뭐야?!"]))

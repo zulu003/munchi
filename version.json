@@ -1,9 +1,9 @@
 {
- "version": "1.0.49",
- "notes": "컴퓨터 앞에 함께 있는 시간에도 경험치가 쌓여요. 쓰다듬기, 간식, 공놀이, 하루 첫 만남, 집중 타이머 경험치도 늘렸어요. 하루 몇 시간 쓰면서 조금 놀아 주면 3일쯤에 레벨 20이 돼요.",
+ "version": "1.0.50",
+ "notes": "이웃 뭉치에게 장난치러 갔다가 던져지거나 잡혀서 혼나면, 집에 돌아와서 무슨 일이 있었는지 슬프게 하소연해요. 쓰다듬어 주면 위로받고 기운을 차려요.",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "b80fb3d6ea307090e86e4719e0d45e9fc3a77a5ebaea5e8efa5a90eafc93a2a6",
+  "desktop/desktop_pet.pyw": "5c325f7b8779cf2f7277a767993f8134de1e7bbaa62da8d470866806bc06e1a6",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
