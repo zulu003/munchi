@@ -1,9 +1,9 @@
 {
- "version": "1.0.41",
- "notes": "도넛·식빵·버거 새 그림 (입체감, 맛별 그림). 음식 친구는 옷장에서 옷 대신 맛이 바뀌어요: 도넛 딸기·크림·초코, 식빵 버터·토스트·딸기잼, 버거 치즈·토마토·더블. \"초코 맛으로 바꿔\", \"원래 맛으로\"",
+ "version": "1.0.42",
+ "notes": "옷장에서 친구를 골라 옷 입히기: \"고양이한테 왕관 씌워\", \"다 같이 산타 옷 입어\", \"토끼 옷 벗겨\". 우클릭 → 옷장 메뉴에서 친구별로 옷·맛 고르기, 다 같이 똑같이 입기",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "c5a53f956105c997e14a930825195e831c6bd1a15048dcae1c2d618cdc142163",
+  "desktop/desktop_pet.pyw": "237f7533ab65836cb6c9a1f221a8c63f5b36acf90bd51fb9fe1d470a981e2c75",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
