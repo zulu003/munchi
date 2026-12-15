@@ -55,7 +55,7 @@ def step1():
     check("old words still work", pc("간식 줘")[0] == "snack" and pc("공 던져 줘")[0] == "ball")
     check("'테마 바꿔' opens the settings", pc("테마 바꿔")[0] == "settings")
     # every new thing can be drawn
-    for k in g["REWARD_ITEMS"]:
+    for k in ("honey", "cookie", "apple", "ball", "cake", *g["REWARD_ITEMS"]):
         it = g["Item"](p.root, k, 100, 100); ok = 20 <= it.size <= 40; it.destroy()
         check(f"{k} draws ({it.size}px)", ok)
     # too early
