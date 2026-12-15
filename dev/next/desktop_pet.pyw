@@ -7243,8 +7243,12 @@ class Pet:
 
     def drop_item(self, kind, seconds, on_click=None):
         """Drop a thing from the top of the screen a little way off, and go after it."""
+        keep = None
         if self.goal:
-            self.goal.destroy()
+            if self.goal.alive and self.goal.kind in ("frisbee", "balloon"):  # mid-game: the frisbee or balloon stays
+                keep = (self.goal, self.goal_until)
+            else:
+                self.goal.destroy()
         l, t, r, b = self.where()
         side = random.choice([-1, 1])
         x = self.x + self.W / 2 + side * random.uniform(120, 320)
@@ -7254,6 +7258,8 @@ class Pet:
         self.items.append(item)
         edible = kind not in TOYS
         self.goal, self.goal_until = item, time.time() + seconds
+        if keep:
+            self.goal, self.goal_until = keep
         friends_of_food = []
         for other in self.others():
             if edible and other.is_food():
