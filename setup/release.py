@@ -7,7 +7,8 @@ Changes are saved first and published together, when the person asks for an upda
     python setup/release.py                                    publish everything saved (1.0.3 -> 1.0.4)
     python setup/release.py "한 줄 더"                          the same, with one more line
     python setup/release.py --version 2.0.0                    a big one
-    (dev/next/version, if there, names the next version; otherwise the last number goes up: 1.a.53 -> 1.a.54)
+    (dev/next/version, if there, names the next version; otherwise the middle number goes up: 1.1.53 -> 1.2.0,
+     and with --fix only the last: 1.1.53 -> 1.1.54)
 
 --save keeps a copy of the pet as it runs here in dev/next/ (pets never download that folder),
 so the work is in the repository even before it goes out: on another computer, copy dev/next/
@@ -109,9 +110,10 @@ def main():
         version = args[args.index("--version") + 1]
     elif os.path.exists(planned):
         version = open(planned, encoding="utf-8").read().strip()
-    else:  # the last number goes up, the rest stays (1.a.53 -> 1.a.54)
-        version = re.sub(r"\d+$", lambda m: str(int(m.group()) + 1), old)
-    if not re.fullmatch(r"\d+\.[0-9a-z]+\.\d+", version):
+    else:  # a bundle is a middle update (1.1.53 -> 1.2.0); --fix is a small one (1.1.53 -> 1.1.54)
+        major, minor, patch = (int(x) for x in old.split("."))
+        version = f"{major}.{minor}.{patch + 1}" if "--fix" in args else f"{major}.{minor + 1}.0"
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         sys.exit(f"버전 모양이 이상해요: {version}")
 
     # 1. the pet as it runs here
