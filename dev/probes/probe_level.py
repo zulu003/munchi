@@ -72,6 +72,6 @@ def steps():
     s = settings(); s["desk_xp"] = g["xp_for"](20); json.dump(s, open("probe-level.json", "w", encoding="utf-8")); p.refresh_level(cheer=False)
     check("desktop XP alone can reach 별빛 (level 20)", p.level == 20, p.level)
 def done():
-    check("level up has a party", any("레벨 12" in c for c in parties), parties)
+    check("level up has a party (quick level-ups make one)", any("레벨 12" in c or "레벨 13" in c for c in parties), parties)
     print("errors:", errs or "none", "| passed", sum(results), "/", len(results)); p.quit()
 p.root.after(1500, go); p.root.after(30000, done); p.root.mainloop()
