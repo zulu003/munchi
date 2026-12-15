@@ -6,7 +6,8 @@ Changes are saved first and published together, when the person asks for an upda
     python setup/release.py --list                             what the next update will carry
     python setup/release.py                                    publish everything saved (1.0.3 -> 1.0.4)
     python setup/release.py "한 줄 더"                          the same, with one more line
-    python setup/release.py --version 1.1.0                    a big one
+    python setup/release.py --version 2.0.0                    a big one
+    (dev/next/version, if there, names the next version; otherwise the last number goes up: 1.a.53 -> 1.a.54)
 
 --save keeps a copy of the pet as it runs here in dev/next/ (pets never download that folder),
 so the work is in the repository even before it goes out: on another computer, copy dev/next/
@@ -103,11 +104,15 @@ def main():
     with open(os.path.join(REPO, "version.json"), encoding="utf-8") as f:
         before = json.load(f)
     old = before["version"]
+    planned = os.path.join(NEXT, "version")  # a version name decided ahead (dev/next/version)
     if "--version" in args:
         version = args[args.index("--version") + 1]
-    else:
-        major, minor, patch = (int(x) for x in old.split("."))
-        version = f"{major}.{minor}.{patch + 1}"
+    elif os.path.exists(planned):
+        version = open(planned, encoding="utf-8").read().strip()
+    else:  # the last number goes up, the rest stays (1.a.53 -> 1.a.54)
+        version = re.sub(r"\d+$", lambda m: str(int(m.group()) + 1), old)
+    if not re.fullmatch(r"\d+\.[0-9a-z]+\.\d+", version):
+        sys.exit(f"버전 모양이 이상해요: {version}")
 
     # 1. the pet as it runs here
     desk = os.path.join(REPO, "desktop")
