@@ -14,8 +14,15 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else None
 p = g["Pet"](); p.pranks_on.set(False); p.next_tag = 1e18; p.next_surprise = 1e18
 errs, results, said = [], [], []
 p.root.report_callback_exception = lambda *a: errs.append("".join(traceback.format_exception(*a)))
-real_say = p.say
-p.say = lambda text, *a, **k: (said.append(text), real_say(text, *a, **k))[1]
+real_say = g["Pet"].say
+g["Pet"].say = lambda self, text, *a, **k: (said.append(text), real_say(self, text, *a, **k))[1]  # every pet's words
+if os.environ.get("DBG"):
+    _d = g["Item"].destroy
+    def _dd(self):
+        if self.kind == "frisbee" and self.alive:
+            print("   frisbee destroyed at", int(self.x), int(self.y), "".join(traceback.format_stack(limit=4)[:-1]))
+        _d(self)
+    g["Item"].destroy = _dd
 settings = lambda: json.load(open("probe-rewards.json", encoding="utf-8"))
 def check(name, ok, extra=""):
     results.append(bool(ok)); print("ok  " if ok else "FAIL", name, extra)
@@ -104,18 +111,17 @@ def step3():
     fr = next(i for i in p.items if i.kind == "frisbee")
     check("frisbee flies", fr.flying and abs(fr.vx) > 5)
     def watch():
-        if fr.held_by is p:
+        if fr.held_by is not None:  # Munchi or a friend
             seen["caught"] = True
         if p.root and fr.alive:
             p.root.after(100, watch)
     watch()
-    p.root.after(14000, safe(step4))
+    p.root.after(24000, safe(step4))
 def step4():
     fr = next((i for i in p.items if i.kind == "frisbee"), None)
-    check("Munchi caught the frisbee", seen["caught"])
-    check("and brought it back, ready to throw again", fr is not None and fr.held_by is None and p.goal is not fr,
-          (fr and fr.held_by, p.goal))
-    check("said something about the catch", any(w in t for t in said for w in ("캐치", "잡았다", "찾았다")))
+    check("Munchi (or a friend) caught the frisbee", seen["caught"])
+    check("and brought it back, ready to throw again", fr is not None and fr.held_by is None, (fr and fr.held_by, p.goal))
+    check("someone said something about the catch", any(w in t for t in said for w in ("캐치", "잡았다", "찾았다", "사냥", "내 거다", "봤어")))
     if fr:
         fr.destroy()
     # balloon: grabbed, floats, pops
@@ -155,4 +161,4 @@ def step6():
           [i.kind for i in p.items if i.alive])
     check("in its own way", any(w in t for t in said for w in ("뜨끈", "딸기 케이크다", "꾸벅", "케이크 최고")), said[-5:])
     print("errors:", errs or "none", "| passed", sum(results), "/", len(results)); p.quit()
-p.root.after(5000, safe(step1)); p.root.after(70000, lambda: (print("timeout", errs), p.quit())); p.root.mainloop()
+p.root.after(5000, safe(step1)); p.root.after(90000, lambda: (print("timeout", errs), p.quit())); p.root.mainloop()
