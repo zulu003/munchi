@@ -416,6 +416,14 @@ PERSONA = {
            "says": ["…", "(수줍)", "나… 나도 끼워 줄래?"], "pat": ["(얼굴 빨개짐)", "고, 고마워…"]},
 }
 
+# Birds flap on the way down: wings out at both sides. The duck floats down at its ease; the chicken flaps hard,
+# puffing, and still comes down faster. gravity: share of the usual pull · cap: fastest fall (px a frame) ·
+# beat: frames a wing beat lasts · colours of the wing: outline, body, light
+FLAPPERS = {"오리.png": {"gravity": 0.3, "cap": 6.0, "soft": 3.0, "beat": 5, "colours": ("#4A350E", "#FFCC4B", "#FFE68A")},
+            "닭.png": {"gravity": 0.55, "cap": 10.0, "soft": 7.0, "beat": 2, "colours": ("#4A3036", "#FAF6F0", "#FFFFFF")}}
+WING_UP = ["...AA", "..ABB", ".ABDB", "ABCCB", "ABCBA", ".AA.."]
+WING_DOWN = [".AA..", "ABCBA", "ABCCB", ".ABDB", "..ABB", "...AA"]
+
 # What each one says when something happens to it, in its own way (falls back to the plain lines).
 # held: picked up · thrown: sent flying · dizzy: a hard landing · cross: thrown too often · eat: a snack
 # kick: kicks a ball · catch: catches the frisbee · balloon: floats with a balloon · pop: the balloon pops
@@ -443,10 +451,13 @@ LINES = {
            "balloon": ["높아… 그래도 손 꼭 잡을게", "무, 무섭지만 신나!"], "pop": ["히익?! 깜짝이야 ㅠㅠ"]},
     "오리": {"held": ["꽥! 하늘이다~", "높이높이 신난다!"], "thrown": ["꽥꽥~ 날아간다~!"],
            "flap": ["파닥파닥~ 사뿐히 내려갈게!", "꽥! 날개 펴기~", "파닥파닥… 천천히~"],
+           "softland": ["사뿐~ 꽥.", "여유롭게 착지~", "꽥! 바람 타는 거 재밌다~"],
            "dizzy": ["꽥… 그래도 재밌었어!", "빙글빙글~ 한 번 더?"], "cross": ["꽥! 이제 그만~ 어지러워!"],
            "eat": ["꽥! 맛있다~!", "세상에서 제일 맛있어!"], "kick": ["꽥! 슛~!"], "catch": ["꽥꽥! 잡았다~!"],
            "balloon": ["꽥! 진짜 날고 있어~!"], "pop": ["꽥?! 깜짝이야~ 헤헤"]},
     "닭": {"held": ["꼬꼬! 어디 가? 어디 가는데?", "높다! 근데 있잖아~"], "thrown": ["꼬끼오오오~!"],
+          "flap": ["헥헥… 파닥파닥!!", "꼬, 꼬꼬… 날개 아파!", "파닥파닥파닥! 힘들어~"],
+          "softland": ["헥헥… 살았다…", "휴우… 다리 후들후들", "꼬꼬… 다시는 안 날 거야"],
           "dizzy": ["꼬… 꼬… 별이 보여", "어지러워! 근데 들어 봐~"], "cross": ["꼬꼬댁! 그만 던져! 다 말할 거야!"],
           "eat": ["꼬꼬! 맛있어! 근데 있잖아~", "냠냠! 이거 어디서 났어?"], "catch": ["꼬꼬! 봤어? 봤어?"],
           "balloon": ["날았다! 나 날고 있어! 다들 봐!"], "pop": ["꼬끼오?! 깜짝이야!"]},
@@ -5851,6 +5862,7 @@ class Pet:
 
     def destroy(self):
         self.alive = False
+        self.fold_wings()
         self.bubble.destroy()
         self.root.destroy()
 
@@ -7053,6 +7065,50 @@ class Pet:
         class Spot:
             x_root, y_root = x, y
         self.on_menu(Spot())
+
+    def flap_wings(self, bird):
+        """Two little windows at the sides with a wing each, beating up and down."""
+        z = self.skin["zoom"]
+        wings = getattr(self, "wings", None)
+        if wings is None:
+            wings = []
+            for side in (0, 1):
+                w = tk.Toplevel(self.root)
+                w.overrideredirect(True)
+                w.attributes("-topmost", True)
+                w.attributes("-transparentcolor", KEY)
+                w.configure(bg=KEY)
+                c = tk.Canvas(w, width=5 * z, height=10 * z, bg=KEY, highlightthickness=0)
+                c.pack()
+                wings.append((w, c))
+            self.wings, self.wing_up = wings, None
+        up = (self.tick // bird["beat"]) % 2 == 0
+        outline, body, light = bird["colours"]
+        colour = {"A": "#FFFFFF", "B": outline, "C": body, "D": light}
+        if up != self.wing_up:
+            self.wing_up = up
+            for side, (w, c) in enumerate(wings):
+                c.delete("all")
+                art = WING_UP if up else WING_DOWN
+                for j, row in enumerate(art):
+                    if side:
+                        row = row[::-1]
+                    for i, ch in enumerate(row):
+                        if ch in colour:
+                            c.create_rectangle(i * z, (j + (0 if up else 4)) * z, (i + 1) * z, (j + 1 + (0 if up else 4)) * z,
+                                               fill=colour[ch], width=0)
+        top = int(self.y + SKIN_TOP + 6 * z)
+        wings[0][0].geometry(f"{5 * z}x{10 * z}+{int(self.x - 4 * z)}+{top}")
+        wings[1][0].geometry(f"{5 * z}x{10 * z}+{int(self.x + self.W - z)}+{top}")
+
+    def fold_wings(self):
+        wings = getattr(self, "wings", None)
+        self.wings = None
+        for w, _ in wings or ():
+            try:
+                w.destroy()
+            except tk.TclError:
+                pass
 
     def line(self, event, plain):
         """Its own words for what happened, or the plain ones."""
@@ -8956,12 +9012,19 @@ class Pet:
                 self.set_local("meh", 2.5, "헥헥… 너무 빨라요, 못 따라가겠어요")
         elif self.state == "fall":
             prev_foot = self.y + self.FOOT
-            if self.skin_name == "오리.png" and self.dress is None:  # a duck flaps its wings: down slowly
-                self.vy = min(self.vy + GRAVITY * 0.3, 6.0) if self.vy > -2 else self.vy + GRAVITY
+            bird = FLAPPERS.get(self.skin_name) if self.skin and self.dress is None else None
+            if bird:  # a bird flaps its wings on the way down
+                near = floor - self.y < 90  # the last bit: the duck slows right down, the chicken a little
+                cap = bird["soft"] if near else bird["cap"]
+                self.vy = min(self.vy + GRAVITY * bird["gravity"], cap) if self.vy > -2 else self.vy + GRAVITY
                 self.vx *= 0.97
-                if self.vy > 2 and not getattr(self, "flapping", False) and floor - self.y > 160:
-                    self.flapping = True
-                    self.say(self.line("flap", ["파닥파닥~"]), 1.5)
+                if self.vy > 1 and floor - self.y > 40:
+                    if not getattr(self, "flapping", False) and floor - self.y > 160:
+                        self.flapping = True
+                        self.say(self.line("flap", ["파닥파닥~"]), 1.5)
+                    self.flap_wings(bird)
+                else:
+                    self.fold_wings()
             else:
                 self.vy = min(self.vy + GRAVITY, 40)
             self.x += self.vx
@@ -9085,7 +9148,14 @@ class Pet:
             self.bubble_at = None
 
     def land(self, hwnd):
-        self.flapping = False
+        self.fold_wings()
+        if getattr(self, "flapping", False):
+            self.flapping = False
+            if self.skin_name == "닭.png":
+                self.set_local("meh", 2.5, self.line("softland", ["휴…"]))
+            else:
+                self.bob = (time.time() + 0.35, 4, SKIN_ZOOM)
+                self.set_local("happy", 2, self.line("softland", ["사뿐~"]))
         cross = self.local_mood == "angry" and time.time() < self.local_until
         name = self.skin_name[:-4] if self.skin_name else ""
         if name == "토끼" and self.vy > 7:  # boing, boing, boing
@@ -9146,6 +9216,8 @@ class Pet:
                 self.dir = -self.dir
 
     def draw(self):
+        if self.state != "fall" and getattr(self, "wings", None):  # caught mid-air, or anything else: wings away
+            self.fold_wings()
         mood = self.mood()
         arms_up = self.state in ("held", "climb", "hang", "follow") or mood == "party"
         dangling = self.state in ("held", "hang", "chase", "follow")
