@@ -423,6 +423,17 @@ FLAPPERS = {"오리.png": {"gravity": 0.3, "cap": 6.0, "soft": 3.0, "beat": 5, "
                          "fold": (211, 166, 53)},
             "닭.png": {"gravity": 0.55, "cap": 10.0, "soft": 7.0, "beat": 2, "colours": ("#4A3036", "#FAF6F0", "#FFFFFF"),
                        "fold": (217, 204, 196)}}
+# The chicken struggling on the way down: eyes squeezed > <, red cheeks, cold sweat, a hot head (picked 2026-12-15).
+# (x, y, colour) on the 19x19 picture facing right; "flying" drops swap places every beat.
+STRAIN_FACE = ([(x, y, "#FAF6F0") for x, y in ((8, 7), (9, 7), (8, 8), (9, 8), (13, 7), (14, 7), (13, 8), (14, 8))]
+               + [(x, y, "#28201E") for x, y in ((8, 6), (9, 7), (8, 8), (14, 6), (13, 7), (14, 8))]
+               + [(x, y, "#FF8C96") for x, y in ((6, 9), (7, 9), (15, 9), (16, 9))]
+               + [(5, 5, "#78C8FF"), (5, 6, "#4696E6")]
+               + [(x, y, "#C82832") for x, y in ((7, 1), (8, 1), (11, 1), (12, 1))])
+STRAIN_DROPS = ([(17, 2, "#78C8FF"), (17, 3, "#4696E6"), (1, 3, "#78C8FF"), (1, 4, "#4696E6")],
+                [(18, 4, "#78C8FF"), (18, 5, "#4696E6"), (0, 5, "#78C8FF"), (0, 6, "#4696E6")])
+STEAM = [".gg.", "gwwg", "gwwG", ".GG."]
+
 WING_UP = ["...AA", "..ABB", ".ABDB", "ABCCB", "ABCBA", ".AA.."]
 WING_DOWN = [".AA..", "ABCBA", "ABCCB", ".ABDB", "..ABB", "...AA"]
 
@@ -7123,6 +7134,44 @@ class Pet:
         cache[id(frame)] = (frame, pic)  # hold the frame too, so its id is not reused
         return pic
 
+    def strain_face(self, frame, flip, beat):
+        """The chicken's struggling face painted on a picture (kept for next time)."""
+        cache = self.wingless_cache
+        key = ("strain", id(frame), flip, beat)
+        if key in cache:
+            return cache[key][1]
+        z = self.skin["zoom"]
+        size = frame.width() // z
+        pic = tk.PhotoImage(width=frame.width(), height=frame.height())
+        pic.tk.call(pic, "copy", frame)
+        body = (250, 246, 240)
+        for x, y, colour in STRAIN_FACE + STRAIN_DROPS[beat]:
+            if flip:
+                x = size - 1 - x
+            pic.put(colour, to=(x * z, y * z, (x + 1) * z, (y + 1) * z))
+        for x in range(7, 16):  # the forehead goes red
+            xx = size - 1 - x if flip else x
+            c = frame.get(xx * z + z // 2, 5 * z + z // 2)
+            if tuple(int(v) for v in (c if isinstance(c, tuple) else str(c).split()))[:3] == body:
+                pic.put("#FF8C96", to=(xx * z, 5 * z, (xx + 1) * z, 6 * z))
+        cache[key] = (frame, pic)
+        return pic
+
+    def draw_steam(self, phase, flip, top):
+        z = self.skin["zoom"]
+        size = self.skin["w"] // z
+        colour = {"g": "#CDCDD7", "G": "#A0A0AF", "w": "#FFFFFF"}
+        for x0, rise, art in ((4, 5 + phase, STEAM), (12, 6 + (phase + 1) % 3, STEAM),
+                              (9, 8 + (phase + 2) % 3, [".g.", "gwG", ".G."])):
+            for j, row in enumerate(art):
+                for i, ch in enumerate(row):
+                    if ch in colour:
+                        x = x0 + i
+                        if flip:
+                            x = size - 1 - x
+                        y = top + (j - rise) * z
+                        self.canvas.create_rectangle(x * z, y, (x + 1) * z, y + z, fill=colour[ch], width=0)
+
     def fold_wings(self):
         wings = getattr(self, "wings", None)
         self.wings = None
@@ -9280,6 +9329,9 @@ class Pet:
             self.last_drawn = None
         if self.skin:
             look = "held" if self.state == "held" and "held" in self.skin["moods"] else mood
+            straining = bool(getattr(self, "wings", None)) and self.skin_name == "닭.png"
+            if straining:
+                look = "idle"  # its own face goes on top: squeezed eyes, sweat
             pic = self.skin["moods"].get(look)
             frames = (pic or self.skin)["left" if flip else "right"]
             walking = self.state == "walk" and (self.goal is not None or self.tag_target is not None
@@ -9304,6 +9356,8 @@ class Pet:
             frame = frames[fi]
             if getattr(self, "wings", None) and self.skin_name in FLAPPERS:
                 frame = self.wingless(frame, FLAPPERS[self.skin_name])  # the wings are out: none folded on the body
+            if straining:
+                frame = self.strain_face(frame, flip, (self.tick // 3) % 2)
             chewing = look == "eat" and pic is not None  # its own pictures, not walking steps: nothing to follow
             lift = [] if acting or posing or chewing else (self.skin.get("lift") or [])
             lift = lift[fi] * self.skin["zoom"] if fi < len(lift) else 0
@@ -9337,12 +9391,15 @@ class Pet:
                 hat = (main.event_cap, hx, hy, (self.tick // 14) % 2 if main.event_cap == "party" else 0, self.hat)
             # most frames look exactly like the last one (resting, breathing between beats):
             # then leave the canvas alone instead of clearing and drawing it again
-            look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit, lift, shift, posing)
+            steam = (self.tick // 4) % 3 if straining else None
+            look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit, lift, shift, posing, steam)
             if look_now == getattr(self, "last_drawn", None):
                 return
             self.last_drawn = look_now
             self.canvas.delete("all")
             self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
+            if steam is not None:  # steam puffing off its hot head
+                self.draw_steam(steam, flip, SKIN_TOP + bounce)
             if self.outfit and not posing and not (acting and look in self.skin.get("bare", ())):
                 # curled up or rolling: the clothes would float where the head was
                 z = self.skin["zoom"]
