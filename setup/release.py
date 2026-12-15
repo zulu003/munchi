@@ -1,7 +1,16 @@
 """Publish a new version of the pet: everyone's pet picks it up by itself within a few hours.
 
-    python setup/release.py "무엇이 바뀌었는지 한 줄"          (1.0.3 -> 1.0.4)
-    python setup/release.py "큰 변화" --version 1.1.0
+Changes are saved first and published together, when the person asks for an update:
+
+    python setup/release.py --save "무엇이 바뀌었는지 한 줄"   save it for the next update (nobody gets it yet)
+    python setup/release.py --list                             what the next update will carry
+    python setup/release.py                                    publish everything saved (1.0.3 -> 1.0.4)
+    python setup/release.py "한 줄 더"                          the same, with one more line
+    python setup/release.py --version 1.1.0                    a big one
+
+--save keeps a copy of the pet as it runs here in dev/next/ (pets never download that folder),
+so the work is in the repository even before it goes out: on another computer, copy dev/next/
+back into ~/.claude before going on.
 
 It copies the pet as it runs on this computer (~/.claude/pixel-pet and ~/.claude/mods/pixel-pet)
 into this folder, writes the new version into the pet, lists every file with its checksum in
@@ -37,11 +46,60 @@ def set_version(path, version):
         f.write(text)
 
 
+NEXT = os.path.join(REPO, "dev", "next")
+NEXT_NOTES = os.path.join(NEXT, "notes.md")
+
+
+def saved_notes():
+    if not os.path.exists(NEXT_NOTES):
+        return []
+    with open(NEXT_NOTES, encoding="utf-8") as f:
+        return [l[2:].strip() for l in f if l.startswith("- ")]
+
+
+def save(note):
+    """Keep this change for the next update: a note, and a copy of the running pet in dev/next/."""
+    os.makedirs(NEXT, exist_ok=True)
+    shutil.copyfile(os.path.join(LIVE_PET, PET_FILE), os.path.join(NEXT, PET_FILE))
+    if os.path.isdir(os.path.join(NEXT, "skins")):
+        shutil.rmtree(os.path.join(NEXT, "skins"))
+    shutil.copytree(os.path.join(LIVE_PET, "skins"), os.path.join(NEXT, "skins"))
+    mod = os.path.join(REPO, "mod", "pixel-pet")
+    for root, _, files in os.walk(mod):
+        for name in files:
+            rel = os.path.relpath(os.path.join(root, name), mod)
+            live = os.path.join(LIVE_MOD, rel)
+            if os.path.exists(live):
+                os.makedirs(os.path.dirname(os.path.join(NEXT, "mod", rel)), exist_ok=True)
+                shutil.copyfile(live, os.path.join(NEXT, "mod", rel))
+    notes = saved_notes() + ([note] if note else [])
+    with open(NEXT_NOTES, "w", encoding="utf-8") as f:
+        f.write("# 다음 업데이트에 들어갈 것\n\n" + "".join(f"- {n}\n" for n in notes))
+    subprocess.run(["git", "add", "-A", NEXT], cwd=REPO, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", f"다음 업데이트에 모아 둠: {note or '파일만'}"], cwd=REPO, check=True)
+    subprocess.run(["git", "push", "-q"], cwd=REPO, check=True)
+    print(f"모아 뒀어요 ({len(notes)}가지). 아직 아무에게도 안 갔어요.")
+
+
 def main():
     args = sys.argv[1:]
-    if not args or args[0].startswith("--"):
+    if "-h" in args or "--help" in args:
         sys.exit(__doc__)
-    notes = args[0]
+    if "--save" in args:
+        i = args.index("--save")
+        return save(args[i + 1] if i + 1 < len(args) else "")
+    if "--list" in args:
+        notes = saved_notes()
+        print(f"다음 업데이트 ({len(notes)}가지):" if notes else "모아 둔 게 없어요.")
+        for n in notes:
+            print(" -", n)
+        return
+    extra = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] != "--version")]
+    lines = saved_notes() + extra
+    if not lines:
+        sys.exit("올릴 내용이 없어요. 먼저 --save \"메모\"로 모아 두거나 한 줄을 적어 주세요.")
+    notes = lines[0] if len(lines) == 1 else "\n".join(f"- {l}" for l in lines)
+    title = lines[0] if len(lines) == 1 else f"{len(lines)}가지가 바뀌었어요"
     with open(os.path.join(REPO, "version.json"), encoding="utf-8") as f:
         before = json.load(f)
     old = before["version"]
@@ -80,14 +138,16 @@ def main():
     # files taken out: the pets delete them (the list grows, so a pet that skipped versions catches up)
     remove = sorted((set(before.get("remove", [])) | set(before.get("files", {}))) - set(files))
     with open(os.path.join(REPO, "version.json"), "w", encoding="utf-8") as f:
-        json.dump({"version": version, "notes": notes, "files": files, "remove": remove}, f,
+        json.dump({"version": version, "notes": title, "changes": lines, "files": files, "remove": remove}, f,
                   ensure_ascii=False, indent=1)
 
     # 4. publish
+    if os.path.isdir(NEXT):
+        shutil.rmtree(NEXT)  # it is all in this version now
     subprocess.run(["git", "add", "-A"], cwd=REPO, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", f"v{version}: {notes}"], cwd=REPO, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", f"v{version}: {title}\n\n{notes}"], cwd=REPO, check=True)
     subprocess.run(["git", "push", "-q"], cwd=REPO, check=True)
-    print(f"v{old} -> v{version} 올렸어요: {notes}")
+    print(f"v{old} -> v{version} 올렸어요:\n{notes}")
 
     # 5. the installer (Munchi-Setup.exe) on the release page: the README's download button points at the latest one
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
