@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.52"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.53"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -548,6 +548,12 @@ def level_of(xp):
 
 def xp_for(level):
     return (level - 1) * (level - 1) * 4
+
+
+# first run: three cards, then five things to try (each worth GUIDE_XP)
+GUIDE_MISSIONS = [("pat", "뭉치 쓰다듬기 (클릭)"), ("snack", "간식 주기 (우클릭)"), ("talk", "말 걸기"),
+                  ("outfit", "옷 입혀 보기 (우클릭 → 옷장)"), ("friend", "친구 한 명 부르기")]
+GUIDE_XP = 10
 
 
 def read_time(text):
@@ -3407,6 +3413,8 @@ class Pet:
                     "sneeze": lambda: self.antic("sneeze"), "confused": lambda: self.antic("confused")}
             self.root.after(2500, acts.get(sys.argv[1], lambda: self.start_prank(sys.argv[1])))
         self.root.after(6000, self.warm_fonts)
+        self.guide_card = self.mission_card = None
+        self.root.after(4500, self.maybe_first_run)
         self.loop()
 
     def build_friend(self, skin):
@@ -3549,6 +3557,7 @@ class Pet:
         m.add_cascade(label="이웃 뭉치 (같은 와이파이)", menu=self.lan_menu)
 
     def call_friend(self, name):
+        self.mission("friend")
         self.last_asked = time.time()
         if len(self.friends) >= MAX_FRIENDS:  # full: the one who came first goes home
             old = self.friends.pop(0)
@@ -3879,6 +3888,7 @@ class Pet:
         self.hotkey_down = down
 
     def open_ask(self):
+        self.mission("talk")
         if self.ask_box is not None:
             self.ask_box.focus_force()
             return
@@ -4104,6 +4114,7 @@ class Pet:
                    "6시간마다 새 버전을 확인해요")
             action(f"지금 버전 v{VERSION}", "지금 확인", lambda: self.check_update(by_hand=True))
             action("할 수 있는 말", "보기", lambda: (self.close_settings(), self.show_help()))
+            action("처음 안내", "다시 보기", lambda: (self.close_settings(), self.start_guide()))
             action("설정 내보내기", "바탕화면에 저장", self.export_settings, "다른 컴퓨터로 옮길 때 써요")
             action("설정 불러오기", "파일 고르기…", self.import_settings)
 
@@ -4132,6 +4143,195 @@ class Pet:
         win.geometry(f"+{x}+{y}")
         win.attributes("-alpha", 1.0)
         win.focus_force()
+
+    # ----- the first run: three cards, then five things to try -----
+
+    def maybe_first_run(self):
+        """Only for someone new: no guide seen, no help opened, no friendships yet."""
+        if self.friend_of is not None:
+            return
+        s = load_settings()
+        if s.get("guide_seen") or s.get("help_seen") or s.get("affinity"):
+            if s.get("guide_missions") is not None and not s.get("guide_done"):
+                self.show_missions()  # started last time: carry on
+            return
+        self.start_guide()
+
+    def start_guide(self):
+        main = self.friend_of or self
+        if main is not self:
+            return main.start_guide()
+        save_settings(guide_seen=True, guide_missions=None, guide_done=False)
+        self.close_guide()
+        self.show_guide_page(0)
+
+    def close_guide(self):
+        for name in ("guide_card", "mission_card"):
+            w = getattr(self, name, None)
+            setattr(self, name, None)
+            if w is not None:
+                try:
+                    w.destroy()
+                except tk.TclError:
+                    pass
+
+    def hotkey_text(self):
+        shown, held = HOTKEYS.get(self.hotkey, ("", None))
+        return shown if held else None
+
+    def show_guide_page(self, i):
+        bg, box, text_fg, dim, accent = "#2B2522", "#3A322E", "#F4EDE8", "#C2B6AD", "#E07B53"
+        if self.guide_card is not None:
+            self.guide_card.destroy()
+        key = self.hotkey_text()
+        pages = [("우클릭하면 메뉴", "간식, 공, 옷장, 친구는\n뭉치를 오른쪽 버튼으로 누르면 다 있어요"),
+                 ("말 걸기", (f"{key}를 누르고 " if key else "우클릭 → 말 걸기에서 ") +
+                  "\n'간식', '타이머 25', '날씨'처럼 말해 보세요"),
+                 ("뭉치 설정", "크기, 스킨, 알림 같은 건\n우클릭 → 뭉치 설정에서 바꿔요")]
+        card = tk.Toplevel(self.root)
+        self.guide_card = card
+        card.overrideredirect(True)
+        card.attributes("-topmost", True)
+        card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        top = tk.Frame(card, bg=bg)
+        top.pack(fill="x", padx=16, pady=(12, 4))
+        tk.Label(top, text="뭉치에 온 걸 환영해요!", bg=bg, fg=dim, font=("Malgun Gothic", 9)).pack(side="left")
+        skip = tk.Label(top, text="건너뛰기", bg=bg, fg=dim, font=("Malgun Gothic", 9, "underline"), cursor="hand2")
+        skip.pack(side="right")
+        skip.bind("<Button-1>", lambda e: (save_settings(guide_done=True), self.close_guide()))
+        pic = tk.Canvas(card, width=400, height=170, bg=box, highlightthickness=0)
+        pic.pack(padx=16, pady=(4, 10))
+        self.draw_guide_picture(pic, i, key)
+        title, body = pages[i]
+        tk.Label(card, text=title, bg=bg, fg=text_fg, font=("Malgun Gothic", 13, "bold")).pack(anchor="w", padx=18)
+        tk.Label(card, text=body, bg=bg, fg=dim, font=("Malgun Gothic", 10), justify="left").pack(anchor="w", padx=18, pady=(2, 10))
+        dots = tk.Canvas(card, width=60, height=10, bg=bg, highlightthickness=0)
+        dots.pack()
+        for k in range(3):
+            dots.create_oval(6 + k * 18, 1, 14 + k * 18, 9, fill=accent if k == i else "#5A4E48", outline="")
+        last = i == len(pages) - 1
+        go = tk.Label(card, text="시작하기!" if last else "다음", bg=accent if last else box, fg="#FFFFFF",
+                      font=("Malgun Gothic", 10, "bold"), pady=6, cursor="hand2")
+        go.pack(fill="x", padx=16, pady=(10, 16))
+        go.bind("<Button-1>", lambda e: self.start_missions() if last else self.show_guide_page(i + 1))
+        card.bind("<Return>", lambda e: self.start_missions() if last else self.show_guide_page(i + 1))
+        card.bind("<Escape>", lambda e: (save_settings(guide_done=True), self.close_guide()))
+        card.update_idletasks()
+        l, t, r, b = self.where()
+        w, h = card.winfo_reqwidth(), card.winfo_reqheight()
+        card.geometry(f"+{int((l + r - w) / 2)}+{int((t + b - h) / 2)}")
+        card.focus_force()
+        self.set_local("happy", 3, ["안녕! 나는 뭉치예요. 잘 부탁해요!", "말 걸면 대답도 해요~", "거의 다 왔어요!"][i])
+        self.hop(-8)
+
+    def draw_guide_picture(self, c, i, key):
+        """Little drawings made of shapes: a menu, the talk box, the settings switches."""
+        ink, dim, panel, accent = "#F4EDE8", "#A89A90", "#2B2522", "#E07B53"
+        f = ("Malgun Gothic", 8)
+        if i == 0:
+            c.create_rectangle(110, 10, 290, 162, fill=panel, outline="#5A4E48")
+            for k, (t, more) in enumerate([("Lv.3  ■□□□□", False), ("말 걸기…", False), ("간식 주기", False),
+                                           ("공 던져 주기", False), ("옷장", True), ("같이 놀기", True)]):
+                y = 18 + k * 24
+                if k == 2:
+                    c.create_rectangle(114, y - 4, 286, y + 18, fill="#4E433D", outline="")
+                c.create_text(126, y + 7, text=t, fill=dim if k == 0 else ink, font=f, anchor="w")
+                if more:
+                    c.create_text(274, y + 7, text="›", fill=dim, font=f)
+            c.create_polygon(200, 70, 200, 92, 205, 87, 209, 96, 212, 95, 208, 86, 215, 86, fill="#FFFFFF", outline="#222222")
+        elif i == 1:
+            for k, cap in enumerate((key or "우클릭 → 말 걸기").split("+")):
+                x = 60 + k * 96
+                c.create_rectangle(x, 18, x + 86, 48, fill=panel, outline="#5A4E48")
+                c.create_text(x + 43, 33, text=cap, fill=ink, font=f)
+            c.create_rectangle(40, 66, 360, 100, fill=panel, outline=accent)
+            c.create_text(54, 83, text="간식 줘|", fill=ink, font=("Malgun Gothic", 9), anchor="w")
+            for k, chip in enumerate(("타이머 25", "날씨", "옷장", "?")):
+                x = 40 + k * 82
+                c.create_rectangle(x, 118, x + 74, 146, fill="#4E433D", outline="")
+                c.create_text(x + 37, 132, text=chip, fill=ink, font=f)
+        else:
+            for k, (t, on) in enumerate([("깜짝 이벤트", True), ("밤에는 집에서 자기", True), ("클립보드 기록", False)]):
+                y = 28 + k * 44
+                c.create_text(60, y + 10, text=t, fill=ink, font=("Malgun Gothic", 9), anchor="w")
+                fill = accent if on else "#5A4E48"
+                c.create_oval(300, y, 320, y + 20, fill=fill, outline="")
+                c.create_oval(318, y, 338, y + 20, fill=fill, outline="")
+                c.create_rectangle(310, y, 328, y + 20, fill=fill, outline="")
+                x = 319 if on else 301
+                c.create_oval(x + 2, y + 3, x + 16, y + 17, fill="#FFFFFF", outline="")
+
+    def start_missions(self):
+        if self.guide_card is not None:
+            self.guide_card.destroy()
+            self.guide_card = None
+        save_settings(guide_missions=[], guide_done=False)
+        self.show_missions()
+        self.set_local("party", 3, "좋아요! 오른쪽 아래 할 일을 하나씩 해 봐요")
+        self.hop(-10)
+
+    def show_missions(self):
+        bg, box, text_fg, dim, accent = "#2B2522", "#3A322E", "#F4EDE8", "#C2B6AD", "#E07B53"
+        if self.mission_card is not None:
+            self.mission_card.destroy()
+        done = load_settings().get("guide_missions") or []
+        card = tk.Toplevel(self.root)
+        self.mission_card = card
+        card.overrideredirect(True)
+        card.attributes("-topmost", True)
+        card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        tk.Label(card, text=f"처음 해 볼 일  {len(done)}/{len(GUIDE_MISSIONS)}", bg=bg, fg=text_fg,
+                 font=("Malgun Gothic", 11, "bold")).pack(anchor="w", padx=14, pady=(12, 6))
+        bar = tk.Canvas(card, width=300, height=8, bg=bg, highlightthickness=0)
+        bar.pack(padx=14, fill="x")
+        bar.create_rectangle(0, 0, 400, 8, fill=box, outline="")
+        if done:
+            bar.create_rectangle(0, 0, int(300 * len(done) / len(GUIDE_MISSIONS)), 8, fill=accent, outline="")
+        key = self.hotkey_text()
+        for k, label in GUIDE_MISSIONS:
+            if k == "talk":
+                label = f"말 걸기 ({key})" if key else "말 걸기 (우클릭 → 말 걸기)"
+            ok = k in done
+            row = tk.Frame(card, bg=bg)
+            row.pack(fill="x", padx=14, pady=3)
+            tk.Label(row, text="✓" if ok else " ", bg=accent if ok else box, fg="#FFFFFF", width=2,
+                     font=("Segoe UI Symbol", 9, "bold")).pack(side="left")
+            tk.Label(row, text=label, bg=bg, fg=dim if ok else text_fg, font=("Malgun Gothic", 10)).pack(side="left", padx=8)
+            tk.Label(row, text=f"+{GUIDE_XP}", bg=bg, fg=accent, font=("Malgun Gothic", 9, "bold")).pack(side="right")
+        foot = tk.Frame(card, bg=bg)
+        foot.pack(fill="x", padx=14, pady=(6, 12))
+        hide = tk.Label(foot, text="숨기기", bg=bg, fg=dim, font=("Malgun Gothic", 9, "underline"), cursor="hand2")
+        hide.pack(side="left")
+        hide.bind("<Button-1>", lambda e: self.close_guide())
+        tk.Label(foot, text="·", bg=bg, fg=dim, font=("Malgun Gothic", 9)).pack(side="left", padx=4)
+        never = tk.Label(foot, text="다시 안 보기", bg=bg, fg=dim, font=("Malgun Gothic", 9, "underline"), cursor="hand2")
+        never.pack(side="left")
+        never.bind("<Button-1>", lambda e: (save_settings(guide_done=True), self.close_guide()))
+        card.update_idletasks()
+        l, t, r, b = self.where()
+        card.geometry(f"+{r - card.winfo_reqwidth() - 16}+{b - card.winfo_reqheight() - 16}")
+
+    def mission(self, key):
+        """One of the first things to try is done: a tick, some XP, and a party at the end."""
+        main = self.friend_of or self
+        if main is not self:
+            return main.mission(key)
+        s = load_settings()
+        done = s.get("guide_missions")
+        if done is None or s.get("guide_done") or key in done:
+            return
+        done = done + [key]
+        save_settings(guide_missions=done)
+        self.earn("guide", GUIDE_XP)
+        label = dict(GUIDE_MISSIONS)[key].split(" (")[0]
+        if len(done) >= len(GUIDE_MISSIONS):
+            save_settings(guide_done=True)
+            self.root.after(800, lambda: self.start_party("처음 해 볼 일 다 했어요! 이제 우리 친구예요~"))
+            self.root.after(1500, self.close_guide)
+        else:
+            self.root.after(600, lambda: self.say(f"✓ {label} 완료! 경험치 +{GUIDE_XP}  ({len(done)}/{len(GUIDE_MISSIONS)})", 3, True))
+        if getattr(self, "mission_card", None) is not None:
+            self.show_missions()
 
     def close_settings(self):
         win = getattr(self, "settings_win", None)
@@ -6682,6 +6882,7 @@ class Pet:
         self.say("친밀도\n" + "\n".join(rows[:8]), 4 + 0.6 * min(8, len(rows)), True)
 
     def pat(self):
+        self.mission("pat")
         if self.comfort_until > time.time():
             self.comfort_until = 0.0
             self.set_local("love", 3.5, random.choice(["흑… 고마워요. 이제 괜찮아요!", "헤헤, 위로받으니까 다 나았어요!",
@@ -6767,6 +6968,7 @@ class Pet:
         return item
 
     def snack(self):
+        self.mission("snack")
         self.drop_item(random.choice(["honey", "cookie", "apple"]), 30)
         if not self.is_food():
             self.set_local("star", 2, random.choice(["앗! 간식이다!", "냄새 난다… 킁킁", "내 거다!"]))
@@ -6913,6 +7115,8 @@ class Pet:
             self.set_local("meh", 2.5, random.choice(["하암~", "심심해…", "뭐 재밌는 거 없나"]))
 
     def wear(self, key):
+        if key:
+            self.mission("outfit")
         self.outfit = key
         if self.skin_name:
             worn = load_settings().get("outfits", {})
