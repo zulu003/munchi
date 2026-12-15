@@ -66,6 +66,35 @@ KEY = "#010203"  # transparent color
 ORANGE, SHADE, INK = "#E07B53", "#B85C3A", "#2B1D16"
 PINK, RED, GOLD, GREEN, BLUE, LIGHT = "#F2A0A8", "#E5485F", "#F4C542", "#5FAE4E", "#7FC4F0", "#CFC8C2"
 
+# Themes: the bubble, the settings window, the talk box and the cards change together; one opens every 10 levels.
+# Order of colours: panel, box, text, dim, accent, line, off, hover, dim2, dim3, hover2.
+UI_KEYS = ["#2B2522", "#3A322E", "#F4EDE8", "#C2B6AD", "#E07B53", "#7A6A60", "#5A4E48", "#4E433D", "#B0A49B", "#A89A90",
+           "#3E3531"]
+THEMES = {
+    "cocoa": ("코코아", 1, UI_KEYS),
+    "cream": ("크림", 10, ["#FFF6E6", "#F5E8D2", "#503A28", "#96785F", "#D68C46", "#E6CDA5", "#D9C6A8", "#E8D8BE",
+                          "#96785F", "#96785F", "#F0E2CA"]),
+    "sky": ("하늘", 20, ["#E2F0FF", "#CDE2FA", "#1E3A64", "#5A78A0", "#468CE6", "#A0C3EB", "#B5CDE8", "#BCD6F2",
+                        "#5A78A0", "#5A78A0", "#D6E7FA"]),
+    "night": ("별밤", 30, ["#1E2042", "#2E305C", "#F0ECFF", "#AAA8D2", "#E8B93C", "#5A5A96", "#44467A", "#3A3C70",
+                          "#AAA8D2", "#AAA8D2", "#2A2C55"]),
+    "strawberry": ("딸기우유", 40, ["#FFE8EE", "#FAD4E0", "#782846", "#B46482", "#EB5F8C", "#F0AFC3", "#EBC3D2", "#F3CAD8",
+                                 "#B46482", "#B46482", "#FCDDE6"]),
+    "forest": ("숲속", 50, ["#E8F2E2", "#D4E6CA", "#284628", "#64825F", "#5AA050", "#AAC896", "#C2D8B6", "#C9DEBD",
+                           "#64825F", "#64825F", "#DDEBD4"]),
+}
+UI = {}
+
+
+def set_ui_theme(key):
+    UI.clear()
+    UI.update(zip(UI_KEYS, THEMES.get(key, THEMES["cocoa"])[2]))
+
+
+def T(colour):
+    """A colour of the windows, in the theme the person picked."""
+    return UI.get(colour, colour)
+
 PACE = {"idle": 1.6, "working": 3.4, "happy": 2.0, "mischief": 2.4, "thinking": 0, "party": 0,
         "oops": 0, "sleepy": 0, "love": 0, "dizzy": 0, "angry": 0, "cry": 0, "star": 0,
         "meh": 0.8, "confused": 0, "sneeze": 0, "eat": 0}
@@ -387,6 +416,58 @@ PERSONA = {
            "says": ["…", "(수줍)", "나… 나도 끼워 줄래?"], "pat": ["(얼굴 빨개짐)", "고, 고마워…"]},
 }
 
+# What each one says when something happens to it, in its own way (falls back to the plain lines).
+# held: picked up · thrown: sent flying · dizzy: a hard landing · cross: thrown too often · eat: a snack
+# kick: kicks a ball · catch: catches the frisbee · balloon: floats with a balloon · pop: the balloon pops
+LINES = {
+    "곰돌이": {"held": ["어부바야? 헤헤", "높다~ 꿀 보인다!"], "thrown": ["으아아 꿀단지가 보인다~!"],
+            "dizzy": ["어질어질… 꿀 먹으면 나을 것 같아", "빙글빙글… 배고파졌어"], "cross": ["그만 던져~ 꿀 줄 때까지 삐질 거야!"],
+            "eat": ["냠냠… 꿀맛이야!", "우물우물… 행복해~"], "catch": ["잡았다! 간식 아니어도 좋아!"],
+            "balloon": ["둥실~ 하늘에 꿀 있나 볼게!"], "pop": ["펑! 깜짝… 배고파졌어"]},
+    "고양이": {"held": ["…내려놔.", "흥, 안아 달라고 한 적 없어", "(발버둥)"], "thrown": ["냐앗?!"],
+            "land": ["사뿐.", "냥.", "발부터 착지하는 거, 기본이지", "흥, 이 정도쯤이야"],
+            "dizzy": ["…방금 건 못 본 걸로 해", "하악…"], "cross": ["하악! 그만해!", "한 번만 더 하면 할퀼 거야"],
+            "eat": ["…나쁘지 않네", "(조용히 냠냠)"], "kick": ["톡.", "(앞발로 툭)"], "catch": ["흥, 이 정도야 쉽지", "(사냥 성공)"],
+            "balloon": ["…높은 데는 좋아", "흥, 신난 거 아니야"], "pop": ["냐아앗?!", "…놀란 거 아니거든"]},
+    "펭귄": {"held": ["어라~ 하늘을 나네~", "천천히 내려 줘~"], "thrown": ["나도 날 수 있었구나~"],
+           "dizzy": ["빙글빙글~ 그래도 괜찮아~", "뒤뚱… 어지러워~"], "cross": ["으음… 이제 그만해 줄래~?"],
+           "eat": ["생선은 아니지만 맛있어~", "천천히 냠냠~"], "catch": ["오~ 잡았다~"],
+           "balloon": ["드디어 날아 본다~", "둥실둥실~ 평화롭다"], "pop": ["펑…! 어, 놀랐다~"]},
+    "데빌": {"held": ["히히, 나 잡았다고 좋아하지 마!", "놔! 장난칠 거야~"], "thrown": ["히히히 신난다~!"],
+           "dizzy": ["이건 장난 아니잖아…", "복수할 거야… 어질"], "cross": ["너 두고 봐! 장난 폭탄이다!"],
+           "eat": ["히히, 몰래 먹는 게 제일 맛있어", "냠! 다 내 거~"], "kick": ["슛~! 맞아라!", "히히, 받아 봐!"],
+           "catch": ["히히, 내 거다!"], "balloon": ["위에서 장난칠 데 찾는 중~"], "pop": ["펑! …내가 터뜨린 거 아니야"]},
+    "토끼": {"held": ["히익… 무서워…", "꼬옥 잡아 줘…"], "thrown": ["꺄아아악!!"],
+           "dizzy": ["(훌쩍) 무서웠어…", "어지러워… 안아 줘…"], "cross": ["흑… 던지지 마… 진짜 무서워"],
+           "eat": ["오물오물… 맛있다", "당근은 아니지만 좋아!"], "catch": ["잡았어! 나 잘했지?"],
+           "balloon": ["높아… 그래도 손 꼭 잡을게", "무, 무섭지만 신나!"], "pop": ["히익?! 깜짝이야 ㅠㅠ"]},
+    "오리": {"held": ["꽥! 하늘이다~", "높이높이 신난다!"], "thrown": ["꽥꽥~ 날아간다~!"],
+           "dizzy": ["꽥… 그래도 재밌었어!", "빙글빙글~ 한 번 더?"], "cross": ["꽥! 이제 그만~ 어지러워!"],
+           "eat": ["꽥! 맛있다~!", "세상에서 제일 맛있어!"], "kick": ["꽥! 슛~!"], "catch": ["꽥꽥! 잡았다~!"],
+           "balloon": ["꽥! 진짜 날고 있어~!"], "pop": ["꽥?! 깜짝이야~ 헤헤"]},
+    "닭": {"held": ["꼬꼬! 어디 가? 어디 가는데?", "높다! 근데 있잖아~"], "thrown": ["꼬끼오오오~!"],
+          "dizzy": ["꼬… 꼬… 별이 보여", "어지러워! 근데 들어 봐~"], "cross": ["꼬꼬댁! 그만 던져! 다 말할 거야!"],
+          "eat": ["꼬꼬! 맛있어! 근데 있잖아~", "냠냠! 이거 어디서 났어?"], "catch": ["꼬꼬! 봤어? 봤어?"],
+          "balloon": ["날았다! 나 날고 있어! 다들 봐!"], "pop": ["꼬끼오?! 깜짝이야!"]},
+    "개구리": {"held": ["개굴! 더 높이!", "점프보다 높다!"], "thrown": ["개굴~ 최고 기록이다!"],
+            "dizzy": ["개굴… 너무 멀리 뛰었다", "빙글… 그래도 신나!"], "cross": ["개굴! 이제 내가 뛸 거야!"],
+            "eat": ["개굴! 냠!", "맛있다! 힘이 난다!"], "kick": ["개굴! 슛!", "점프 슛~!"], "catch": ["점프 캐치! 개굴!"],
+            "balloon": ["개굴! 점프보다 높다~!"], "pop": ["개굴?! 깜짝이야!"]},
+    "돼지": {"held": ["꿀꿀… 자는데…", "음냐… 어디 가?"], "thrown": ["꿀꾸울~!"],
+           "dizzy": ["꿀… 어지러워… 잘래", "음냐… 빙글빙글"], "cross": ["꿀꿀! 자게 둬!"],
+           "eat": ["꿀꿀! 맛있다~", "냠냠… 이제 졸려"], "catch": ["꿀꿀… 잡았다… 이제 자도 돼?"],
+           "balloon": ["둥실… 구름 침대 같아…"], "pop": ["꿀?! …깼잖아"]},
+    "도넛": {"held": ["앗, 나 부서지면 안 돼~", "살살 들어 줘~"], "thrown": ["으앗~ 굴러간다~!"],
+           "dizzy": ["괜찮아, 괜찮아… 조금 어지럽네", "다들 다친 데 없지?"], "cross": ["이제 그만~ 다들 사이좋게 놀자!"],
+           "catch": ["잡았다! 다 같이 놀자~"], "balloon": ["다들 같이 타면 좋겠다~"], "pop": ["앗! 다들 괜찮아?"]},
+    "버거": {"held": ["역시 내가 인기 많지?", "치즈 떨어진다~ 조심!"], "thrown": ["멋지게 날아가는 나~!"],
+           "dizzy": ["양상추 다 흐트러졌어…", "멋진 모습 아니었지?"], "cross": ["내 완벽한 모양 망가진다고!"],
+           "catch": ["봤어? 완벽한 캐치!"], "balloon": ["하늘 위의 나, 멋지지?"], "pop": ["으악! …방금 건 안 본 걸로 해"]},
+    "식빵": {"held": ["(얼굴 빨개짐)", "저, 저 내려 주세요…"], "thrown": ["으, 으앗…!"],
+           "dizzy": ["(빵가루 흩날림)", "어, 어지러워요…"], "cross": ["저… 이제 그만 던져 주세요…"],
+           "catch": ["자, 잡았어요…!"], "balloon": ["(조용히 둥실)", "노, 높아요…"], "pop": ["히익…!"]},
+}
+
 # everyday talk: what was said -> a topic; each pet answers by its own state and nature
 TALK_TOPICS = [
     ("sleep", r"(왜|벌써|지금|혹시|너|너네|다들|또)?\s*(자니|자\?|자요\?|자고\s*있|잠\s*자\?|졸려\?|졸리|잠\s*와\?|잠\s*오)"),
@@ -413,7 +494,7 @@ TALK_ALL = r"^(너네|너희|얘들아|애들아|다들|모두|여러분|친구�
 TALK = {
     "sleep_yes": {"_": ["졸려서요… 음냐", "쿨쿨… 5분만…", "꿈에서 놀고 있었어요"],
                   "돼지": ["음냐… 배불러서…", "꿀꿀… 밥 먹고 자는 게 최고야"],
-                  "고양이": ["낮잠은 고양이의 일이야", "…깨우지 마"],
+                  "고양이": ["낮잠은 내 일이야", "…깨우지 마"],
                   "펭귄": ["느긋하게 자는 중~", "스르르…"],
                   "토끼": ["혼자 자면 무서워서… 같이 자요", "(꼬옥) 졸려…"],
                   "닭": ["꼬… 꼬… 쿨쿨", "안 잤어! …조금 잤어"],
@@ -1598,6 +1679,37 @@ ITEM_ART = {
     "apple": ["....g...", "...g.ll.", ".rrrrrr.", "rrwrrrrr", "rwrrrrrr", "rrrrrrrr", "rrrrrrrr", ".rrrrrr."],
     "ball": ["..bbbb..", ".bbbbbb.", "bbwwwwbb", "wwwwwwww", "wwwwwwww", "bbwwwwbb", ".bbbbbb.", "..bbbb.."],
 }
+# Rewards of the level: a little finer (2 screen pixels a dot), each with its own colours
+ITEM_ART.update({
+    "taiyaki": [".....KKKKK....", "...KKYYYyyK..K", "..KYYyydyydKKK", ".KYyyydyydyyyK", "KyeyKyyyyyyyyK",
+                "KyyyKydyydyyKK", ".KoyyydyydyoKK", "..KoyyyyyyoK.K", "...KKooooKK...", ".....KKKK....."],
+    "beachball": ["....KKKKK....", "..KKrrwwwKK..", ".KrWrrwwwwbK.", ".KWrrrwwwbbK.", "KrrrrrwwbbbbK", "KyyyyyWbbbbbK",
+                  "KyyyyyybbbbBK", "KyyyyyyBbbbBK", ".KYyyyyBbbBK.", ".KYYyyyBBBBK.", "..KKYYYBBKK..", "....KKKKK...."],
+    "strawcake": [".....l.......", "....KlK......", "...KrRrK.....", "...KrrrK.....", ".KKKKKKKKKKK.", "KwwwwwwwwwwwK",
+                  "KwwwwwwwwwwWK", "KppppppppppWK", "KccccccccccCK", "KwwwwwwwwwwWK", "KccccccccccCK", ".KKKKKKKKKKK."],
+    "frisbee": ["..KKKKKKKK..", ".KGGGGGGGGK.", "KggggggggggK", ".KKddddddKK."],
+    "balloon": ["...KKKKK...", "..KrrrrrK..", ".KrWWrrrrK.", "KrrWrrrrrRK", "KrrrrrrrrRK", "KrrrrrrrrRK", ".KrrrrrrRK.",
+                "..KrrrrRK..", "...KKRKK...", "....KKK....", ".....s.....", "....s......", ".....s.....", "......s...."],
+})
+_K = "#3A2418"
+ITEM_PAL = {
+    "taiyaki": {"K": _K, "y": "#E8A951", "Y": "#FAD680", "o": "#C47830", "d": "#A05C28", "e": "#281810"},
+    "beachball": {"K": _K, "r": "#E5485F", "w": "#FAF8F0", "W": "#FFFFFF", "b": "#4A8CE6", "B": "#3060B4",
+                  "y": "#F7CD46", "Y": "#D2A028"},
+    "strawcake": {"K": _K, "r": "#E5485F", "R": "#FF8C96", "l": "#5FAE4E", "w": "#FFFAF0", "W": "#E6DCCD",
+                  "p": "#FAB0BE", "c": "#E8BE78", "C": "#C8965A"},
+    "frisbee": {"K": _K, "g": "#50BE96", "G": "#96E6C8", "d": "#288264"},
+    "balloon": {"K": _K, "r": "#F06E96", "R": "#BE466E", "W": "#FFE6F0", "s": "#968C87"},
+}
+ITEM_Z = {k: 2 for k in ITEM_PAL}
+# kind: (name, level, snack or toy, what it does, for the line when it opens)
+REWARD_ITEMS = {"taiyaki": ("붕어빵", 8, "snack", "호호 불며 천천히 먹어요"),
+                "beachball": ("비치볼", 15, "toy", "높이 통통 튀어요"),
+                "strawcake": ("딸기 케이크", 25, "snack", "친구들이랑 나눠 먹어요"),
+                "frisbee": ("원반", 35, "toy", "던지면 내가 잡아 올게요"),
+                "balloon": ("풍선", 45, "toy", "잡으면 둥실 떠요")}
+BALLS = ("ball", "beachball")
+TOYS = ("ball", "beachball", "frisbee", "balloon")
 ITEM_ART["cake"] = ["...r....", "...y....", ".pppppp.", "pwpwpwpw", "cccccccc", "pppppppp", "cccccccc", "kkkkkkkk"]
 CONFETTI = [PINK, RED, GOLD, GREEN, BLUE, "#B58BE8", "#FFFFFF"]
 HAT = [("#E5485F", "#F4C542"), ("#7FC4F0", "#F2A0A8"), ("#5FAE4E", "#F4C542"), ("#B58BE8", "#FFFFFF")]
@@ -1611,7 +1723,12 @@ class Item:
     def __init__(self, root, kind, x, y, on_click=None):
         self.kind = kind
         art = ITEM_ART[kind]
-        self.size = len(art) * self.Z
+        z = ITEM_Z.get(kind, self.Z)
+        colours = ITEM_PAL.get(kind, ITEM_COLORS)
+        aw = max(len(row) for row in art)
+        self.size = max(aw, len(art)) * z
+        ox, oy = (self.size - aw * z) // 2, self.size - len(art) * z  # small things sit on the floor
+        self.held_by, self.flying, self.home, self.last_throw = None, False, None, time.time()
         self.win = tk.Toplevel(root)
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
@@ -1621,9 +1738,9 @@ class Item:
         c.pack()
         for j, row in enumerate(art):
             for i, ch in enumerate(row):
-                if ch in ITEM_COLORS:
-                    c.create_rectangle(i * self.Z, j * self.Z, (i + 1) * self.Z, (j + 1) * self.Z,
-                                       fill=ITEM_COLORS[ch], width=0)
+                if ch in colours:
+                    c.create_rectangle(ox + i * z, oy + j * z, ox + (i + 1) * z, oy + (j + 1) * z,
+                                       fill=colours[ch], width=0)
         if on_click:
             c.bind("<ButtonPress-1>", lambda e: on_click(self))
         self.x, self.y, self.vx, self.vy = float(x), float(y), 0.0, 0.0
@@ -1632,7 +1749,28 @@ class Item:
         self.place()
 
     def step(self, l, t, r, b):
-        self.vy = min(self.vy + GRAVITY, 30)
+        p = self.held_by
+        if p is not None:  # carried: in the mouth (a frisbee) or over the head (a balloon)
+            top = p.y + SKIN_TOP
+            if self.kind == "balloon":
+                self.x, self.y = p.x + p.W / 2 - self.size / 2 + p.dir * 6, top - self.size + 4
+            else:
+                self.x = p.x + p.W / 2 + p.dir * p.W * 0.25 - self.size / 2
+                self.y = top + (p.H - SKIN_TOP) * 0.5 - self.size / 2
+            self.resting = False
+            self.place()
+            return
+        if self.kind == "balloon":  # it floats up, swaying, and is gone at the top
+            self.y -= 0.7
+            self.x += math.sin(time.time() * 2.2) * 0.7
+            self.resting = False
+            if self.y < t - self.size:
+                self.destroy()
+                return
+            self.place()
+            return
+        lift = {"beachball": 0.55, "frisbee": 0.12 if self.flying else 1}.get(self.kind, 1)
+        self.vy = min(self.vy + GRAVITY * lift, 30)
         self.x += self.vx
         self.y += self.vy
         if self.x < l:
@@ -1642,8 +1780,10 @@ class Item:
         floor = b - self.size
         if self.y >= floor:
             self.y = floor
-            self.vy = -self.vy * (0.6 if self.kind == "ball" else 0.3) if self.vy > 4 else 0
-            self.vx *= 0.93 if self.kind == "ball" else 0.5
+            self.flying = False
+            bounce = {"ball": 0.6, "beachball": 0.82}.get(self.kind, 0.3)
+            self.vy = -self.vy * bounce if self.vy > 4 else 0
+            self.vx *= {"ball": 0.93, "beachball": 0.97}.get(self.kind, 0.5)
             if abs(self.vx) < 0.2:
                 self.vx = 0
         self.resting = self.y >= floor and self.vy == 0 and abs(self.vx) < 0.5
@@ -2056,7 +2196,8 @@ HELP_TABS = [
         ("방해금지 1시간", "조용히 있기", "1.0.0", False), ("30분 숨어", "잠깐 숨기", "1.0.0", False),
         ("나와", "다시 나오기", "1.0.0", True), ("스킨 고양이", "스킨 바꾸기", "1.0.0", False),
         ("깜짝 이벤트 꺼", "저절로 생기는 이벤트 끄기", "1.0.14", False),
-        ("설정", "뭉치 설정 창 열기", "1.0.51", True), ("설정 내보내기", "설정 백업", "1.0.0", True), ("업데이트", "새 버전 확인", "1.0.0", True),
+        ("설정", "뭉치 설정 창 열기", "1.0.51", True), ("테마", "테마 바꾸기 (레벨이 오르면 열려요)", "1.1.0", True),
+        ("원반 줘", "새 간식·장난감 주기: 붕어빵, 비치볼, 케이크, 원반, 풍선 (레벨이 오르면 열려요)", "1.1.0", True), ("설정 내보내기", "설정 백업", "1.0.0", True), ("업데이트", "새 버전 확인", "1.0.0", True),
         ("클로드 열어", "클로드 열기", "1.0.0", True), ("클로드한테 ○○ 물어봐", "클로드에게 묻기", "1.0.0", False),
     ]),
 ]
@@ -2498,6 +2639,8 @@ def parse_command(text):
         return "import", None
     if re.match(r"^(뭉치\s*)?(설정|세팅)\s*(창|열어|열어\s*줘|보여\s*줘|좀)?\s*[?!.~]*$", t):
         return "settings", None
+    if re.match(r"^(테마|테마\s*(바꿔|바꾸기|변경|보여\s*줘))\s*[?!.~]*$", t):
+        return "settings", None
     # 이웃 뭉치 (before the friend words: '이웃 친구 누구 있어?')
     if re.match(r"^이웃\s*(?:뭉치)?\s*(켜|켜\s*줘|시작|열어)", t):
         return "lan", "on"
@@ -2729,6 +2872,10 @@ def parse_command(text):
         return "play", "nap"
     if has("파티", "축하", "빵빠레"):
         return "party", None
+    for kind, words in (("taiyaki", ("붕어빵",)), ("beachball", ("비치볼", "비치 볼")), ("strawcake", ("케이크",)),
+                        ("frisbee", ("원반", "프리스비")), ("balloon", ("풍선",))):
+        if has(*words) and not has("만들", "그려"):
+            return "treat", kind
     if has("간식", "밥", "배고", "먹어", "먹자", "꿀", "쿠키", "사과"):
         return "snack", None
     if re.search(r"공(?!부)", t) or has("ball"):
@@ -3200,10 +3347,12 @@ class Pet:
         self.dnd_until = math.inf if until == -1 else float(until or 0)
         self.last_asked = 0.0  # when the person last used the menu
 
+        set_ui_theme(load_settings().get("theme", "cocoa"))
+        self.theme_var = tk.StringVar(value=load_settings().get("theme", "cocoa"))
         self.bubble = tk.Toplevel(self.root)
         self.bubble.overrideredirect(True)
         self.bubble.attributes("-topmost", True)
-        self.bubble_label = tk.Label(self.bubble, text="", bg="#2B2522", fg="#F4EDE8",
+        self.bubble_label = tk.Label(self.bubble, text="", bg=T("#2B2522"), fg=T("#F4EDE8"),
                                      font=("Malgun Gothic", 10), padx=8, pady=4, wraplength=320)
         self.bubble_label.pack()
         self.bubble.withdraw()
@@ -3909,13 +4058,13 @@ class Pet:
         box = tk.Toplevel(self.root)
         box.overrideredirect(True)
         box.attributes("-topmost", True)
-        box.configure(bg="#2B2522", highlightthickness=1, highlightbackground="#7A6A60")
-        tk.Label(box, text=f"뭉치에게 말하기  ·  ?  할 수 있는 말  ·  Esc 닫기", bg="#2B2522", fg="#C2B6AD",
+        box.configure(bg=T("#2B2522"), highlightthickness=1, highlightbackground=T("#7A6A60"))
+        tk.Label(box, text=f"뭉치에게 말하기  ·  ?  할 수 있는 말  ·  Esc 닫기", bg=T("#2B2522"), fg=T("#C2B6AD"),
                  font=("Malgun Gothic", 9), anchor="w").pack(fill="x", padx=8, pady=(5, 0))
-        entry = tk.Entry(box, width=26, bg="#3A322E", fg="#F4EDE8", insertbackground="#F4EDE8",
+        entry = tk.Entry(box, width=26, bg=T("#3A322E"), fg=T("#F4EDE8"), insertbackground=T("#F4EDE8"),
                          relief="flat", font=("Malgun Gothic", 10))
         entry.pack(padx=8, pady=(3, 2), ipady=3)
-        hint = tk.Label(box, text="", bg="#2B2522", fg="#B0A49B", font=("Malgun Gothic", 9), anchor="w")
+        hint = tk.Label(box, text="", bg=T("#2B2522"), fg=T("#B0A49B"), font=("Malgun Gothic", 9), anchor="w")
         hint.pack(fill="x", padx=8, pady=(0, 6))
         self.ask_matches = []
         self.update_hint(entry, hint)
@@ -3992,13 +4141,13 @@ class Pet:
             return main.open_settings(tab)
         self.close_settings()
         self.close_help()
-        bg, box, text_fg, dim, accent, off = "#2B2522", "#3A322E", "#F4EDE8", "#C2B6AD", "#E07B53", "#5A4E48"
+        bg, box, text_fg, dim, accent, off = T("#2B2522"), T("#3A322E"), T("#F4EDE8"), T("#C2B6AD"), T("#E07B53"), T("#5A4E48")
         win = tk.Toplevel(self.root)
         self.settings_win = win
         win.overrideredirect(True)
         win.attributes("-topmost", True)
         win.attributes("-alpha", 0.0)
-        win.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        win.configure(bg=bg, highlightthickness=1, highlightbackground=T("#7A6A60"))
         top = tk.Frame(win, bg=bg, cursor="fleur")
         top.pack(fill="x", padx=14, pady=(10, 6))
         title = tk.Label(top, text="뭉치 설정", bg=bg, fg=text_fg, font=("Malgun Gothic", 12, "bold"))
@@ -4021,7 +4170,7 @@ class Pet:
         win.bind("<Escape>", lambda e: self.close_settings())
         tabrow = tk.Frame(win, bg=bg)
         tabrow.pack(fill="x", padx=12, pady=(0, 8))
-        body = tk.Frame(win, bg=bg, width=420, height=400)
+        body = tk.Frame(win, bg=bg, width=420, height=440)
         body.pack(fill="both", padx=14, pady=(0, 14))
         body.pack_propagate(False)
 
@@ -4097,6 +4246,8 @@ class Pet:
 
         def general():
             choose("크기", SIZES, self.size_var, self.set_size)
+            choose("테마", [(k, v[0] + ("" if self.level >= v[1] else f" (Lv.{v[1]})")) for k, v in THEMES.items()],
+                   self.theme_var, self.set_theme, short={k: v[0] for k, v in THEMES.items()})
             choose("스킨", [(n, n[:-4]) for n in skin_files()], skin_var, self.set_skin, "직접 그린 스킨도 넣을 수 있어요")
             choose("내가 쓰는 AI", [(k, n + ("…" if k == "custom" else "")) for k, n, _ in AIS], self.ai_var, self.pick_ai,
                    "더블클릭하면 열려요")
@@ -4193,7 +4344,7 @@ class Pet:
         return shown if held else None
 
     def show_guide_page(self, i):
-        bg, box, text_fg, dim, accent = "#2B2522", "#3A322E", "#F4EDE8", "#C2B6AD", "#E07B53"
+        bg, box, text_fg, dim, accent = T("#2B2522"), T("#3A322E"), T("#F4EDE8"), T("#C2B6AD"), T("#E07B53")
         if self.guide_card is not None:
             self.guide_card.destroy()
         key = self.hotkey_text()
@@ -4205,7 +4356,7 @@ class Pet:
         self.guide_card = card
         card.overrideredirect(True)
         card.attributes("-topmost", True)
-        card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        card.configure(bg=bg, highlightthickness=1, highlightbackground=T("#7A6A60"))
         top = tk.Frame(card, bg=bg)
         top.pack(fill="x", padx=16, pady=(12, 4))
         tk.Label(top, text="뭉치에 온 걸 환영해요!", bg=bg, fg=dim, font=("Malgun Gothic", 9)).pack(side="left")
@@ -4221,7 +4372,7 @@ class Pet:
         dots = tk.Canvas(card, width=60, height=10, bg=bg, highlightthickness=0)
         dots.pack()
         for k in range(3):
-            dots.create_oval(6 + k * 18, 1, 14 + k * 18, 9, fill=accent if k == i else "#5A4E48", outline="")
+            dots.create_oval(6 + k * 18, 1, 14 + k * 18, 9, fill=accent if k == i else T("#5A4E48"), outline="")
         last = i == len(pages) - 1
         go = tk.Label(card, text="시작하기!" if last else "다음", bg=accent if last else box, fg="#FFFFFF",
                       font=("Malgun Gothic", 10, "bold"), pady=6, cursor="hand2")
@@ -4239,15 +4390,15 @@ class Pet:
 
     def draw_guide_picture(self, c, i, key):
         """Little drawings made of shapes: a menu, the talk box, the settings switches."""
-        ink, dim, panel, accent = "#F4EDE8", "#A89A90", "#2B2522", "#E07B53"
+        ink, dim, panel, accent = T("#F4EDE8"), T("#A89A90"), T("#2B2522"), T("#E07B53")
         f = ("Malgun Gothic", 8)
         if i == 0:
-            c.create_rectangle(110, 10, 290, 162, fill=panel, outline="#5A4E48")
+            c.create_rectangle(110, 10, 290, 162, fill=panel, outline=T("#5A4E48"))
             for k, (t, more) in enumerate([("Lv.3  ■□□□□", False), ("말 걸기…", False), ("간식 주기", False),
                                            ("공 던져 주기", False), ("옷장", True), ("같이 놀기", True)]):
                 y = 18 + k * 24
                 if k == 2:
-                    c.create_rectangle(114, y - 4, 286, y + 18, fill="#4E433D", outline="")
+                    c.create_rectangle(114, y - 4, 286, y + 18, fill=T("#4E433D"), outline="")
                 c.create_text(126, y + 7, text=t, fill=dim if k == 0 else ink, font=f, anchor="w")
                 if more:
                     c.create_text(274, y + 7, text="›", fill=dim, font=f)
@@ -4255,19 +4406,19 @@ class Pet:
         elif i == 1:
             for k, cap in enumerate((key or "우클릭 → 말 걸기").split("+")):
                 x = 60 + k * 96
-                c.create_rectangle(x, 18, x + 86, 48, fill=panel, outline="#5A4E48")
+                c.create_rectangle(x, 18, x + 86, 48, fill=panel, outline=T("#5A4E48"))
                 c.create_text(x + 43, 33, text=cap, fill=ink, font=f)
             c.create_rectangle(40, 66, 360, 100, fill=panel, outline=accent)
             c.create_text(54, 83, text="간식 줘|", fill=ink, font=("Malgun Gothic", 9), anchor="w")
             for k, chip in enumerate(("타이머 25", "날씨", "옷장", "?")):
                 x = 40 + k * 82
-                c.create_rectangle(x, 118, x + 74, 146, fill="#4E433D", outline="")
+                c.create_rectangle(x, 118, x + 74, 146, fill=T("#4E433D"), outline="")
                 c.create_text(x + 37, 132, text=chip, fill=ink, font=f)
         else:
             for k, (t, on) in enumerate([("깜짝 이벤트", True), ("밤에는 집에서 자기", True), ("클립보드 기록", False)]):
                 y = 28 + k * 44
                 c.create_text(60, y + 10, text=t, fill=ink, font=("Malgun Gothic", 9), anchor="w")
-                fill = accent if on else "#5A4E48"
+                fill = accent if on else T("#5A4E48")
                 c.create_oval(300, y, 320, y + 20, fill=fill, outline="")
                 c.create_oval(318, y, 338, y + 20, fill=fill, outline="")
                 c.create_rectangle(310, y, 328, y + 20, fill=fill, outline="")
@@ -4284,7 +4435,7 @@ class Pet:
         self.hop(-10)
 
     def show_missions(self):
-        bg, box, text_fg, dim, accent = "#2B2522", "#3A322E", "#F4EDE8", "#C2B6AD", "#E07B53"
+        bg, box, text_fg, dim, accent = T("#2B2522"), T("#3A322E"), T("#F4EDE8"), T("#C2B6AD"), T("#E07B53")
         if self.mission_card is not None:
             self.mission_card.destroy()
         done = load_settings().get("guide_missions") or []
@@ -4292,7 +4443,7 @@ class Pet:
         self.mission_card = card
         card.overrideredirect(True)
         card.attributes("-topmost", True)
-        card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        card.configure(bg=bg, highlightthickness=1, highlightbackground=T("#7A6A60"))
         tk.Label(card, text=f"처음 해 볼 일  {len(done)}/{len(GUIDE_MISSIONS)}", bg=bg, fg=text_fg,
                  font=("Malgun Gothic", 11, "bold")).pack(anchor="w", padx=14, pady=(12, 6))
         bar = tk.Canvas(card, width=300, height=8, bg=bg, highlightthickness=0)
@@ -4522,7 +4673,7 @@ class Pet:
         lines that make something (an alarm, a ○○ blank) go into the talk box instead."""
         self.close_help()
         self.last_asked = time.time()
-        bg, row_bg, row_hover, text_fg, dim = "#2B2522", "#2B2522", "#3E3531", "#F4EDE8", "#A89A90"
+        bg, row_bg, row_hover, text_fg, dim = T("#2B2522"), T("#2B2522"), T("#3E3531"), T("#F4EDE8"), T("#A89A90")
         seen = load_settings().get("help_seen", "1.0.15")
         is_new = lambda v: version_tuple(v) > version_tuple(seen)
         tabs = [(name, icon, colour, [it for it in items if self.claude_here or "클로드" not in it[0]])
@@ -4534,7 +4685,7 @@ class Pet:
         card.overrideredirect(True)
         card.attributes("-topmost", True)
         card.attributes("-alpha", 0.0)  # built out of sight, shown once it is in place
-        card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        card.configure(bg=bg, highlightthickness=1, highlightbackground=T("#7A6A60"))
         top = tk.Frame(card, bg=bg)
         top.pack(fill="x", padx=12, pady=(10, 4))
         tk.Label(top, text="뭉치 사용법", bg=bg, fg=text_fg, font=("Malgun Gothic", 12, "bold")).pack(side="left")
@@ -4543,13 +4694,13 @@ class Pet:
         close.pack(side="right")
         close.bind("<Button-1>", lambda e: self.close_help())
         # search
-        sbox = tk.Frame(card, bg="#3A322E")
+        sbox = tk.Frame(card, bg=T("#3A322E"))
         sbox.pack(fill="x", padx=12, pady=(2, 6))
-        tk.Frame(sbox, bg="#3A322E", width=8).pack(side="left")
-        search = tk.Entry(sbox, bg="#3A322E", fg=text_fg, insertbackground=text_fg, relief="flat",
+        tk.Frame(sbox, bg=T("#3A322E"), width=8).pack(side="left")
+        search = tk.Entry(sbox, bg=T("#3A322E"), fg=text_fg, insertbackground=text_fg, relief="flat",
                           font=("Malgun Gothic", 10))
         search.pack(side="left", fill="x", expand=True, ipady=4)
-        hint = tk.Label(sbox, text="찾기 (예: 옷, 알림, 날씨)", bg="#3A322E", fg="#7D706A", font=("Malgun Gothic", 9))
+        hint = tk.Label(sbox, text="찾기 (예: 옷, 알림, 날씨)", bg=T("#3A322E"), fg="#7D706A", font=("Malgun Gothic", 9))
         hint.place(x=10, rely=0.5, anchor="w")
         # tabs
         tabrow = tk.Frame(card, bg=bg)
@@ -4569,9 +4720,9 @@ class Pet:
                 on = name == state["tab"] and not q
                 colour = next(t[2] for t in tabs if t[0] == name)
                 for lab in labs[:2] + labs[3:]:
-                    lab.config(bg=colour if on else "#3A322E")
-                labs[2].config(bg="#2B2522" if on else colour)
-                labs[1].config(fg="#2B2522" if on else text_fg)
+                    lab.config(bg=colour if on else T("#3A322E"))
+                labs[2].config(bg=T("#2B2522") if on else colour)
+                labs[1].config(fg=T("#2B2522") if on else text_fg)
             if q:
                 rows = [(it, t[2]) for t in tabs for it in t[3]
                         if q in it[0].lower() or q in it[1].lower() or q in t[0].lower()][:11]
@@ -4584,7 +4735,7 @@ class Pet:
             for (say, what, ver, runs), colour in rows:
                 row = tk.Frame(body, bg=row_bg, cursor="hand2")
                 row.pack(fill="x", pady=0)
-                chip = tk.Label(row, text=say, bg="#3A322E", fg=colour, font=("Malgun Gothic", 9, "bold"), padx=7, pady=2)
+                chip = tk.Label(row, text=say, bg=T("#3A322E"), fg=colour, font=("Malgun Gothic", 9, "bold"), padx=7, pady=2)
                 chip.pack(side="left", padx=(4, 8), pady=2)
                 desc = tk.Label(row, text=what, bg=row_bg, fg=text_fg, font=("Malgun Gothic", 9))
                 desc.pack(side="left")
@@ -4592,10 +4743,10 @@ class Pet:
                 if is_new(ver):
                     new = tk.Label(row, text="NEW", bg="#FF6F91", fg="#FFFFFF", font=("Malgun Gothic", 7, "bold"), padx=3)
                     new.pack(side="left", padx=6)
-                go = tk.Label(row, text="해 보기" if runs else "입력칸에", bg=row_bg, fg="#A89A90",
+                go = tk.Label(row, text="해 보기" if runs else "입력칸에", bg=row_bg, fg=T("#A89A90"),
                               font=("Malgun Gothic", 9))
                 go.pack(side="right", padx=(0, 8))
-                mark = tk.Label(row, text="▶" if runs else "✎", bg=row_bg, fg="#A89A90", font=("Segoe UI Symbol", 8))
+                mark = tk.Label(row, text="▶" if runs else "✎", bg=row_bg, fg=T("#A89A90"), font=("Segoe UI Symbol", 8))
                 mark.pack(side="right", padx=(0, 2))
                 parts += [go, mark]
 
@@ -4624,15 +4775,15 @@ class Pet:
                 state["sized"] = True
 
         for name, icon, colour, items in tabs:
-            chip = tk.Frame(tabrow, bg="#3A322E", cursor="hand2")
+            chip = tk.Frame(tabrow, bg=T("#3A322E"), cursor="hand2")
             chip.pack(side="left", padx=2)
-            labs = [chip, tk.Label(chip, text=name, bg="#3A322E", fg=text_fg, font=("Malgun Gothic", 9), pady=2)]
+            labs = [chip, tk.Label(chip, text=name, bg=T("#3A322E"), fg=text_fg, font=("Malgun Gothic", 9), pady=2)]
             ic = tk.Frame(chip, bg=colour, width=7, height=7)  # a colour dot, not an emoji: emoji fonts load slowly
             ic.pack(side="left", padx=(6, 4))
             labs[1].pack(side="left", padx=(0, 6))
             labs.append(ic)
             if any(is_new(it[2]) for it in items):
-                dot = tk.Label(chip, text="●", bg="#3A322E", fg="#FF6F91", font=("Segoe UI Symbol", 6))
+                dot = tk.Label(chip, text="●", bg=T("#3A322E"), fg="#FF6F91", font=("Segoe UI Symbol", 6))
                 dot.pack(side="left", padx=(0, 5))
                 labs.append(dot)
             for w in labs:
@@ -4640,7 +4791,7 @@ class Pet:
             tab_labels[name] = labs
         search.bind("<KeyRelease>", lambda e: fill())
         tk.Label(card, text="'해 보기'는 누르면 바로 · '입력칸에'는 내용을 채워서 보내요 · 그 밖에도 평소처럼 말 걸어 보세요",
-                 bg=bg, fg="#C2B6AD", font=("Malgun Gothic", 9), wraplength=460, justify="left").pack(anchor="w", padx=12, pady=(4, 6))
+                 bg=bg, fg=T("#C2B6AD"), font=("Malgun Gothic", 9), wraplength=460, justify="left").pack(anchor="w", padx=12, pady=(4, 6))
         # the keys: how to open the box, and what works inside it
         main = self.friend_of or self
         label, held = HOTKEYS.get(main.hotkey, HOTKEYS["ctrl+alt+space"])
@@ -4651,7 +4802,7 @@ class Pet:
         tk.Label(inner, text="키", bg="#231E1B", fg="#9FD3C7", font=("Malgun Gothic", 9, "bold")).pack(side="left", padx=(0, 8))
 
         def key(cap, what):
-            tk.Label(inner, text=cap, bg="#4E433D", fg="#FFFFFF", font=("Malgun Gothic", 8, "bold"),
+            tk.Label(inner, text=cap, bg=T("#4E433D"), fg="#FFFFFF", font=("Malgun Gothic", 8, "bold"),
                      padx=5).pack(side="left")
             tk.Label(inner, text=what, bg="#231E1B", fg=text_fg, font=("Malgun Gothic", 8)).pack(side="left", padx=(3, 10))
         key(label if held else "단축키 없음", "말 걸기" if held else "(메뉴의 말 걸기로 열어요)")
@@ -5078,6 +5229,8 @@ class Pet:
                 self.start_play(arg, self)  # says so itself when busy
         elif action == "party":
             self.start_party("파티다~!")
+        elif action == "treat":
+            self.give_treat(arg)
         elif action == "snack":
             self.snack()
         elif action == "ball":
@@ -5961,7 +6114,7 @@ class Pet:
         win.overrideredirect(True)
         win.attributes("-topmost", True)
         win.attributes("-alpha", 0.92)
-        tk.Label(win, text="뭉치: " + text, bg="#2B2522", fg="#F4EDE8", font=("Malgun Gothic", 9),
+        tk.Label(win, text="뭉치: " + text, bg=T("#2B2522"), fg=T("#F4EDE8"), font=("Malgun Gothic", 9),
                  padx=8, pady=4).pack()
         win.update_idletasks()
         win.geometry(f"+{r - win.winfo_reqwidth() - 12}+{b - win.winfo_reqheight() - 12}")
@@ -6113,18 +6266,18 @@ class Pet:
             self.say("아직 기억한 글이 없어요. 뭔가 복사해 보세요", 2.5, True)
             return
         self.close_help()
-        bg, chip_bg, chip_hover, text_fg, dim = "#2B2522", "#3A322E", "#4E433D", "#F4EDE8", "#A89A90"
+        bg, chip_bg, chip_hover, text_fg, dim = T("#2B2522"), T("#3A322E"), T("#4E433D"), T("#F4EDE8"), T("#A89A90")
         card = tk.Toplevel(self.root)
         card.overrideredirect(True)
         card.attributes("-topmost", True)
-        card.configure(bg=bg, highlightthickness=1, highlightbackground="#7A6A60")
+        card.configure(bg=bg, highlightthickness=1, highlightbackground=T("#7A6A60"))
         top = tk.Frame(card, bg=bg)
         top.pack(fill="x", padx=12, pady=(10, 2))
         tk.Label(top, text="최근에 복사한 글", bg=bg, fg=text_fg, font=("Malgun Gothic", 11, "bold")).pack(side="left")
         close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Segoe UI Symbol", 11), cursor="hand2")
         close.pack(side="right")
         close.bind("<Button-1>", lambda e: self.close_help())
-        tk.Label(card, text="누르면 다시 복사돼요. Ctrl+V로 붙여 넣으세요", bg=bg, fg="#C2B6AD",
+        tk.Label(card, text="누르면 다시 복사돼요. Ctrl+V로 붙여 넣으세요", bg=bg, fg=T("#C2B6AD"),
                  font=("Malgun Gothic", 9)).pack(anchor="w", padx=12, pady=(0, 6))
         for i, clip in enumerate(self.clips, 1):
             one = " ".join(clip.split())
@@ -6530,6 +6683,7 @@ class Pet:
             self.check_bedtime(now)
             if self.tick % 300 == 0:
                 self.check_unlocks()
+                self.check_rewards()
                 self.check_late(now)
             if self.city and now > self.next_weather:
                 self.next_weather = now + 30 * 60
@@ -6715,7 +6869,7 @@ class Pet:
             if self.mood() == "sleepy":
                 self.grumpy = "자는데 왜 깨워! 흥!"
             self.state, self.platform = "held", None
-            self.say(random.choice(["으앗! 내려줘~", "어디 가는 거야?", "높다아…"]), 1.5)
+            self.say(self.line("held", ["으앗! 내려줘~", "어디 가는 거야?", "높다아…"]), 1.5)
         self.x, self.y = e.x_root - ox, e.y_root - oy
         self.trail = (self.trail + [(time.time(), e.x_root, e.y_root)])[-6:]
 
@@ -6736,9 +6890,9 @@ class Pet:
                 self.throws = [t for t in self.throws if now - t < 30] + [now]
                 if len(self.throws) >= 3:
                     self.throws = []
-                    self.grumpy = random.choice(["그만 던져!! 흥!", "나 화났어!", "어지럽다고!!"])
+                    self.grumpy = self.line("cross", ["그만 던져!! 흥!", "나 화났어!", "어지럽다고!!"])
                 else:
-                    self.say("우와아아~!", 1.5)
+                    self.say(self.line("thrown", ["우와아아~!"]), 1.5)
         elif self.press and time.time() - self.press[4] < 0.35:
             self.on_click()
         self.press = None
@@ -6899,6 +7053,11 @@ class Pet:
             x_root, y_root = x, y
         self.on_menu(Spot())
 
+    def line(self, event, plain):
+        """Its own words for what happened, or the plain ones."""
+        own = LINES.get(self.skin_name[:-4] if self.skin_name else "", {}).get(event)
+        return random.choice(own or plain)
+
     def trait(self, key, default=None):
         return PERSONA.get(self.skin_name[:-4] if self.skin_name else "", {}).get(key, default)
 
@@ -7036,7 +7195,7 @@ class Pet:
             x = self.x + self.W / 2 - side * random.uniform(120, 320)
         item = Item(self.root, kind, max(l, min(r - 30, x)), t, on_click)
         self.items.append(item)
-        edible = kind != "ball"
+        edible = kind not in TOYS
         self.goal, self.goal_until = item, time.time() + seconds
         friends_of_food = []
         for other in self.others():
@@ -7064,16 +7223,150 @@ class Pet:
     def snack(self):
         self.mission("snack")
         self.play_done("snack")
+        new = self.opened_items("snack")
+        if new and random.random() < 0.4:
+            return self.give_treat(random.choice(new))
         self.drop_item(random.choice(["honey", "cookie", "apple"]), 30)
         if not self.is_food():
             self.set_local("star", 2, random.choice(["앗! 간식이다!", "냄새 난다… 킁킁", "내 거다!"]))
 
     def play_ball(self):
         self.play_done("ball")
+        new = self.opened_items("toy")
+        if new and random.random() < 0.4:
+            self.earn("ball")
+            return self.give_treat(random.choice(new))
         self.drop_item("ball", 45, self.poke_ball)
         self.earn("ball")
         self.kicks = 0
         self.set_local("star", 2, random.choice(["공놀이 하자!", "공이다~!", "던져 줘서 고마워!"]))
+
+    def opened_items(self, kind):
+        lv = (self.friend_of or self).level
+        return [k for k, (_, need, what, _) in REWARD_ITEMS.items() if what == kind and lv >= need]
+
+    def give_treat(self, kind):
+        """One of the new snacks or toys, each in its own way."""
+        main = self.friend_of or self
+        if main is not self:
+            return main.give_treat(kind)
+        name, need, what, _ = REWARD_ITEMS[kind]
+        if self.level < need:
+            self.say(f"{name}? 레벨 {need}이 되면 생겨요! (지금 레벨 {self.level})", 3, True)
+            return
+        l, t, r, b = self.where()
+        if kind == "frisbee":
+            item = self.drop_item(kind, 45, self.throw_frisbee)
+            self.throw_frisbee(item, first=True)
+            self.set_local("star", 2, "원반이다! 던져 줘요~")
+        elif kind == "balloon":
+            item = self.drop_item(kind, 30)
+            item.x = max(l, min(r - item.size, self.x + self.W / 2 + random.choice([-1, 1]) * random.uniform(60, 110)))
+            item.y = b - item.size - 6
+            item.place()
+            self.set_local("star", 2, "풍선이다~ 잡아야지!")
+        elif kind == "beachball":
+            self.drop_item(kind, 45, self.poke_ball)
+            self.kicks = 0
+            self.set_local("star", 2, random.choice(["비치볼이다! 통통 튄다~", "해변 놀이다~!"]))
+        else:
+            self.drop_item(kind, 30)
+            if not self.is_food():
+                self.set_local("star", 2, "붕어빵이다! 따끈따끈~" if kind == "taiyaki" else "딸기 케이크다~!!")
+
+    def throw_frisbee(self, item, first=False):
+        """Off it flies, across the screen, a little wobble; whoever is after it runs and jumps."""
+        if not item.alive or item.held_by is not None:
+            return
+        l, t, r, b = self.where()
+        if first:
+            item.x, item.y = self.x + self.W / 2 - item.size / 2, self.y + SKIN_TOP
+        towards = 1 if item.x + item.size / 2 < (l + r) / 2 else -1
+        item.vx, item.vy, item.flying = towards * random.uniform(10, 15), -random.uniform(5, 9), True
+        item.home, item.last_throw = item.x + item.size / 2, time.time()
+        catcher = self.friend_of or self
+        catcher.goal, catcher.goal_until = item, time.time() + 30
+        if catcher.state in ("rest",):
+            catcher.state = "walk"
+        if not first:
+            catcher.say(random.choice(["간다~!", "내가 잡을게!", "기다려 원반아!"]), 1.2)
+
+    def bring_back(self, item, l, r):
+        """Caught: back to where it was thrown, set it down, ask for another."""
+        cx = self.x + self.W / 2
+        home = max(l + self.W / 2, min(r - self.W / 2, item.home or cx))
+        if abs(home - cx) > 10:
+            self.dir = 1 if home > cx else -1
+            self.x = max(l, min(r - self.W, self.x + self.dir * 4.0))
+            if self.tick % 5 == 0:
+                self.step += 1
+            return
+        item.held_by = None
+        item.vx, item.vy = 0.0, 0.0
+        self.goal = None
+        self.set_local("happy", 2.5, random.choice(["또 던져 줘요~", "한 번 더! 한 번 더!", "원반 놀이 최고!"]))
+        thrown = item.last_throw
+        self.root.after(40000, lambda: item.destroy() if item.alive and item.held_by is None and item.last_throw == thrown else None)
+
+    def pop_balloon(self, item):
+        if not item.alive:
+            return
+        item.destroy()
+        if self.goal is item:
+            self.goal = None
+        self.set_local("oops", 2.5, self.line("pop", ["펑! 깜짝이야…"]))
+        self.hop(-6)
+        self.root.after(2800, lambda: self.say("그래도 재밌었다! 둥실둥실~", 2))
+
+    def check_rewards(self):
+        """New snacks, toys and themes open with the level: one line says what came."""
+        if self.friend_of is not None or self.dnd() or self.hidden_by or not self.free() or idle_seconds() > 120:
+            return
+        seen = load_settings().get("rewards_opened")
+        items = [k for k, v in REWARD_ITEMS.items() if self.level >= v[1]]
+        themes = [k for k, v in THEMES.items() if self.level >= v[1] and k != "cocoa"]
+        opened = [f"item:{k}" for k in items] + [f"theme:{k}" for k in themes]
+        if seen is None:
+            seen = []
+        new = [x for x in opened if x not in seen]
+        if not new:
+            return
+        save_settings(rewards_opened=seen + new)
+        new_items = [x[5:] for x in new if x.startswith("item:")]
+        new_themes = [THEMES[x[6:]][0] for x in new if x.startswith("theme:")]
+        if len(new_items) == 1 and not new_themes:
+            name, _, what, does = REWARD_ITEMS[new_items[0]]
+            line = f"✨ 새 {'간식' if what == 'snack' else '장난감'} '{name}'이 생겼어요! {does}"
+        else:
+            parts = []
+            if new_items:
+                parts.append("새 간식·장난감 " + ", ".join(REWARD_ITEMS[k][0] for k in new_items))
+            if new_themes:
+                parts.append("새 테마 " + ", ".join(new_themes) + " (뭉치 설정 → 일반 → 테마)")
+            line = "✨ 레벨 보상이 열렸어요!\n" + "\n".join(parts)
+        self.set_local("party", 3)
+        self.hop(-8)
+        self.say(line, 5, True)
+
+    def set_theme(self, key):
+        name, need, _ = THEMES.get(key, THEMES["cocoa"])
+        if self.level < need:
+            self.say(f"'{name}' 테마는 레벨 {need}이 되면 열려요! (지금 레벨 {self.level})", 3, True)
+            self.theme_var.set(load_settings().get("theme", "cocoa"))
+            return
+        save_settings(theme=key)
+        self.theme_var.set(key)
+        set_ui_theme(key)
+        for p in self.group():
+            p.bubble_label.config(bg=T("#2B2522"), fg=T("#F4EDE8"))
+        if self.ask_box is not None:
+            try:
+                self.ask_box.destroy()
+            except tk.TclError:
+                pass
+            self.ask_box = None
+        self.root.after(80, lambda: self.open_settings("일반"))
+        self.root.after(300, lambda: self.say(f"'{name}' 테마 어때요? 반짝반짝~", 3, True))
 
     def poke_ball(self, ball):
         ball.vx, ball.vy = random.uniform(-9, 9), -random.uniform(12, 18)
@@ -7083,7 +7376,7 @@ class Pet:
 
     def seek_goal(self, now, l, r, b):
         item = self.goal
-        if not item.alive and item.kind != "ball" and getattr(item, "eaten_by", None) not in (None, self):
+        if not item.alive and item.kind not in TOYS and getattr(item, "eaten_by", None) not in (None, self):
             self.goal = None
             winner = item.eaten_by
             if winner.state == "eat" and self.sulk is None and random.random() < 0.6:
@@ -7092,8 +7385,16 @@ class Pet:
             else:
                 self.set_local("cry", 2.5, random.choice(["내 거였는데…", "한 입만 주지…", "치사해!"]))
             return
+        if item.alive and item.kind == "frisbee" and item.held_by is self:
+            return self.bring_back(item, l, r)
         if not item.alive or now > self.goal_until:
-            if item.kind == "ball":
+            if item.kind == "balloon" and not item.alive:
+                self.set_local("cry", 2.5, random.choice(["앗… 풍선이 날아갔다", "내 풍선…!"]))
+                self.goal = None
+                return
+            if item.kind in TOYS:
+                if item.held_by is self:
+                    item.held_by = None
                 self.set_local("happy", 2.5, random.choice(["재밌었다!", "공놀이 최고!", "헥헥… 또 하자"]))
                 self.root.after(1500, item.destroy)
             else:
@@ -7103,12 +7404,13 @@ class Pet:
             return
         cx, ix = self.x + self.W / 2, item.x + item.size / 2
         d = ix - cx
-        if item.kind == "ball" and self.give_way(item, cx, ix, l, r):
+        if item.kind in BALLS and self.give_way(item, cx, ix, l, r):
             return
         reach = self.W * 0.3 + item.size / 2
         if abs(d) > reach:
             self.dir = 1 if d > 0 else -1
-            self.x = max(l, min(r - self.W, self.x + self.dir * (5.0 if item.kind == "ball" else 3.6 * self.trait("greedy", 1))))
+            speed = {"frisbee": 6.5, "balloon": 4.5}.get(item.kind, 5.0 if item.kind in BALLS else 3.6 * self.trait("greedy", 1))
+            self.x = max(l, min(r - self.W, self.x + self.dir * speed))
             if self.tick % 5 == 0:
                 self.step += 1
             return
@@ -7116,7 +7418,27 @@ class Pet:
             self.platform, self.state, self.vy, self.vx = None, "fall", -6, self.dir * 2
             self.say("뛰어내린다~!", 1)
             return
-        if item.kind == "ball":
+        if item.kind == "frisbee":
+            if item.held_by is None and item.y > b - item.size - 150 and now - self.last_kick > 0.5:
+                self.last_kick = now
+                in_air = not item.resting
+                item.held_by, item.flying, item.vx, item.vy = self, False, 0.0, 0.0
+                self.hop(-13 if in_air else -4)
+                self.set_local("star", 1.5)
+                self.say(self.line("catch", ["나이스 캐치!"]) if in_air else random.choice(["잡았다!", "찾았다~"]), 1.5)
+                self.goal_until = now + 30
+            return
+        if item.kind == "balloon":
+            if item.held_by is None and item.y > b - item.size - 170:
+                item.held_by = self
+                self.set_local("happy", 7)
+                self.say(self.line("balloon", ["둥실~ 날아간다!"]), 1.5)
+                self.hop(-14)
+                for k in range(1, 5):
+                    self.root.after(k * 1300, lambda: self.hop(-16) if item.alive and item.held_by is self else None)
+                self.root.after(6800, lambda: self.pop_balloon(item))
+            return
+        if item.kind in BALLS:
             if item.y > b - item.size * 3 and now - self.last_kick > 0.6:
                 self.last_kick = now
                 self.kicks += 1
@@ -7129,7 +7451,8 @@ class Pet:
                 else:
                     item.vx = self.dir * random.uniform(9, 16)
                     item.vy = -random.uniform(10, 18)
-                    words = ["뻥!", "슛~!", "받아라!", "얍!"]
+                    words = ((LINES.get(self.skin_name[:-4] if self.skin_name else "", {}).get("kick") or ["뻥!", "슛~!", "받아라!", "얍!"])
+                             if item.kind == "ball" else ["통~!", "헤딩!", "높이높이~"])
                 self.set_local("star", 1)
                 self.say(random.choice(words), 0.8)
                 if self.kicks >= 8:
@@ -7139,7 +7462,20 @@ class Pet:
             item.destroy()
             self.goal = None
             self.state, self.state_until = "eat", now + 2.6
-            self.say(random.choice(["냠냠냠…", "우물우물…", "앙!"]), 2)
+            if item.kind == "taiyaki":  # warm: blown on, eaten slowly, then a little nap
+                self.state_until = now + 5
+                self.say("호호… 뜨끈뜨끈해~", 2.5)
+                self.bond(3)
+                self.root.after(5600, lambda: self.set_local("sleepy", 4, "배부르다… 꾸벅"))
+            elif item.kind == "strawcake":  # sweet: a dance, and the friends come for a bite
+                self.say("딸기 케이크다~! 냠!", 2)
+                self.earn("snack")
+                self.root.after(3000, lambda: (self.say("케이크 최고! 신난다~", 2), self.antic("dance")))
+                for i, o in enumerate(o for o in self.others() if not o.is_food()):
+                    self.root.after(900 + i * 700, lambda o=o: (o.set_local("star", 2), o.hop(-7),
+                                                                o.say(random.choice(["나도 한 입!", "같이 먹자~"]), 1.6, force=True)))
+            else:
+                self.say(self.line("eat", ["냠냠냠…", "우물우물…", "앙!"]), 2)
             self.bond(3)
             self.earn("snack")
             for i, p in enumerate(o for o in self.others() if o.is_food() and getattr(o, "alive", True)):
@@ -8752,7 +9088,7 @@ class Pet:
         if name == "고양이" and self.vy > 14:  # always on its feet, light as anything
             self.bob = (time.time() + 0.35, 4, SKIN_ZOOM)  # a little crouch to soak it up
             if not cross:
-                self.set_local("happy", 1.8, random.choice(["사뿐~", "냥.", "착지 성공!", "고양이는 안 떨어져요"]))
+                self.set_local("happy", 1.8, self.line("land", ["사뿐~", "착지 성공!"]))
             self.vy = 1
         if self.vy > 14:
             self.vy *= -0.45
@@ -8760,7 +9096,7 @@ class Pet:
             if self.grumpy and not cross:
                 self.set_local("angry", 3.5, self.grumpy)
             elif not cross:
-                self.set_local("dizzy", 2.5, random.choice(["어지러워…", "아야야…", "별이 보여…"]))
+                self.set_local("dizzy", 2.5, self.line("dizzy", ["어지러워…", "아야야…", "별이 보여…"]))
             return
         if self.grumpy:
             if not cross:
