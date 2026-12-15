@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.51"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.0.52"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -548,6 +548,12 @@ def level_of(xp):
 
 def xp_for(level):
     return (level - 1) * (level - 1) * 4
+
+
+def read_time(text):
+    """Seconds a bubble needs to be read: a little for each letter, never more than 9."""
+    letters = len(re.sub(r"\s", "", str(text)))
+    return min(9.0, 1.0 + letters * 0.07)
 
 
 def heart_level(points):
@@ -3185,7 +3191,7 @@ class Pet:
         self.bubble.overrideredirect(True)
         self.bubble.attributes("-topmost", True)
         self.bubble_label = tk.Label(self.bubble, text="", bg="#2B2522", fg="#F4EDE8",
-                                     font=("Malgun Gothic", 10), padx=8, pady=4)
+                                     font=("Malgun Gothic", 10), padx=8, pady=4, wraplength=320)
         self.bubble_label.pack()
         self.bubble.withdraw()
         self.bubble_until = 0.0
@@ -3230,6 +3236,7 @@ class Pet:
             return
         self.claude_here = has_claude()
         self.double_var = tk.StringVar(value=load_settings().get("double", "auto"))
+        self.menu.add_command(label=self.level_line(), command=lambda: self.say(self.level_report(), 4, True))
         self.menu.add_command(label="말 걸기…", command=self.open_ask)
         self.ai_var = tk.StringVar(value=load_settings().get("ai", "claude"))
         if self.ai_var.get() not in AI_NAMES:
@@ -3537,7 +3544,7 @@ class Pet:
             m.add_cascade(label="한 명 보내기", menu=home)
             m.add_command(label="모두 보내기", command=self.toggle_friend)
         m.add_separator()
-        m.add_command(label="모임 도감 (이스터에그)", command=self.show_meetups)
+        m.add_command(label="모임 도감", command=self.show_meetups)
         m.add_separator()
         m.add_cascade(label="이웃 뭉치 (같은 와이파이)", menu=self.lan_menu)
 
@@ -3880,12 +3887,12 @@ class Pet:
         box.overrideredirect(True)
         box.attributes("-topmost", True)
         box.configure(bg="#2B2522", highlightthickness=1, highlightbackground="#7A6A60")
-        tk.Label(box, text=f"뭉치에게 말하기  ·  ?  할 수 있는 말  ·  Esc 닫기", bg="#2B2522", fg="#A89A90",
-                 font=("Malgun Gothic", 8), anchor="w").pack(fill="x", padx=8, pady=(5, 0))
+        tk.Label(box, text=f"뭉치에게 말하기  ·  ?  할 수 있는 말  ·  Esc 닫기", bg="#2B2522", fg="#C2B6AD",
+                 font=("Malgun Gothic", 9), anchor="w").pack(fill="x", padx=8, pady=(5, 0))
         entry = tk.Entry(box, width=26, bg="#3A322E", fg="#F4EDE8", insertbackground="#F4EDE8",
                          relief="flat", font=("Malgun Gothic", 10))
         entry.pack(padx=8, pady=(3, 2), ipady=3)
-        hint = tk.Label(box, text="", bg="#2B2522", fg="#8A7E76", font=("Malgun Gothic", 8), anchor="w")
+        hint = tk.Label(box, text="", bg="#2B2522", fg="#B0A49B", font=("Malgun Gothic", 9), anchor="w")
         hint.pack(fill="x", padx=8, pady=(0, 6))
         self.ask_matches = []
         self.update_hint(entry, hint)
@@ -3962,7 +3969,7 @@ class Pet:
             return main.open_settings(tab)
         self.close_settings()
         self.close_help()
-        bg, box, text_fg, dim, accent, off = "#2B2522", "#3A322E", "#F4EDE8", "#A89A90", "#E07B53", "#5A4E48"
+        bg, box, text_fg, dim, accent, off = "#2B2522", "#3A322E", "#F4EDE8", "#C2B6AD", "#E07B53", "#5A4E48"
         win = tk.Toplevel(self.root)
         self.settings_win = win
         win.overrideredirect(True)
@@ -3977,6 +3984,8 @@ class Pet:
         close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Segoe UI Symbol", 11), cursor="hand2")
         close.pack(side="right")
         close.bind("<Button-1>", lambda e: self.close_settings())
+        tk.Label(win, text=self.level_line(), bg=box, fg=text_fg, font=("Malgun Gothic", 9), anchor="w",
+                 padx=10, pady=4).pack(fill="x", padx=14, pady=(0, 8))
         drag = {}
         def grab(e):
             drag["at"] = (e.x_root - win.winfo_x(), e.y_root - win.winfo_y())
@@ -4000,7 +4009,7 @@ class Pet:
             left.pack(side="left", fill="x", expand=True)
             tk.Label(left, text=label, bg=bg, fg=text_fg, font=("Malgun Gothic", 10)).pack(anchor="w")
             if hint:
-                tk.Label(left, text=hint, bg=bg, fg=dim, font=("Malgun Gothic", 8)).pack(anchor="w")
+                tk.Label(left, text=hint, bg=bg, fg=dim, font=("Malgun Gothic", 9)).pack(anchor="w")
             return r
 
         def switch(label, var, command, hint=None):
@@ -4088,7 +4097,7 @@ class Pet:
             switch("장난 모드", self.pranks_on, lambda: None, "가끔 커서를 물고 가거나 창 위에서 쿵쿵 뛰어요")
             action("장난치다 내린 창", "돌려놔", self.give_back)
             tk.Label(body, text="장난은 우클릭 → 같이 놀기 → 장난에서 바로 시킬 수도 있어요", bg=bg, fg=dim,
-                     font=("Malgun Gothic", 8), wraplength=380, justify="left").pack(anchor="w", pady=(10, 0))
+                     font=("Malgun Gothic", 9), wraplength=380, justify="left").pack(anchor="w", pady=(10, 0))
 
         def updates():
             switch("자동 업데이트", self.auto_update_var, lambda: save_settings(auto_update=self.auto_update_var.get()),
@@ -4298,10 +4307,10 @@ class Pet:
                 if is_new(ver):
                     new = tk.Label(row, text="NEW", bg="#FF6F91", fg="#FFFFFF", font=("Malgun Gothic", 7, "bold"), padx=3)
                     new.pack(side="left", padx=6)
-                go = tk.Label(row, text="해 보기" if runs else "입력칸에", bg=row_bg, fg="#7D706A",
-                              font=("Malgun Gothic", 8))
+                go = tk.Label(row, text="해 보기" if runs else "입력칸에", bg=row_bg, fg="#A89A90",
+                              font=("Malgun Gothic", 9))
                 go.pack(side="right", padx=(0, 8))
-                mark = tk.Label(row, text="▶" if runs else "✎", bg=row_bg, fg="#7D706A", font=("Segoe UI Symbol", 8))
+                mark = tk.Label(row, text="▶" if runs else "✎", bg=row_bg, fg="#A89A90", font=("Segoe UI Symbol", 8))
                 mark.pack(side="right", padx=(0, 2))
                 parts += [go, mark]
 
@@ -4346,7 +4355,7 @@ class Pet:
             tab_labels[name] = labs
         search.bind("<KeyRelease>", lambda e: fill())
         tk.Label(card, text="'해 보기'는 누르면 바로 · '입력칸에'는 내용을 채워서 보내요 · 그 밖에도 평소처럼 말 걸어 보세요",
-                 bg=bg, fg=dim, font=("Malgun Gothic", 8)).pack(anchor="w", padx=12, pady=(4, 6))
+                 bg=bg, fg="#C2B6AD", font=("Malgun Gothic", 9), wraplength=460, justify="left").pack(anchor="w", padx=12, pady=(4, 6))
         # the keys: how to open the box, and what works inside it
         main = self.friend_of or self
         label, held = HOTKEYS.get(main.hotkey, HOTKEYS["ctrl+alt+space"])
@@ -5678,7 +5687,8 @@ class Pet:
 
     def tray_commands(self, hidden):
         return [("뭉치 불러오기", "come"), ("다시 보이기" if hidden else "30분 숨기기", "show" if hidden else "hide"),
-                ("말 걸기", "talk"), ("-", None), ("메뉴 열기", "menu"), (f"업데이트 확인 (지금 v{VERSION})", "update"),
+                ("말 걸기", "talk"), ("-", None), ("메뉴 열기", "menu"), ("뭉치 설정", "settings"),
+                (f"업데이트 확인 (지금 v{VERSION})", "update"),
                 ("-", None), ("뭉치 보내기 (종료)", "quit")]
 
     # ----- updates from GitHub -----
@@ -5827,8 +5837,8 @@ class Pet:
         close = tk.Label(top, text="✕", bg=bg, fg=dim, font=("Segoe UI Symbol", 11), cursor="hand2")
         close.pack(side="right")
         close.bind("<Button-1>", lambda e: self.close_help())
-        tk.Label(card, text="누르면 다시 복사돼요. Ctrl+V로 붙여 넣으세요", bg=bg, fg=dim,
-                 font=("Malgun Gothic", 8)).pack(anchor="w", padx=12, pady=(0, 6))
+        tk.Label(card, text="누르면 다시 복사돼요. Ctrl+V로 붙여 넣으세요", bg=bg, fg="#C2B6AD",
+                 font=("Malgun Gothic", 9)).pack(anchor="w", padx=12, pady=(0, 6))
         for i, clip in enumerate(self.clips, 1):
             one = " ".join(clip.split())
             shown = one if len(one) <= 46 else one[:45] + "…"
@@ -6025,6 +6035,8 @@ class Pet:
             pt = wt.POINT()
             user32.GetCursorPos(ctypes.byref(pt))
             self.on_menu_at(pt.x, pt.y)
+        elif cmd == "settings":
+            self.open_settings()
         elif cmd == "update":
             self.check_update(by_hand=True)
         elif cmd == "quit":
@@ -6353,7 +6365,7 @@ class Pet:
                 return
         self.bubble_label.config(text=text)
         self.bubble_since = time.time()
-        self.bubble_until = time.time() + seconds
+        self.bubble_until = time.time() + max(seconds, read_time(text))
         self.bubble.update_idletasks()  # measure once per text, not every frame
         self.bubble_size = (self.bubble.winfo_reqwidth(), self.bubble.winfo_reqheight())
         self.bubble_at = None
@@ -6588,7 +6600,8 @@ class Pet:
         if self.friend_of is None:
             try:
                 shown = HOTKEYS[self.hotkey][0]
-                self.menu.entryconfig(0, label="말 걸기…" + (f" ({shown})" if HOTKEYS[self.hotkey][1] else ""))
+                self.menu.entryconfig(0, label=self.level_line())
+                self.menu.entryconfig(1, label="말 걸기…" + (f" ({shown})" if HOTKEYS[self.hotkey][1] else ""))
             except tk.TclError:
                 pass
         self.menu.tk_popup(e.x_root, e.y_root)
@@ -6645,6 +6658,14 @@ class Pet:
         if self.friend_of is None:
             for p in self.others():
                 p.level = level
+
+    def level_line(self):
+        """'Lv.25  ■■■□□  다음 레벨까지 169' for the top of the menu and the settings window."""
+        total = self.code_xp + int(load_settings().get("desk_xp", 0) or 0)
+        lv = level_of(total)
+        lo, hi = xp_for(lv), xp_for(lv + 1)
+        filled = max(0, min(5, round(5 * (total - lo) / (hi - lo))))
+        return f"Lv.{lv}  {'■' * filled}{'□' * (5 - filled)}  다음 레벨까지 {hi - total}"
 
     def level_report(self):
         total = self.code_xp + int(load_settings().get("desk_xp", 0) or 0)

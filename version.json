@@ -1,9 +1,9 @@
 {
- "version": "1.0.51",
- "notes": "우클릭 메뉴를 9줄로 줄였어요. 노는 건 '같이 놀기', 타이머와 방해 금지는 '집중 · 방해 금지'로 묶고, 크기·스킨·AI·알림·업데이트 같은 설정은 새 '뭉치 설정' 창(탭 4개)으로 옮겼어요. '설정'이라고 말해도 열려요.",
+ "version": "1.0.52",
+ "notes": "읽기 편하게 고쳤어요. 말풍선이 글자 수만큼 충분히 떠 있고 긴 말은 줄을 바꿔요. 작은 안내 글씨를 키우고 밝게 했어요. 우클릭 메뉴 맨 위와 설정 창에 레벨이 보여요. 트레이 메뉴에서도 뭉치 설정을 열 수 있어요.",
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "3ccc8727e63f9e6d7fcac58e673f6c359deb96034a348525876461a8f36d11e6",
+  "desktop/desktop_pet.pyw": "95d1bf633525d27e14ebcc1283e58e378382e7b05940aa17bb61af2ebcc973e2",
   "desktop/skins/개구리.json": "2bef2474fe5e533960a59ae15c232dab25b89bdeb617270965c64defa4b0cac8",
   "desktop/skins/개구리.png": "2dbfe808d3e76a64c91ba15fe7962dc74ffb6f286a8d62ed2358c1793ff35bd2",
   "desktop/skins/개구리_angry.png": "b03d91c42bb2748e815f4999fed9149fe3df408d6d6203224a4a0508429554e0",
