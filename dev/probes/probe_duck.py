@@ -36,6 +36,13 @@ def drop2(tag, then):
     def look():
         if getattr(p, "wings", None):
             wings_seen[tag] = True
+            p.draw()
+            fold = g["FLAPPERS"][p.skin_name]["fold"]
+            frame = p.canvas.itemcget(p.canvas.find_all()[0], "image")
+            img = p.root.nametowidget(".") and p.canvas.tk.call(frame, "data")
+            pics = [p.canvas.tk.call(frame, "get", x * 3 + 1, y * 3 + 1) for y in range(10, 15) for x in range(5, 14)]
+            folded = any(tuple(int(v) for v in (c if isinstance(c, tuple) else str(c).split()))[:3] == fold for c in pics)
+            wings_seen[tag + " folded"] = wings_seen.get(tag + " folded", False) or folded
             if OUT and tag == "duck" and not os.path.exists(os.path.join(OUT, "duck-wings.png")):
                 from PIL import ImageGrab
                 p.root.update()
@@ -58,6 +65,7 @@ def done():
     check("the duck comes down much slower", times["duck"] > times["bear"] * 2.5)
     check("the chicken is quicker than the duck, slower than the bear", times["bear"] < times["chicken"] < times["duck"])
     check("both flap their wings", wings_seen.get("duck") and wings_seen.get("chicken"), wings_seen)
+    check("no folded wing left on the body while flapping", not wings_seen.get("duck folded") and not wings_seen.get("chicken folded"), wings_seen)
     check("wings are put away after landing", getattr(p, "wings", None) is None)
     check("they say something about it", any(w in t for t in said for w in ("파닥", "날개")), said[:6])
     check("a soft landing line", any(w in t for t in said for w in ("사뿐", "착지", "바람", "살았다", "후들", "안 날")), said[-6:])
