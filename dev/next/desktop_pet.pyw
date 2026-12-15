@@ -3640,6 +3640,38 @@ class Pet:
     def others(self):
         return [p for p in self.group() if p is not self]
 
+    def next_to(self, o):
+        """Is the other one standing on the same ground as this one?"""
+        return (o.state in ("walk", "rest", "eat") and o.platform == self.platform and abs(o.y - self.y) < 12
+                and getattr(o, "alive", True))
+
+    def room(self, o):
+        return (self.W + o.W) / 2 * 0.75  # how close two may stand: a little overlap of the edges, no more
+
+    def in_the_way(self, dx):
+        """The friend just ahead that one more step of dx would walk into, if any."""
+        cx = self.x + self.W / 2
+        for o in self.others():
+            if self.next_to(o):
+                gap = (o.x + o.W / 2) - cx
+                if gap * dx > 0 and abs(gap) < self.room(o) + abs(dx):
+                    return o
+        return None
+
+    def spread_out(self, l, r):
+        """Pets do not stand on top of each other: two that overlap each take a small step apart."""
+        if self.play is not None or self.sulk is not None or self.visitor is not None or self.trip is not None:
+            return
+        cx = self.x + self.W / 2
+        for o in self.others():
+            if not self.next_to(o) or o.play is not None or o.visitor is not None:
+                continue
+            gap = (o.x + o.W / 2) - cx
+            if abs(gap) < self.room(o) * 0.9:
+                away = -1 if gap > 0 or (gap == 0 and id(self) < id(o)) else 1
+                self.x = max(l, min(r - self.W, self.x + away * (4 if abs(gap) < self.room(o) * 0.4 else 2)))
+                break
+
     def talk_key(self, now):
         """Who this pet is talking with: pets in the same game may talk over each other."""
         if self.skit_until > now:
@@ -7544,6 +7576,12 @@ class Pet:
         if abs(d) > reach:
             self.dir = 1 if d > 0 else -1
             speed = {"frisbee": 6.5, "balloon": 4.5}.get(item.kind, 5.0 if item.kind in BALLS else 3.6 * self.trait("greedy", 1))
+            o = self.in_the_way(self.dir * speed) if item.kind not in ("frisbee", "balloon") else None
+            if o is not None and (o.goal is item or o.state == "eat") and abs(ix - (o.x + o.W / 2)) < abs(d):  # a friend got there first: wait beside it
+                if getattr(self, "waiting", None) is None or self.waiting[0] is not item:
+                    self.waiting = (item, now)
+                if now - self.waiting[1] < 3:  # not forever: after a while squeeze in anyway
+                    return
             self.x = max(l, min(r - self.W, self.x + self.dir * speed))
             if self.tick % 5 == 0:
                 self.step += 1
@@ -9166,6 +9204,8 @@ class Pet:
                 self.run_dress(now, l, r)
             elif self.goal:
                 self.seek_goal(now, l, r, b)
+                if self.state == "walk" and self.goal is not None:
+                    self.spread_out(l, r)
             elif self.sulk is not None:
                 self.run_sulk(now, l, r)
             elif self.play is not None:
@@ -9206,10 +9246,15 @@ class Pet:
                             self.antic()
                     elif random.random() < 0.004:
                         self.dir = -self.dir
-                    self.x += self.dir * pace
+                    if self.in_the_way(self.dir * pace) is None:
+                        self.x += self.dir * pace
+                    elif random.random() < 0.05:
+                        self.dir = -self.dir  # someone is there: turn around
                     if self.tick % 6 == 0:
                         self.step += 1
                     self.walk_edges(l, r)
+                if self.state == "walk":
+                    self.spread_out(l, r)
         elif self.state == "climb":
             self.y -= 2.5
             if self.tick % 5 == 0:
