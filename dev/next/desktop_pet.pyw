@@ -419,8 +419,10 @@ PERSONA = {
 # Birds flap on the way down: wings out at both sides. The duck floats down at its ease; the chicken flaps hard,
 # puffing, and still comes down faster. gravity: share of the usual pull · cap: fastest fall (px a frame) ·
 # beat: frames a wing beat lasts · colours of the wing: outline, body, light
-FLAPPERS = {"오리.png": {"gravity": 0.3, "cap": 6.0, "soft": 3.0, "beat": 5, "colours": ("#4A350E", "#FFCC4B", "#FFE68A")},
-            "닭.png": {"gravity": 0.55, "cap": 10.0, "soft": 7.0, "beat": 2, "colours": ("#4A3036", "#FAF6F0", "#FFFFFF")}}
+FLAPPERS = {"오리.png": {"gravity": 0.3, "cap": 6.0, "soft": 3.0, "beat": 5, "colours": ("#4A350E", "#FFCC4B", "#FFE68A"),
+                         "fold": (211, 166, 53)},
+            "닭.png": {"gravity": 0.55, "cap": 10.0, "soft": 7.0, "beat": 2, "colours": ("#4A3036", "#FAF6F0", "#FFFFFF"),
+                       "fold": (217, 204, 196)}}
 WING_UP = ["...AA", "..ABB", ".ABDB", "ABCCB", "ABCBA", ".AA.."]
 WING_DOWN = [".AA..", "ABCBA", "ABCCB", ".ABDB", "..ABB", "...AA"]
 
@@ -7101,6 +7103,26 @@ class Pet:
         wings[0][0].geometry(f"{5 * z}x{10 * z}+{int(self.x - 4 * z)}+{top}")
         wings[1][0].geometry(f"{5 * z}x{10 * z}+{int(self.x + self.W - z)}+{top}")
 
+    def wingless(self, frame, bird):
+        """The same picture with the folded wing on the body painted over in body colour (kept for next time)."""
+        cache = getattr(self, "wingless_cache", None)
+        if cache is None:
+            cache = self.wingless_cache = {}
+        if id(frame) in cache:
+            return cache[id(frame)][1]
+        z = self.skin["zoom"]
+        pic = tk.PhotoImage(width=frame.width(), height=frame.height())
+        pic.tk.call(pic, "copy", frame)
+        body = bird["colours"][1]
+        for y in range(10, 15):  # where the wing sits, facing either way
+            for x in range(5, 14):
+                if x * z < frame.width() and y * z < frame.height():
+                    c = frame.get(x * z + z // 2, y * z + z // 2)
+                    if tuple(int(v) for v in (c if isinstance(c, tuple) else str(c).split()))[:3] == bird["fold"]:
+                        pic.put(body, to=(x * z, y * z, (x + 1) * z, (y + 1) * z))
+        cache[id(frame)] = (frame, pic)  # hold the frame too, so its id is not reused
+        return pic
+
     def fold_wings(self):
         wings = getattr(self, "wings", None)
         self.wings = None
@@ -9280,6 +9302,8 @@ class Pet:
             if posing:
                 frames, fi = self.skin["poses"][look]["left" if flip else "right"], 0
             frame = frames[fi]
+            if getattr(self, "wings", None) and self.skin_name in FLAPPERS:
+                frame = self.wingless(frame, FLAPPERS[self.skin_name])  # the wings are out: none folded on the body
             chewing = look == "eat" and pic is not None  # its own pictures, not walking steps: nothing to follow
             lift = [] if acting or posing or chewing else (self.skin.get("lift") or [])
             lift = lift[fi] * self.skin["zoom"] if fi < len(lift) else 0
