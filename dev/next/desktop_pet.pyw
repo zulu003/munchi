@@ -442,6 +442,7 @@ LINES = {
            "eat": ["오물오물… 맛있다", "당근은 아니지만 좋아!"], "catch": ["잡았어! 나 잘했지?"],
            "balloon": ["높아… 그래도 손 꼭 잡을게", "무, 무섭지만 신나!"], "pop": ["히익?! 깜짝이야 ㅠㅠ"]},
     "오리": {"held": ["꽥! 하늘이다~", "높이높이 신난다!"], "thrown": ["꽥꽥~ 날아간다~!"],
+           "flap": ["파닥파닥~ 사뿐히 내려갈게!", "꽥! 날개 펴기~", "파닥파닥… 천천히~"],
            "dizzy": ["꽥… 그래도 재밌었어!", "빙글빙글~ 한 번 더?"], "cross": ["꽥! 이제 그만~ 어지러워!"],
            "eat": ["꽥! 맛있다~!", "세상에서 제일 맛있어!"], "kick": ["꽥! 슛~!"], "catch": ["꽥꽥! 잡았다~!"],
            "balloon": ["꽥! 진짜 날고 있어~!"], "pop": ["꽥?! 깜짝이야~ 헤헤"]},
@@ -8955,7 +8956,14 @@ class Pet:
                 self.set_local("meh", 2.5, "헥헥… 너무 빨라요, 못 따라가겠어요")
         elif self.state == "fall":
             prev_foot = self.y + self.FOOT
-            self.vy = min(self.vy + GRAVITY, 40)
+            if self.skin_name == "오리.png" and self.dress is None:  # a duck flaps its wings: down slowly
+                self.vy = min(self.vy + GRAVITY * 0.3, 6.0) if self.vy > -2 else self.vy + GRAVITY
+                self.vx *= 0.97
+                if self.vy > 2 and not getattr(self, "flapping", False) and floor - self.y > 160:
+                    self.flapping = True
+                    self.say(self.line("flap", ["파닥파닥~"]), 1.5)
+            else:
+                self.vy = min(self.vy + GRAVITY, 40)
             self.x += self.vx
             self.y += self.vy
             if self.x < l:
@@ -9077,6 +9085,7 @@ class Pet:
             self.bubble_at = None
 
     def land(self, hwnd):
+        self.flapping = False
         cross = self.local_mood == "angry" and time.time() < self.local_until
         name = self.skin_name[:-4] if self.skin_name else ""
         if name == "토끼" and self.vy > 7:  # boing, boing, boing
