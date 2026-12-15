@@ -33,7 +33,8 @@ shots = []
 def steps():
     top = labels(p.menu)
     print("   menu:", top)
-    lines = [x for x in top if x != "-"]
+    lines = [x for x in top if x != "-" and not x.startswith("Lv.")]
+    check("level on the first line", top[0].startswith("Lv.") and ("■" in top[0] or "□" in top[0]), top[0])
     check("short menu: 9 lines", len(lines) == 9, len(lines))
     want = ["말 걸기", "간식 주기", "공 던져 주기", "옷장", "같이 놀기", "집중 · 방해 금지", "친구 · 이웃 뭉치", "뭉치 설정…", "뭉치 보내기 (종료)"]
     check("the nine lines", all(any(x.startswith(w) for x in lines) for w in want))
@@ -43,6 +44,9 @@ def steps():
     check("timer menu has do-not-disturb and hiding", any(x.startswith("방해 금지") for x in timer) and any(x.startswith("30분 숨기") for x in timer))
     p.fill_friend_menu(); fr = labels(p.friend_menu)
     check("friends menu ends with the neighbours", fr[-1].startswith("이웃 뭉치"), fr[-3:])
+    check("no easter-egg word on the menu", not any("이스터에그" in x for x in fr))
+    check("tray has the settings", ("뭉치 설정", "settings") in p.tray_commands(False))
+    check("a long bubble stays long enough", g["read_time"]("가" * 60) > 4 and g["read_time"]("안녕") < 2)
     p.set_dnd(30)
     class E: x_root, y_root = -5000, -5000
     p.menu.tk_popup = lambda x, y: None
@@ -55,9 +59,11 @@ def steps():
     p.open_settings()
     win = p.settings_win
     check("settings window opens", win is not None and win.winfo_exists())
-    tabs = [w for w in win.winfo_children()[1].winfo_children()]
+    tabrow = next(w for w in win.winfo_children() if w.winfo_class() == "Frame" and [c.cget("text") for c in w.winfo_children()][:1] == ["일반"])
+    tabs = tabrow.winfo_children()
+    check("level shown in the window", any(w.winfo_class() == "Label" and w.cget("text").startswith("Lv.") for w in win.winfo_children()))
     check("four tabs", [t.cget("text") for t in tabs] == ["일반", "알림", "장난", "업데이트"], [t.cget("text") for t in tabs])
-    body = win.winfo_children()[2]
+    body = win.winfo_children()[win.winfo_children().index(tabrow) + 1]
     def texts(w):
         out = []
         for c in w.winfo_children():

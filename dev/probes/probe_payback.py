@@ -66,7 +66,7 @@ def steps():
     tr = p.trip; p.trip = None; n = len(says)
     p.lan_report(tr)
     first = says[n][1] if len(says) > n else ""
-    check("back home it complains, sadly", says[n][0] == "cry" and "던져" in first, says[n:])
+    check("back home it complains, sadly", says[n][0] == "cry" and any(w in first for w in ("던져", "날아갔", "잡혀서")), says[n:])
     check("and wants comforting", p.comfort_until > time.time())
     print("   says:", first)
 def later():
