@@ -8891,11 +8891,25 @@ class Pet:
     # ----- physics -----
 
     def refresh_platforms(self):
-        plats = []
+        """Window tops to stand on: only the part of the top edge you can see. Windows come front first, so a
+        window behind a full-screen or maximized one (or behind any other window) is not walked on."""
+        plats, above = [], []
         for hwnd in app_windows():
             rect = window_rect(hwnd)
-            if rect and not user32.IsZoomed(hwnd):
-                plats.append((hwnd, rect))
+            if not rect:
+                continue
+            if not user32.IsZoomed(hwnd):
+                wl, wt_, wr, wb = rect
+                free = [(wl, wr)]
+                for al, at, ar, ab in above:
+                    if at < wt_ <= ab:  # this window in front hides part of the top edge
+                        free = [piece for fl, fr in free
+                                for piece in ((fl, min(fr, al)), (max(fl, ar), fr)) if piece[1] - piece[0] > 0]
+                if free:
+                    fl, fr = max(free, key=lambda f: f[1] - f[0])
+                    if fr - fl >= max(80, self.W):
+                        plats.append((hwnd, (fl, wt_, fr, wb)))
+            above.append(rect)
         self.platforms = plats
 
     def loop(self):
@@ -9205,6 +9219,14 @@ class Pet:
             self.say("어? 바닥이 사라졌어!", 1.5)
             return
         wl, wt_, wr, wb = rect
+        seen = dict(self.platforms)
+        if self.platform not in seen and self.tick % 17 == 1:  # something came in front of it (a full-screen app)
+            self.platform, self.state, self.vy = None, "fall", 0
+            self.say(random.choice(["앗, 창문이 가려졌어!", "어? 앞이 깜깜해졌어"]), 1.5)
+            return
+        if self.platform in seen:  # stand only on the part you can see
+            fl, _, fr, _ = seen[self.platform]
+            wl, wr = max(wl, fl), min(wr, fr)
         self.y = wt_ - self.FOOT  # ride the window when it moves
         cx = self.x + self.W / 2
         if cx < wl or cx > wr:  # walked off the edge
