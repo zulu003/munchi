@@ -43,11 +43,11 @@ def drop2(tag, then):
             pics = [p.canvas.tk.call(frame, "get", x * 3 + 1, y * 3 + 1) for y in range(10, 15) for x in range(5, 14)]
             folded = any(tuple(int(v) for v in (c if isinstance(c, tuple) else str(c).split()))[:3] == fold for c in pics)
             wings_seen[tag + " folded"] = wings_seen.get(tag + " folded", False) or folded
-            if OUT and tag == "duck" and not os.path.exists(os.path.join(OUT, "duck-wings.png")):
+            if OUT and not os.path.exists(os.path.join(OUT, tag + "-wings.png")):
                 from PIL import ImageGrab
                 p.root.update()
-                l = int(p.x - 30); t = int(p.y); r = int(p.x + p.W + 30); b = int(p.y + p.H + 10)
-                ImageGrab.grab(bbox=(l, t, r, b), all_screens=True).save(os.path.join(OUT, "duck-wings.png"))
+                l = int(p.x - 30); t = int(p.y); r = int(p.x + p.W + 30); b = int(p.y + p.H + 10); p.draw(); p.root.update()
+                ImageGrab.grab(bbox=(l, t, r, b), all_screens=True).save(os.path.join(OUT, tag + "-wings.png"))
         if p.state == "fall":
             p.root.after(200, look)
     p.root.after(600, look)
