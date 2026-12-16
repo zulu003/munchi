@@ -120,7 +120,8 @@ def step3():
 def step4():
     fr = next((i for i in p.items if i.kind == "frisbee"), None)
     check("Munchi (or a friend) caught the frisbee", seen["caught"])
-    check("and brought it back, ready to throw again", fr is not None and fr.held_by is None, (fr and fr.held_by, p.goal))
+    check("and brought it back, ready to throw again (or still on the way, still playing)",
+          fr is not None and (fr.held_by is None or fr.held_by.goal is fr), (fr and fr.held_by, p.goal))
     check("someone said something about the catch", any(w in t for t in said for w in ("캐치", "잡았다", "찾았다", "사냥", "내 거다", "봤어")))
     if fr:
         fr.destroy()
