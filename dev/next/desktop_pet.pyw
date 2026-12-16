@@ -1279,6 +1279,39 @@ def outfit_images(skin, key):
     return cache[key]
 
 
+def fitted_outfit(skin, key, fi):
+    """Clothes drawn for this friend's own body, frame by frame (skins/<friend>_옷_<outfit>.png, made by
+    dev/v2/make_wear_fit.py: a column per walking frame, the head layer on top and the body layer below, each
+    OUTFIT_PAD dots bigger all round than the friend). [head, body] each (facing right, facing left), for the
+    walking frame fi; None when this friend has none for the outfit and wears the shared clothes."""
+    cache = skin.setdefault("fitted", {})
+    if (key, fi) not in cache:
+        sheet = cache.get(key)
+        if sheet is None:
+            path = os.path.join(SKIN_DIR, f"{skin['look'].partition('@')[0]}_옷_{key}.png")
+            try:
+                sheet = tk.PhotoImage(file=path)
+            except (tk.TclError, OSError):
+                sheet = False
+            cache[key] = sheet
+        if not sheet:
+            cache[(key, fi)] = None
+        else:
+            z = skin["zoom"]
+            cw, ch = skin["w"] // z + 2 * OUTFIT_PAD, sheet.height() // 2
+            f = fi % max(1, sheet.width() // cw)
+            layers = []
+            for layer in (0, 1):
+                box = (f * cw, layer * ch, f * cw + cw, layer * ch + ch)
+                right, mirrored, left = tk.PhotoImage(), tk.PhotoImage(), tk.PhotoImage()
+                right.tk.call(right, "copy", sheet, "-from", *box, "-zoom", z, z)
+                mirrored.tk.call(mirrored, "copy", sheet, "-from", *box, "-subsample", -1, 1)
+                left.tk.call(left, "copy", mirrored, "-zoom", z, z)
+                layers.append((right, left))
+            cache[(key, fi)] = layers
+    return cache[(key, fi)]
+
+
 HOUSE_COLORS = {'a': '#FFFFFF', 'o': '#4A2A17', 'R': '#E0605A', 'r': '#B8433F', 'S': '#F58C80', 'q': '#7E2A27', 'w': '#F7E6BE', 'v': '#E3C893', 'x': '#FFF6DE', 'd': '#A8683A', 'e': '#7A4524', 'f': '#C98850', 'k': '#F4C542', 'n': '#2C1C12', 'g': '#FFB85C', 'b': '#9FB8F0', 'c': '#6F8AD0', 'h': '#DCE7FF', 'y': '#FFE27A', 'Y': '#F2B53A', 'm': '#8A5A3A', 'M': '#6A4028', 's': '#DDE3EE', 'z': '#7F8FB8', 'G': '#7CC46A', 'j': '#4E9443'}
 HOUSE_ART = {
     'closed': [
@@ -9794,9 +9827,12 @@ class Pet:
             if self.outfit and not posing and not (acting and look in self.skin.get("bare", ())):
                 # curled up or rolling: the clothes would float where the head was
                 z = self.skin["zoom"]
-                for layer, pair in enumerate(outfit_images(self.skin, self.outfit)):
+                # clothes drawn for this friend frame by frame follow its body themselves; else the shared ones
+                fitted = fitted_outfit(self.skin, self.outfit, 0 if (acting or posing or chewing) else fi)
+                for layer, pair in enumerate(fitted or outfit_images(self.skin, self.outfit)):
                     if pair and (layer or not hat or hat[0] not in ("party", "umbrella")):
-                        self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z - (shift if layer else lift),
+                        self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z
+                                                 - (0 if fitted else (shift if layer else lift)),
                                                  anchor="nw",
                                                  image=pair[1 if flip else 0])
             for x, y, w, h, color in marks:
