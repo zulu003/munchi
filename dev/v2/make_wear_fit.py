@@ -56,7 +56,7 @@ class Frame:
         xs = [x for x in range(self.w) if self.solid(x, y)]
         return (min(xs), max(xs)) if xs else (0, 0)
 
-def frog_scarf(f, o="#1F4D3A", b="#3FA36B", w="#F2ECE4"):
+def frog_scarf(f, o="#1F4D3A", b="#3FA36B", w="#F2ECE4", knot=None):
     """one soft band just under the cheeks, inside the body's edge, a little knot hanging at the front"""
     y = f.eye + 2
     a, z = f.row(y)
@@ -64,7 +64,7 @@ def frog_scarf(f, o="#1F4D3A", b="#3FA36B", w="#F2ECE4"):
     for x in range(a + 1, z):
         px[(x, y)] = w if x % 3 == 0 else b
         px[(x, y + 1)] = o
-    px.update(art(["obbo", "owbo", ".oo."], a + 3, y + 1, {"o": o, "b": b, "w": w}))
+    px.update(art(["obbo", "owbo", ".oo."], a + 3 if knot is None else knot(a, z), y + 1, {"o": o, "b": b, "w": w}))
     return px
 def frog_band(f, trim, base, shade, clasp=("#F4C542", "#D39A2A"), dots=None):
     """a collar: a trimmed edge under the cheeks and a band below it, a clasp at the front"""
@@ -95,7 +95,35 @@ def frog_bow(pal):
         nx = 17 + round(f.cx - sit.cx)
         return art(["oo.oo", "obkho", "oo.oo"], nx - 2, f.eye + 3, pal)
     return item
+def devil_scarf(o, b, w):
+    """the devil's: round the top one's last two rows (on its edge, so it goes up with it), the knot at the
+    front, where it walks"""
+    return lambda f: frog_scarf(f, o, b, w, knot=lambda a, z: z - 5)
+def devil_band(trim, base, shade, clasp=("#F4C542", "#D39A2A"), dots=None):
+    """a collar on the devil: a trim row and a band row, both inside its body's edge (nothing sticks out past it
+    or into the trident), the clasp at the front"""
+    def band(f):
+        y = f.eye + 2
+        a, z = f.row(y + 1)
+        px = {(x, y): trim[(x - a) % len(trim)] for x in range(a + 1, z)}
+        px.update({(x, y + 1): (base if (x - a) % 5 else shade) for x in range(a + 1, z)})
+        if dots:
+            for x in range(a + 3, z - 1, 4):
+                px[(x, y + 1)] = dots
+        px[(z - 4, y + 1)], px[(z - 5, y + 1)] = clasp
+        return px
+    return band
+NOTHING = ("none", None)
 FITS = {  # friend: {shared item to replace: its own}
+    # the devil: the shared neckwear sat a dot off its body, and the bows floated: bands drawn on its own edge,
+    # and no bows
+    "데빌": {"wear_scarf": ("fn", devil_scarf("#1F4D3A", "#3FA36B", "#F2ECE4")),
+             "wear_redscarf": ("fn", devil_scarf("#5E1414", "#2E8B57", "#FFFFFF")),
+             "wear_kerchief": ("fn", devil_scarf("#4A2A17", "#F2ECE4", "#FFFFFF")),
+             "wear_collar": ("fn", devil_band(["#FFFFFF", "#FFFFFF", "#2B1D1D"], "#7B4FC9", "#5A35A0")),
+             "wear_starcape": ("fn", devil_band(["#F4C542", "#D39A2A"], "#3B3F8F", "#2A2D6A", ("#FFF2B0", "#F4C542"), dots="#FFF2B0")),
+             "wear_raincoat": ("fn", devil_band(["#8A6A12"], "#F4C542", "#D9A520", ("#FFFFFF", "#FFFFFF"))),
+             "wear_bowtie": NOTHING, "wear_orangebow": NOTHING},
     "개구리": {"wear_beanie": ("art", FROG_BEANIE), "wear_crown": ("art", FROG_CROWN),
              "wear_scarf": ("fn", frog_scarf), "wear_collar": ("fn", frog_ermine),
              # the shared neckwear is thick and covers the frog's face: thin bands under its cheeks instead
@@ -122,6 +150,8 @@ def layer_px(f, spec, sit, key, layer):
     own = FITS.get(FRIEND, {})
     for item in pet["OUTFITS"][key][layer]:
         fit = own.get(item.__name__)
+        if fit and fit[0] == "none":
+            continue
         if fit and fit[0] == "art":
             x0, y0, rows, pal = fit[1]
             px.update({(x + round(f.cx - sit.cx), y + f.top - sit.top): c for (x, y), c in art(rows, x0, y0, pal).items()})
