@@ -176,3 +176,39 @@ SMALL = ["." * 25] * 12 + [
     "...ABBBBBBBBBBBBBBBBA....",
     "....AAAAAAAAAAAAAAAA.....",
 ]
+
+# small, turned three-quarters to the right like the bunny and the bear (2026-12-16, "너무 2D"): the far eye bump
+# smaller and further back, the near eye close to the front, the back and back leg out behind, shade on the far side
+TURNED = ["." * 25] * 12 + [
+    "..........AAA...AAAA.....",
+    ".........ABBBA.ABBBBA....",
+    "....AAAAABCDDBABCDDDBA...",
+    "...ABBBBBDDGGDBDDDGGDBA..",
+    "..ABCCDDDDDGWDDDDDGWDDBA.",
+    "..ABCDDDDPPDDDDBDDBDPPBA.",
+    ".ABEDDDDDDDDDDDDBBDDDDBA.",
+    ".ABEDDDDDDDDDDHHHHHHDDBA.",
+    ".ABEEDDDDDDDDHHHHHHHHDBA.",
+    ".ABEEBDDDDDDDDHHHHHHDDBA.",
+    ".ABEEEBDDDDDDDDDDBEEDBA..",
+    "..ABBBBBBBBBBBBBBBBBBA...",
+    "...AAAAAAAAAAAAAAAAAA....",
+]
+
+# turned, but shorter in the back and a little taller: compact again
+TURNED2 = ["." * 25] * 11 + [
+    "..........AAA...AAAA.....",
+    ".........ABBBA.ABBBBA....",
+    "......AAABCDDBABCDDDBA...",
+    ".....ABBBDDGGDBDDDGGDBA..",
+    "....ABCDDDDGWDDDDDGWDDBA.",
+    "....ABCDDPPDDDDBDDBDPPBA.",
+    "...ABEDDDDDDDDDDBBDDDDBA.",
+    "...ABEDDDDDDDDHHHHHHDDBA.",
+    "...ABEEDDDDDDHHHHHHHHDBA.",
+    "..ABEEEDDDDDDHHHHHHHHDBA.",
+    "..ABEEBDDDDDDDHHHHHHDDBA.",
+    "..ABEEEBDDDDDDDDDBEEDBA..",
+    "...ABBBBBBBBBBBBBBBBBA...",
+    "....AAAAAAAAAAAAAAAAA....",
+]
