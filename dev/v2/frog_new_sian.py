@@ -111,16 +111,17 @@ HAND = [
     ".....ABDDPPDDDDDDDDDPPBA.",
     ".....ABDDDDDDBDDDDDBDDBA.",
     ".....ABEDDDDDDBBBBBDDDBA.",
-    "....ABEDDDDHHHHHHDDDDDBA.",
-    "...ABEDDDHHHHHHHHDDDDDBA.",
-    "...ABEEDDHHHHHHHHDDDDDBA.",
-    "..ABEEEDDHHHHHHHHDDDDEBA.",
-    "..ABEEBDDDHHHHHHDDDBEEBA.",
-    "..ABEEEBDDDDDDDDDDBEEEBA.",
-    "...ABEEEEBBBBBBBBEEEEBA..",
-    "....ABBBBAAAAAAAABBBBA...",
-    ".....AAAA........AAAA....",
+    "....ABEDDDDDDDHHHHHHDDBA.",
+    "...ABEDDDDDDHHHHHHHHDDBA.",
+    "...ABEEDDDDDHHHHHHHHDDBA.",
+    "..ABEEEDDDDDHHHHHHHHDDBA.",
+    "..ABEEBDDDDDDHHHHHHDDDBA.",
+    "..ABEEEBDDDDDDDDDDDDDEBA.",
+    "...ABEEEEBBBBBBBBBEEEEBA.",
+    "....ABBBBAAAAAAAAABBBBA..",
+    ".....AAAA.........AAAA...",
 ]
+HAND_V1 = None  # (the first hand try had the belly and legs to the left: face right, body left)
 def hand_frog(grid=HAND):
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); px = img.load()
     for y, row in enumerate(grid):
