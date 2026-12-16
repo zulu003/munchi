@@ -137,4 +137,4 @@ if __name__ == "__main__":
     import importlib.util
     spec = importlib.util.spec_from_file_location("bear_sleep_sian", os.path.join(HERE, "bear_sleep_sian.py"))
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-    m.belly().save(os.path.join(OUT, "곰돌이_sleep.png"))
+    m.belly_dots().save(os.path.join(OUT, "곰돌이_sleep.png"))  # the hand touched-up one

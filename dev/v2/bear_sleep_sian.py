@@ -78,3 +78,42 @@ if __name__ == "__main__":
     for i, (t, p) in enumerate(pics):
         sheet.alpha_composite(p.resize((S, S), Image.NEAREST), (20 + i * (S + 20), 40)); d.text((24 + i * (S + 20), 10), t, fill=(110, 70, 40), font=f)
     sheet.save(out)
+
+# the belly sleep, touched up by hand (2026-12-16): round ears standing apart, head drawn in front of the body,
+# two front paws under the chin with cream toes, shade along the bottom, a white edge all round
+BELLY = [
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    "............AAA....AAA...",
+    "...........ABBBA..ABBBA..",
+    "..........ABIIDBBBBDIIBA.",
+    ".....AAAAAABCCDDDDDDDDBA.",
+    "....ABBBBBBDDDDDDDDDDDDBA",
+    "...ABCCDDDBDDDDDDDDDDDDBA",
+    "..ABCDDDDDBDGGGDDDDGGGDBA",
+    ".ABDDDDDDDBDPDDHNNHDDPDBA",
+    ".ABDDDDDDDBDDDDHHHHDDDDBA",
+    ".ABDDDDDDDDDDDDDDDDDDDDBA",
+    ".ABDDDDDDDDBBDDBBBBDDBBBA",
+    "..ABEEEEEEEEBHHBEEBHHBBA.",
+    "...ABBBBBBBBBBBBBBBBBBBA.",
+    "....AAAAAAAAAAAAAAAAAAA..",
+    ".........................",
+]
+def belly_dots():
+    pal = dict(COL); pal.update({"A": (255, 255, 255), "G": (0, 0, 0)})
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); px = img.load()
+    for y, row in enumerate(BELLY):
+        assert len(row) == N, (y, len(row))
+        for x, ch in enumerate(row):
+            if ch in pal:
+                px[x, y] = pal[ch] + (255,)
+    return img
