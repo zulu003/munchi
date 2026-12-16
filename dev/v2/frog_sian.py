@@ -19,14 +19,17 @@ def put(img, x, y, rows, pal):
         for i, ch in enumerate(row):
             if ch in pal and 0 <= x + i < img.width and 0 <= y + j < img.height:
                 img.putpixel((x + i, y + j), pal[ch])
-MOUTH = {0: None,  # shut: the picture's own little mouth
-         1: ["GG", "TG"],                       # just open
-         2: [".GGG", "GTTG", "GTTG", ".GG."],     # wide open
-         3: ["GGG", "GTG"]}                       # chewing, "om nom"
+R = (110, 30, 50, 255)  # inside the mouth
+# A frog's mouth is wide: a grin from cheek to cheek that opens downward
+MOUTH = {0: None,
+         1: [".GGGGGG.", "..GRRG.."],                          # just open
+         2: [".GGGGGG.", "GRRRRRRG", "GRTTTTRG", ".GGGGGG."],  # wide open, tongue inside
+         3: [".GGGGGG."],                                      # shut, a happy grin (chewing beat)
+         4: ["..GGGG..", ".GRRRRG.", "..GGGG.."]}              # round, "개굴"
 def mouth(img, size):
     art = MOUTH[size]
     if art:
-        put(img, PADL + 12 + (1 if size in (1, 3) else 0), PADT + 17, art, {"G": G, "T": T})
+        put(img, PADL + 9, PADT + 17, art, {"G": G, "T": T, "R": R})
 FLY_ART = ["ww.ww", ".wkw.", "..k.."]
 FLY_ART2 = [".....", "wwkww", "..k.."]
 def fly(img, x, y, t):
@@ -45,18 +48,18 @@ def tongue(t):
         mouth(img, 2)
         reach = [4, 8, 11, 5][k - 12]
         for i in range(reach):
-            img.putpixel((PADL + 16 + i, PADT + 18), T)
-            img.putpixel((PADL + 16 + i, PADT + 19), T2)
-        img.putpixel((PADL + 16 + reach, PADT + 17), T); img.putpixel((PADL + 16 + reach, PADT + 18), T)
+            img.putpixel((PADL + 16 + i, PADT + 19), T)
+            img.putpixel((PADL + 16 + i, PADT + 20), T2)
+        img.putpixel((PADL + 16 + reach, PADT + 18), T); img.putpixel((PADL + 16 + reach, PADT + 19), T)
         if k < 14:
             fly(img, fx, fy, k)
         elif k == 15:
-            put(img, PADL + 20, PADT + 16, ["w.w", ".k."], {"w": WING, "k": FLY})  # the fly, stuck on the tip
+            put(img, PADL + 20, PADT + 17, ["w.w", ".k."], {"w": WING, "k": FLY})  # the fly, stuck on the tip
     else:  # gulped: eyes shut happily, mouth munching
         for x, y in ((8, 15), (9, 15), (16, 15), (17, 15)):
             img.putpixel((PADL + x, PADT + y), D)
-        if k < 21 and k % 2 == 0:
-            mouth(img, 3)
+        if k < 22:
+            mouth(img, 3 if k % 2 == 0 else 1)
     return img
 # ----- 나. 목 풍선 개굴
 SAC = [None,
@@ -68,11 +71,11 @@ def croak(t):
     img.alpha_composite(base, (PADL, PADT))
     k = t % 16
     size = [0, 1, 2, 3, 3, 3, 2, 1, 0, 1, 2, 3, 3, 2, 1, 0][k]
-    mouth(img, 1 if size == 1 else 3 if size >= 2 else 0)
+    mouth(img, 1 if size == 1 else 4 if size >= 2 else 0)
     if size:
         art = SAC[size]
         w = len(art[0])
-        put(img, PADL + 14 - w // 2, PADT + 18, art, {"F": F, "S": S, "w": A})
+        put(img, PADL + 13 - w // 2 + (w % 2 == 0), PADT + 19, art, {"F": F, "S": S, "w": A})
     return img
 # ----- 다. 쭈그렸다 쭉! 점프
 def squash(pic, rows):
