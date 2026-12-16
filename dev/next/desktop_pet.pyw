@@ -467,6 +467,29 @@ def cat_tail_cells(beat):
 # The penguin's flippers out at its sides, beating (picked 2026-12-16): when happy, petted, or lifted up (twice as fast)
 PENGUIN_FLIPPERS = {"art": (["..AA", ".ABB", "ABCB", "ABCB", "ABB.", ".AA."], [".AA.", "ABBA", "ABCB", "ABCB", ".ABB", "..AA"]),
                     "drop": 3, "colours": ("#11111A", "#546E7A", "#7A96A3")}
+# The frog's tongue act (picked 2026-12-16): the far end of the tongue and the fly, outside the frog's own square.
+# Cells (x, y) in skin dots facing right, for each picture of 개구리_tongue (0.14 s each).
+FROG_PINK, FROG_PINK2, FLY_BODY, FLY_WING = "#F06E8C", "#C84664", "#282832", "#96AFD7"
+def frog_reach_cells(k):
+    cells = {}
+    def fly(x, y, beat):
+        art = ["ww.ww", ".wkw.", "..k.."] if beat % 2 else [".....", "wwkww", "..k.."]
+        for j, row in enumerate(art):
+            for i, ch in enumerate(row):
+                if ch != ".":
+                    cells[(x + i, y + j)] = FLY_WING if ch == "w" else FLY_BODY
+    if k < 12:
+        fly(26 + (k % 4 in (1, 2)), 13 - (k % 3), k)
+    elif k < 16:
+        reach = [4, 8, 11, 5][k - 12]
+        for i in range(reach):
+            cells[(16 + i, 19)] = FROG_PINK
+            cells[(16 + i, 20)] = FROG_PINK2
+        cells[(16 + reach, 18)] = cells[(16 + reach, 19)] = FROG_PINK
+        if k < 14:
+            fly(26, 13, k)
+    return {xy: c for xy, c in cells.items() if xy[0] >= 24}
+
 # a little fish tossed up over the head and gulped: how high it is (skin dots above the head) each beat
 FISH_ART = [".ff.f", "fffgf", ".ff.f"]
 FISH_HIGH = [8, 6, 4, 2, 1, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -5966,6 +5989,7 @@ class Pet:
         self.alive = False
         self.fold_wings()
         self.put_tail_away()
+        self.put_reach_away()
         self.bubble.destroy()
         self.root.destroy()
 
@@ -7348,6 +7372,67 @@ class Pet:
         left = self.x - 4 * z if not flip else self.x + (23 - 2) * z
         w.geometry(f"{cols * z}x{rows * z}+{int(left)}+{int(self.y + top + 7 * z)}")
 
+    def frog_reach(self, flip, top, k):
+        """The tongue's far end and the fly, in a little window just in front of the frog."""
+        z = self.skin["zoom"]
+        cols, rows = 8, 11  # x 24..31, y 11..21 facing right
+        win = getattr(self, "reach_win", None)
+        if win is None:
+            w = tk.Toplevel(self.root)
+            w.overrideredirect(True)
+            w.attributes("-topmost", True)
+            w.attributes("-transparentcolor", KEY)
+            w.configure(bg=KEY)
+            c = tk.Canvas(w, width=cols * z, height=rows * z, bg=KEY, highlightthickness=0)
+            c.pack()
+            win = self.reach_win = (w, c)
+            self.reach_drawn = None
+        w, c = win
+        if self.reach_drawn != (k, flip):
+            self.reach_drawn = (k, flip)
+            c.delete("all")
+            for (x, y), colour in frog_reach_cells(k).items():
+                col = (x - 24) if not flip else (cols - 1 - (x - 24))
+                c.create_rectangle(col * z, (y - 11) * z, (col + 1) * z, (y - 10) * z, fill=colour, width=0)
+        left = self.x + self.skin["w"] if not flip else self.x - cols * z
+        w.geometry(f"{cols * z}x{rows * z}+{int(left)}+{int(self.y + top + 11 * z)}")
+
+    def put_reach_away(self):
+        win = getattr(self, "reach_win", None)
+        self.reach_win = None
+        if win:
+            try:
+                win[0].destroy()
+            except tk.TclError:
+                pass
+
+    def frog_tongue(self):
+        """A fly buzzes up; the frog watches, opens wide, and - thwip - gulp."""
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 80)
+        self.set_local("tongue", 24 * 0.14, random.choice(["어? 날벌레다…", "윙윙 소리가…", "저기 뭐가 날아다녀"]))
+        self.root.after(2200, lambda: getattr(self, "alive", True) and self.say(random.choice(["냠!", "낼름! 꿀꺽~", "잡았다! 냠냠"]), 1.6))
+
+    def frog_croak(self):
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 60)
+        self.set_local("croak", 3.2, random.choice(["개굴~ 개굴~", "개굴개굴!", "개구울~"]))
+
+    def frog_leap(self):
+        """Squash down low, then spring up, stretched long."""
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 30)
+        self.set_local("crouch", 0.5)
+        def go():
+            if self.state not in ("walk", "rest") or self.local_mood != "crouch":
+                return
+            self.state, self.platform = "fall", None
+            self.vy, self.vx = -14, self.dir * 4
+            self.act_t0 = time.time()
+            self.set_local("stretch", 3)
+            self.say(random.choice(["개굴!", "폴짝~!", "개굴개굴!"]), 1.2)
+        self.root.after(450, go)
+
     def put_tail_away(self):
         win = getattr(self, "tail_win", None)
         self.tail_win = None
@@ -8402,9 +8487,18 @@ class Pet:
                 if jab:
                     self.root.after(1100, lambda: self.set_local("mischief", 1.4))
         elif kind == "leap":
-            self.state, self.platform = "fall", None
-            self.vy, self.vx = -14, self.dir * 4
-            self.say(random.choice(["개굴!", "폴짝~!", "개굴개굴!"]), 1.2)
+            frog = self.skin_name == "개구리.png" and self.skin and "tongue" in self.skin.get("acts", ())
+            roll = random.random()
+            if frog and roll < 0.35:
+                self.frog_tongue()
+            elif frog and roll < 0.65:
+                self.frog_croak()
+            elif frog:
+                self.frog_leap()
+            else:
+                self.state, self.platform = "fall", None
+                self.vy, self.vx = -14, self.dir * 4
+                self.say(random.choice(["개굴!", "폴짝~!", "개굴개굴!"]), 1.2)
         elif kind == "waddle":
             self.pause = 0
             self.bob = (now + 3.5, 5, -z)
@@ -9488,6 +9582,10 @@ class Pet:
             else:
                 self.bob = (time.time() + 0.35, 4, SKIN_ZOOM)
                 self.set_local("happy", 2, self.line("softland", ["사뿐~"]))
+        if self.local_mood == "stretch" and self.skin_name == "개구리.png":  # its own jump: squash on landing, no bounce
+            self.vy = min(self.vy, 8)
+            self.act_t0 = time.time()
+            self.set_local("land", 0.3)
         cross = self.local_mood == "angry" and time.time() < self.local_until
         name = self.skin_name[:-4] if self.skin_name else ""
         if name == "토끼" and self.vy > 7:  # boing, boing, boing
@@ -9646,6 +9744,10 @@ class Pet:
                 self.swish_tail(flip, SKIN_TOP + bounce, (self.tick // 10) % 4)
             elif getattr(self, "tail_win", None):
                 self.put_tail_away()
+            if acting and look == "tongue" and self.skin_name == "개구리.png":
+                self.frog_reach(flip, SKIN_TOP + bounce, fi)
+            elif getattr(self, "reach_win", None):
+                self.put_reach_away()
             steam = (self.tick // 4) % 3 if straining else None
             fish_t = time.time() - getattr(self, "fish_t0", -99)
             fish = int(fish_t / 0.11) if 0 <= fish_t < 0.11 * len(FISH_HIGH) and self.state in ("walk", "rest") else None
