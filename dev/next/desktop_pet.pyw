@@ -448,6 +448,31 @@ CAT_TAIL_OFF = ([(x, 15) for x in range(0, 5)] + [(x, y) for y in (16, 17) for x
 CAT_TAIL_EDGE = [(2, 18, "#FFFFFF"), (3, 18, "#2E3040")]
 
 
+# the devil's spade tail (behind the one below, left of the frame facing right; x, y of the top-left dot) and the
+# little bat wings of the one on top (up while it hops), "O" its dark edge, "e" red
+DEVIL_TAILS = [(-4, 11, ["..O..", ".OeO.", "OeeeO", ".OOO.", "..O..", "..O..", "...O.", "....O"]),
+               (-4, 11, ["......", "......", ".O....", "OeO...", "OeeOO.", "OeO..O", ".O....", "......"]),
+               (-3, 11, ["...O.", "..OeO", ".OeeeO", "..OOO.", "...O..", "...O..", "....O.", "....O."])]
+DEVIL_WINGS = {True: (["O....", "OOO..", "OeeOO", ".OeeO", "..O.O"], ["....O", "..OOO", "OOeeO", "OeeO.", "O.O.."]),
+               False: ([".....", "...OO", ".OOeO", "OeeeO", "O.O.O"], [".....", "OO...", "OeOO.", "OeeeO", "O.O.O"])}
+DEVIL_INK = {"O": "#331010", "e": "#E82727"}
+
+
+def devil_tail_cells(beat, lift):
+    """{(x, y): colour} of the tail (swishing: beat 0-3) and both wings, the top one lifted by `lift` dots"""
+    cells = {}
+    x0, y0, art = DEVIL_TAILS[(0, 1, 0, 2)[beat % 4]]
+    rows = [(x0, y0, art)]
+    left, right = DEVIL_WINGS[lift >= 1]
+    rows += [(-3, 5 - lift, left), (14, 5 - lift, right)]
+    for x0, y0, art in rows:
+        for j, r in enumerate(art):
+            for i, ch in enumerate(r):
+                if ch in DEVIL_INK:
+                    cells[(x0 + i, y0 + j)] = DEVIL_INK[ch]
+    return cells
+
+
 def cat_tail_cells(beat):
     """{(x, y): colour} of one beat of the tail, facing right, only what shows left of the body."""
     path = CAT_TAIL[beat]
@@ -1765,12 +1790,12 @@ def extras(mood, level, tick):
 
 # ---------- skins ----------
 
-def load_skin(path, zoom=None):
-    """Frames of a sprite sheet, zoomed, facing right and mirrored."""
+def load_skin(path, zoom=None, fw=None):
+    """Frames of a sprite sheet, zoomed, facing right and mirrored. fw: the frames' width, when not square."""
     zoom = zoom or SKIN_ZOOM
     sheet = tk.PhotoImage(file=path)
     fh = sheet.height()
-    fw = fh if sheet.width() % fh == 0 else sheet.width()  # one wide frame if not square
+    fw = fw or (fh if sheet.width() % fh == 0 else sheet.width())  # one wide frame if not square
     right, left = [], []
     for i in range(max(1, sheet.width() // fw)):
         frame = tk.PhotoImage()
@@ -3157,6 +3182,21 @@ def load_skin_set(name):
         if os.path.exists(path):
             skin["moods"][act] = load_skin(path, zoom)
             skin["acts"].append(act)
+    # walking pictures of another look, chosen now and then (the devil glancing back, sneaking): name_alt.png
+    skin["alts"] = {}
+    for alt in spec.get("alts", []):
+        path = os.path.join(SKIN_DIR, f"{base}_{alt}.png")
+        if os.path.exists(path):
+            skin["alts"][alt] = load_skin(path, zoom)
+    # what a move puts beside the frame (the devil on top falling off to the side): name_act_side.png,
+    # frames {act: width} wide, left of the frame facing right
+    skin["sides"] = {}
+    for act, sw in spec.get("sides", {}).items():
+        path = os.path.join(SKIN_DIR, f"{base}_{act}_side.png")
+        if os.path.exists(path):
+            skin["sides"][act] = load_skin(path, zoom, int(sw))
+    # moves its fitted clothes have columns of their own for, after the walking ones: {act: first column}
+    skin["fit_acts"] = {k: int(v) for k, v in spec.get("fit_acts", {}).items()}
     skin["loops"] = set(spec.get("loops", []))  # played round and round (the donut rolling)
     skin["bare"] = set(spec.get("bare", []))    # moves the clothes can't follow: off for a moment
     skin["bare_body"] = set(spec.get("bare_body", []))  # moves that cover the neck: only the neckwear goes
@@ -6030,6 +6070,7 @@ class Pet:
         self.fold_wings()
         self.put_tail_away()
         self.put_reach_away()
+        self.put_side_away()
         self.bubble.destroy()
         self.root.destroy()
 
@@ -7479,6 +7520,167 @@ class Pet:
             self.say(random.choice(["개굴!", "폴짝~!", "개굴개굴!"]), 1.2)
         self.root.after(450, go)
 
+    # ----- the devil: two little devils, one on the other's head
+    def devil_glance(self):
+        """Now and then one of the two looks the other way: 'glance_b' (the one below), 'glance_t' (the top one)."""
+        now = time.time()
+        if not hasattr(self, "glance_next"):
+            self.glance, self.glance_next = None, now + random.uniform(6, 18)
+        if self.glance and now < self.glance[1]:
+            return self.glance[0]
+        self.glance = None
+        if now > self.glance_next:
+            self.glance = (random.choice(["glance_b", "glance_b", "glance_t"]), now + random.uniform(1.5, 3.2))
+            self.glance_next = now + random.uniform(10, 26)
+            return self.glance[0]
+        return None
+
+    def forkless(self, frame, flip):
+        """The picture without the trident (x 16 and on; its dark dots at x 15 become the white rim)."""
+        cache = self.__dict__.setdefault("wingless_cache", {})
+        key = ("forkless", id(frame))
+        if key in cache:
+            return cache[key][1]
+        z = self.skin["zoom"]
+        size = frame.width() // z
+        pic = tk.PhotoImage(width=frame.width(), height=frame.height())
+        pic.tk.call(pic, "copy", frame)
+        for x in range(15, size):
+            xx = size - 1 - x if flip else x
+            for y in range(frame.height() // z):
+                if pic.transparency_get(xx * z + z // 2, y * z + z // 2):
+                    continue
+                if x >= 16:
+                    for i in range(z):
+                        for j in range(z):
+                            pic.tk.call(pic, "transparency", "set", xx * z + i, y * z + j, 1)
+                else:
+                    pic.put("#FFFFFF", to=(xx * z, y * z, (xx + 1) * z, (y + 1) * z))
+        cache[key] = (frame, pic)
+        return pic
+
+    def devil_cells(self, side, frame, flip):
+        """The tail and wings with their white rim: (outside the frame, inside it), facing-right dots. Inside, only
+        where the picture is empty or its rim: they are behind the body and what it holds."""
+        cache = self.__dict__.setdefault("wingless_cache", {})
+        key = ("devilcells", side, id(frame))
+        if key in cache:
+            return cache[key][1]
+        z = self.skin["zoom"]
+        size = frame.width() // z
+        def empty(x, y):
+            if x < 0 or x >= size or y < 0 or y >= frame.height() // z:
+                return True
+            xx = size - 1 - x if flip else x
+            if frame.transparency_get(xx * z + z // 2, y * z + z // 2):
+                return True
+            c = frame.get(xx * z + z // 2, y * z + z // 2)
+            return tuple(int(v) for v in (c if isinstance(c, tuple) else str(c).split()))[:3] == (255, 255, 255)
+        cells = devil_tail_cells(side[1], side[2])
+        out = dict(cells)
+        for (x, y) in cells:
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q not in cells and empty(*q):
+                    out[q] = "#FFFFFF"
+        outside = {k: v for k, v in out.items() if k[0] < 0}
+        inside = {k: v for k, v in out.items() if k[0] >= 0 and empty(*k)}
+        cache[key] = (frame, (outside, inside))
+        return outside, inside
+
+    def devil_side(self, side, flip, top, frame):
+        """What is beside the devil's frame, in a little window: the tail and far wing, or the one fallen off."""
+        z = self.skin["zoom"]
+        cols, rows = 16, self.skin["h"] // z
+        win = getattr(self, "side_win", None)
+        if win is None:
+            w = tk.Toplevel(self.root)
+            w.overrideredirect(True)
+            w.attributes("-topmost", True)
+            w.attributes("-transparentcolor", KEY)
+            w.configure(bg=KEY)
+            c = tk.Canvas(w, width=cols * z, height=rows * z, bg=KEY, highlightthickness=0)
+            c.pack()
+            win = self.side_win = (w, c)
+            self.side_drawn = None
+        w, c = win
+        if self.side_drawn != (side, flip, id(frame)):
+            self.side_drawn = (side, flip, id(frame))
+            c.delete("all")
+            if side[0] == "act":
+                pics = self.skin["sides"][side[1]]["left" if flip else "right"]
+                c.create_image(0, 0, anchor="nw", image=pics[min(side[2], len(pics) - 1)])
+            else:
+                for (x, y), colour in self.devil_cells(side, frame, flip)[0].items():
+                    col = (-1 - x) if flip else (cols + x)
+                    c.create_rectangle(col * z, y * z, (col + 1) * z, (y + 1) * z, fill=colour, width=0)
+        left = self.x - cols * z if not flip else self.x + self.skin["w"]
+        w.geometry(f"{cols * z}x{rows * z}+{int(left)}+{int(self.y + top)}")
+
+    def put_side_away(self):
+        win = getattr(self, "side_win", None)
+        self.side_win = None
+        if win:
+            try:
+                win[0].destroy()
+            except tk.TclError:
+                pass
+
+    def devil_move(self, near):
+        """The devil's own pranks, now and then instead of a jab: True if it did one."""
+        if self.skin_name != "데빌.png" or not self.skin or "revolt" not in self.skin.get("acts", ()):
+            return False
+        roll = random.random()
+        if near and roll < 0.35 and "sneak" in self.skin.get("alts", {}) and "boo" in self.skin.get("acts", ()):
+            self.devil_sneak(min(near, key=lambda o: abs(o.x - self.x)))
+            return True
+        if roll < 0.65:
+            self.devil_revolt()
+            return True
+        return False
+
+    def devil_revolt(self):
+        """The one below wobbles and wobbles, the top one slips off, a sigh of relief, and back on it hops."""
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 215)
+        self.set_local("revolt", 44 * 0.14)
+        later = self.root.after
+        later(600, lambda: self.say(random.choice(["끄응…", "무, 무거워…", "끙차…"]), 1.2, force=True))
+        later(2000, lambda: self.say(random.choice(["휴~ 살았다", "아이고 허리야", "드디어 자유다!"]), 1.4, force=True))
+        later(3500, lambda: self.say(random.choice(["히히, 다시 탄다~", "어딜 도망가~", "내 자리야!"]), 1.4, force=True))
+
+    def devil_sneak(self, o):
+        """Low and sly, tiptoeing up to a friend…"""
+        self.sneak = {"o": o, "t0": time.time()}
+        self.pause = 0
+        self.dir = 1 if o.x > self.x else -1
+        self.say(random.choice(["쉿…", "살금… 살금…", "히히… 조용히…"]), 1.4, force=True)
+
+    def run_sneak(self, now, l, r):
+        sn = self.sneak
+        o = sn["o"]
+        gap = (o.x - self.x - self.W) if self.dir > 0 else (self.x - o.x - o.W)
+        if (not getattr(o, "alive", True) or o.state not in ("walk", "rest") or now - sn["t0"] > 9
+                or (o.x > self.x) != (self.dir > 0)):
+            self.sneak = None  # gone, or it went past: never mind
+            return
+        if gap > 4 * self.skin["zoom"]:
+            self.x += self.dir * 1.1
+            if self.tick % 9 == 0:
+                self.step += 1
+            self.walk_edges(l, r)
+            return
+        self.sneak = None  # 왁!
+        self.act_t0 = now
+        self.pause = max(self.pause, 60)
+        self.set_local("boo", 12 * 0.14)
+        self.say(random.choice(["왁!!", "워!!", "왁! 놀랐지?"]), 1.4, force=True)
+        o.dir = -self.dir
+        o.set_local("oops", 2)
+        o.hop(-10)
+        later = self.root.after
+        later(450, lambda: o.say(random.choice(["히익!", "으악! 깜짝이야!", "엄마야!"]), 1.6, force=True))
+        later(1900, lambda: self.say(random.choice(["히히히, 놀랐지?", "히히, 성공~"]), 1.4, force=True))
+
     def put_tail_away(self):
         win = getattr(self, "tail_win", None)
         self.tail_win = None
@@ -8519,6 +8721,9 @@ class Pet:
                 self.act_t0 = now
             self.set_local(move if own else "star" if kind == "slide" else "happy", 1.4 if own else 1.6,
                            random.choice(["슈우웅~", "배로 미끄럼!"] if kind == "slide" else ["데굴데굴~", "굴러간다~"]))
+        elif kind == "poke" and self.devil_move([o for o in self.others() if o.state in ("walk", "rest")
+                                                 and 30 < abs(o.x - self.x) < 260]):
+            pass
         elif kind == "poke":
             near = [o for o in self.others() if o.state in ("walk", "rest") and abs(o.x - self.x) < 260]
             jab = bool(self.skin) and "poke" in self.skin.get("acts", ())
@@ -9570,7 +9775,9 @@ class Pet:
                 main = self.friend_of or self
                 if main.weather and main.weather[0] == "hot":
                     pace *= 0.7  # too hot to hurry
-                if now < self.slide_until:
+                if getattr(self, "sneak", None) is not None:
+                    self.run_sneak(now, l, r)
+                elif now < self.slide_until:
                     self.x += self.dir * 6.5
                     self.walk_edges(l, r)
                 elif self.pause > 0:
@@ -9740,7 +9947,16 @@ class Pet:
                 look = "idle"  # its own face goes on top: squeezed eyes, sweat
             pic = self.skin["moods"].get(look)
             frames = (pic or self.skin)["left" if flip else "right"]
-            walking = self.state == "walk" and (self.goal is not None or self.tag_target is not None
+            devil = self.skin_name == "데빌.png"
+            sneaking = devil and getattr(self, "sneak", None) is not None and self.state == "walk"
+            if sneaking and (self.goal or self.play or self.dress or self.sulk or self.tag_target or self.exit_dir
+                             or self.visitor is not None or self.trip is not None or self.home is not None):
+                self.sneak, sneaking = None, False  # something else came up
+            if devil and pic is None and self.state in ("walk", "rest"):
+                alt = "sneak" if sneaking else self.devil_glance()
+                if alt in self.skin.get("alts", {}):
+                    frames = self.skin["alts"][alt]["left" if flip else "right"]
+            walking = sneaking or self.state == "walk" and (self.goal is not None or self.tag_target is not None
                                                 or (self.play is not None and self.play["phase"] == "go")
                                                 or (self.sulk is not None and getattr(self, "sulk_walking", False))
                                                 or (self.dress is not None and getattr(self, "dress_walking", False))
@@ -9765,9 +9981,11 @@ class Pet:
             if straining:
                 frame = self.strain_face(frame, flip, (self.tick // 3) % 2)
             chewing = look == "eat" and pic is not None  # its own pictures, not walking steps: nothing to follow
-            lift = [] if acting or posing or chewing else (self.skin.get("lift") or [])
+            if devil and self.outfit:
+                frame = self.forkless(frame, flip)  # it holds its outfit's own tool (in the fitted clothes)
+            lift = [] if acting or posing or chewing or sneaking else (self.skin.get("lift") or [])
             lift = lift[fi] * self.skin["zoom"] if fi < len(lift) else 0
-            shift = [] if acting or posing or chewing else (self.skin.get("shift") or [])
+            shift = [] if acting or posing or chewing or sneaking else (self.skin.get("shift") or [])
             shift = shift[fi] * self.skin["zoom"] if fi < len(shift) else 0
             bounce = 0
             if len(frames) == 1 and self.state == "walk" and PACE.get(mood, 0):
@@ -9809,17 +10027,33 @@ class Pet:
                 self.frog_reach(flip, SKIN_TOP + bounce, fi)
             elif getattr(self, "reach_win", None):
                 self.put_reach_away()
+            side = None  # the devil: what is beside its frame (its tail, a wing, the top one fallen off)
+            if devil and acting and look in self.skin.get("sides", {}):
+                side = ("act", look, fi)
+            elif (devil and self.state in ("walk", "rest") and not acting and not posing and look not in ("held", "sleepy")
+                  and self.visitor is None and self.trip is None and self.home is None and not self.exit_dir):
+                side = ("tail", (self.tick // 9) % 4, lift // self.skin["zoom"] + (-1 if sneaking else 0))
+            if side:
+                self.devil_side(side, flip, SKIN_TOP + bounce, frame)
+            elif getattr(self, "side_win", None):
+                self.put_side_away()
             steam = (self.tick // 4) % 3 if straining else None
             fish_t = time.time() - getattr(self, "fish_t0", -99)
             fish = int(fish_t / 0.11) if 0 <= fish_t < 0.11 * len(FISH_HIGH) and self.state in ("walk", "rest") else None
             if fish is not None:
                 steam = (steam, fish)
-            look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit, lift, shift, posing, steam)
+            look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit, lift, shift, posing, steam, side)
             if look_now == getattr(self, "last_drawn", None):
                 return
             self.last_drawn = look_now
             self.canvas.delete("all")
             self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
+            if side and side[0] == "tail":  # the wing on the near side, behind the body and what it holds
+                z = self.skin["zoom"]
+                for (x, y), colour in self.devil_cells(side, frame, flip)[1].items():
+                    xx = (self.skin["w"] // z - 1 - x) if flip else x
+                    self.canvas.create_rectangle(xx * z, SKIN_TOP + bounce + y * z, (xx + 1) * z,
+                                                 SKIN_TOP + bounce + (y + 1) * z, fill=colour, width=0)
             if fish is not None:
                 steam = steam[0]
                 self.draw_fish(fish, flip, SKIN_TOP + bounce)
@@ -9829,13 +10063,16 @@ class Pet:
                 # curled up or rolling: the clothes would float where the head was
                 z = self.skin["zoom"]
                 # clothes drawn for this friend frame by frame follow its body themselves; else the shared ones
-                fitted = fitted_outfit(self.skin, self.outfit, 0 if (acting or posing or chewing) else fi)
+                col = 0 if (acting or posing or chewing or sneaking) else fi
+                if acting and look in self.skin.get("fit_acts", {}):  # the devil's jab, its tool jabbing
+                    col = self.skin["fit_acts"][look] + fi
+                fitted = fitted_outfit(self.skin, self.outfit, col)
                 # a move that covers the neck (the frog's puffed-up throat when it croaks): the neckwear waits
                 covered = acting and look in self.skin.get("bare_body", ())
                 for layer, pair in enumerate(fitted or outfit_images(self.skin, self.outfit)):
                     if pair and (layer or not hat or hat[0] not in ("party", "umbrella")) and not (layer and covered):
                         self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z
-                                                 - (0 if fitted else (shift if layer else lift)),
+                                                 - (0 if fitted else (shift if layer else lift)) + (z if sneaking else 0),
                                                  anchor="nw",
                                                  image=pair[1 if flip else 0])
             for x, y, w, h, color in marks:
