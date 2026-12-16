@@ -90,3 +90,42 @@ if __name__ == "__main__":
         sheet.alpha_composite(p.resize((S * p.width // N, S * p.height // N), Image.NEAREST), (20 + i * (S + 20), 40))
         d.text((24 + i * (S + 20), 10), t, fill=(60, 90, 50), font=f)
     sheet.save(out)
+
+# ----- second try (2026-12-16, the first three were "역대급 개밤티"): dotted by hand in the friends' own style:
+# dark outline, small black eyes with a shine, cheeks, the eyes up in two round bumps on its head, a soft grin,
+# a pale belly, bent back legs at the sides
+HAND = [
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........AAAA...AAAA.....",
+    "........ABBBBA.ABBBBA....",
+    ".......ABCCDDBABCCDDBA...",
+    "......ABCDDDDDBDDDDDDBA..",
+    ".....ABDDDDGGDDDDDGGDDBA.",
+    ".....ABDDDDGWDDDDDGWDDBA.",
+    ".....ABDDPPDDDDDDDDDPPBA.",
+    ".....ABDDDDDDBDDDDDBDDBA.",
+    ".....ABEDDDDDDBBBBBDDDBA.",
+    "....ABEDDDDHHHHHHDDDDDBA.",
+    "...ABEDDDHHHHHHHHDDDDDBA.",
+    "...ABEEDDHHHHHHHHDDDDDBA.",
+    "..ABEEEDDHHHHHHHHDDDDEBA.",
+    "..ABEEBDDDHHHHHHDDDBEEBA.",
+    "..ABEEEBDDDDDDDDDDBEEEBA.",
+    "...ABEEEEBBBBBBBBEEEEBA..",
+    "....ABBBBAAAAAAAABBBBA...",
+    ".....AAAA........AAAA....",
+]
+def hand_frog(grid=HAND):
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); px = img.load()
+    for y, row in enumerate(grid):
+        assert len(row) == N, (y, len(row))
+        for x, ch in enumerate(row):
+            if ch in PAL:
+                px[x, y] = PAL[ch] + (255,)
+    return img
