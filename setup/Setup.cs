@@ -154,7 +154,8 @@ namespace Munchi
         }
         static readonly Dictionary<string, string> Files = new Dictionary<string, string> {
             {"bear","곰돌이.png|0"},{"bear_happy","곰돌이_happy.png|0"},{"bear_love","곰돌이_love.png|0"},
-            {"bear_walk","곰돌이.png|1"},{"bear_walk2","곰돌이.png|2"},{"cat_sleep","고양이_curl.png|0"},
+            {"bear_walk","곰돌이.png|1"},{"bear_walk2","곰돌이.png|2"},{"mascot","펭귄.png|0"},{"mascot_happy","펭귄_happy.png|0"},{"mascot_love","펭귄_love.png|0"},
+            {"mascot_walk","펭귄.png|1"},{"mascot_walk2","펭귄.png|2"},{"cat_sleep","고양이_curl.png|0"},
             {"cat","고양이.png|0"},{"rabbit","토끼.png|0"},{"frog","개구리.png|0"},{"pig","돼지.png|0"},{"penguin","펭귄.png|0"},
             {"chick","닭.png|0"},{"duck","오리.png|0"},{"donut","도넛.png|0"},{"burger","버거.png|0"},{"toast","식빵.png|0"},{"devil","데빌.png|0"} };
         public static BitmapSource Bitmap(string key)
@@ -340,7 +341,7 @@ namespace Munchi
             // title bar (drag the window by it)
             var bar = new Border { Background = Ui.B("#F7C9A0"), BorderBrush = Ui.B(Ui.Brown), BorderThickness = new Thickness(0, 0, 0, 4), CornerRadius = new CornerRadius(16, 16, 0, 0) };
             var barGrid = new Grid { Margin = new Thickness(16, 0, 10, 0) };
-            var left = Ui.Row(10, Ui.Pic("bear", 24), Ui.Head("뭉치 설치", 17, Ui.Brown));
+            var left = Ui.Row(10, Ui.Pic("mascot", 24), Ui.Head("뭉치 설치", 17, Ui.Brown));
             left.VerticalAlignment = VerticalAlignment.Center;
             titleRight = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             barGrid.Children.Add(left);
@@ -440,7 +441,7 @@ namespace Munchi
             g.ColumnDefinitions.Add(new ColumnDefinition());
             var pet = new Grid { Width = 200, Height = 230, VerticalAlignment = VerticalAlignment.Center };
             pet.Children.Add(new Ellipse { Height = 18, Fill = Ui.B("#EBD9BC"), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(18, 0, 18, 4) });
-            var bear = Ui.Pic("bear_happy", 150); bear.VerticalAlignment = VerticalAlignment.Bottom; bear.Margin = new Thickness(0, 0, 0, 10);
+            var bear = Ui.Pic("mascot_happy", 150); bear.VerticalAlignment = VerticalAlignment.Bottom; bear.Margin = new Thickness(0, 0, 0, 10);
             pet.Children.Add(bear);
             var hi = Ui.Box(Ui.Head(updating ? "또 왔네!" : "안녕!", 16, Ui.Brown), "#FFFFFF", "#4A2A17", 3, 14, new Thickness(12, 4, 12, 5));
             hi.HorizontalAlignment = HorizontalAlignment.Right; hi.VerticalAlignment = VerticalAlignment.Top;
@@ -567,11 +568,11 @@ namespace Munchi
         {
             SetTitleRight(false, false);
             walkLane = new Canvas { Height = 64, ClipToBounds = false };
-            walker = Ui.Pic("bear_walk", 60);
+            walker = Ui.Pic("mascot_walk", 60);
             walkLane.Children.Add(walker);
             fill = new Border { Background = Ui.B("#FFC7BE"), CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
             var bar = new Border { Height = 30, BorderBrush = Ui.B(Ui.Brown), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(15), Background = Brushes.White, Child = fill, Padding = new Thickness(2) };
-            // the number sits in its own column beside the bar, so the walking bear never reaches it
+            // the number sits in its own column beside the bar, so the walking penguin never reaches it
             pct = Ui.Head("0%", 20, Ui.Brown);
             pct.TextAlignment = TextAlignment.Right; pct.Width = 62;
             pct.VerticalAlignment = VerticalAlignment.Bottom; pct.Margin = new Thickness(12, 0, 0, 2);
@@ -624,7 +625,7 @@ namespace Munchi
             pct.Text = ((int)Math.Round(shown)) + "%";
             Canvas.SetLeft(walker, Math.Max(0, Math.Min(width - (walker.ActualWidth > 0 ? walker.ActualWidth : 58), width * shown / 100 - 30)));
             Canvas.SetTop(walker, 8 - ((tick / 4) % 2) * 3);
-            walker.Source = Ui.Bitmap((tick / 4) % 2 == 0 ? "bear_walk" : "bear_walk2");
+            walker.Source = Ui.Bitmap((tick / 4) % 2 == 0 ? "mascot_walk" : "mascot_walk2");
         }
 
         void StartInstall()
@@ -740,7 +741,7 @@ namespace Munchi
                 for (int i = Math.Max(0, log.Count - 6); i < log.Count; i++) if (!log[i].StartsWith("STEP ")) last.Add(log[i].Trim());
                 tail = string.Join("\n", last);
             }
-            var cry = Ui.Pic("bear", 90);
+            var cry = Ui.Pic("mascot", 90);
             var words = Ui.Col(8,
                 Ui.Head("앗, 설치하다가 멈췄어요", 25, Ui.Brown),
                 Ui.Text("인터넷 연결을 확인하고 한 번 더 해 볼까요?\n계속 안 되면 아래 내용을 알려 주세요.", 15, Ui.Body),
@@ -753,17 +754,17 @@ namespace Munchi
 
         // ---------- 6. how to play ----------
         static readonly string[][] Tips = {
-            new[] { "Ctrl|Alt|Space", "말 걸기", "뭐 할까?", "bear_happy", "세 키를 같이 누르면 뭉치 옆에 작은 입력칸이 열려요. 하고 싶은 말을 쓰고 Enter!", "간식|타이머 25분|3시에 회의|친구 토끼" },
-            new[] { "?", "뭐라고 할지 모르겠으면", "다 알려 줄게!", "bear", "입력칸에 물음표만 쓰면 할 수 있는 말이 종류별로 나와요. 눌러서 바로 써 볼 수도 있어요.", "" },
-            new[] { "마우스 오른쪽 클릭", "메뉴 열기", "메뉴 짠!", "bear_love", "뭉치를 오른쪽 클릭하면 친구 부르기, 스킨 바꾸기, 옷장, 집중 타이머가 다 모여 있어요.", "" },
-            new[] { "더블클릭", "고른 AI 열기", "불러올게!", "bear_happy", "뭉치를 두 번 톡톡 누르면 아까 고른 AI가 열려요. 마우스로 잡아서 옮길 수도 있어요.", "" },
+            new[] { "Ctrl|Alt|Space", "말 걸기", "뭐 할까?", "mascot_happy", "세 키를 같이 누르면 뭉치 옆에 작은 입력칸이 열려요. 하고 싶은 말을 쓰고 Enter!", "간식|타이머 25분|3시에 회의|친구 토끼" },
+            new[] { "?", "뭐라고 할지 모르겠으면", "다 알려 줄게!", "mascot", "입력칸에 물음표만 쓰면 할 수 있는 말이 종류별로 나와요. 눌러서 바로 써 볼 수도 있어요.", "" },
+            new[] { "마우스 오른쪽 클릭", "메뉴 열기", "메뉴 짠!", "mascot_love", "뭉치를 오른쪽 클릭하면 친구 부르기, 스킨 바꾸기, 옷장, 집중 타이머가 다 모여 있어요.", "" },
+            new[] { "더블클릭", "고른 AI 열기", "불러올게!", "mascot_happy", "뭉치를 두 번 톡톡 누르면 아까 고른 AI가 열려요. 마우스로 잡아서 옮길 수도 있어요.", "" },
         };
 
         void PageTutorial()
         {
             SetTitleRight(false, true);
             var t = Tips[tip];
-            if (tip == 3 && ai == "none") t = new[] { "더블클릭", "말 걸기 칸 열기", "부르셨어요?", "bear_happy", "뭉치를 두 번 톡톡 누르면 말 걸기 칸이 열려요. 마우스로 잡아서 옮길 수도 있어요.", "" };
+            if (tip == 3 && ai == "none") t = new[] { "더블클릭", "말 걸기 칸 열기", "부르셨어요?", "mascot_happy", "뭉치를 두 번 톡톡 누르면 말 걸기 칸이 열려요. 마우스로 잡아서 옮길 수도 있어요.", "" };
             var head = new Grid();
             head.Children.Add(Ui.Head("뭉치랑 노는 법", 25, Ui.Brown));
             var count = Ui.Head("이것만 알면 돼요 · " + (tip + 1) + " / 4", 14, Ui.Soft); count.HorizontalAlignment = HorizontalAlignment.Right; count.VerticalAlignment = VerticalAlignment.Bottom;

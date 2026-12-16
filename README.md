@@ -99,7 +99,7 @@
 
 ## 그림 출처
 
-- 곰돌이·개구리: [CazBee](https://caz-bee.itch.io/) (무료, 수정 허용)
+- 개구리: [CazBee](https://caz-bee.itch.io/) (무료, 수정 허용)
 - 도넛·식빵·버거(모든 맛), 토끼·고양이·돼지·닭·오리·펭귄·데빌, 옷, 옷장, 뭉치 집: CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요
 
 <p align="center"><img src="docs/readme/icon-secret.png" width="28"> &nbsp; <sub>뭉치랑 즐거운 하루 보내요!</sub></p>
