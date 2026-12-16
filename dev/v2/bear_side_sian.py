@@ -33,25 +33,32 @@ SNOUT = [  # rows 12-14: a round snout poking out in front
     "..ABEE" + "D" * 11 + "HHH" + "BBA",
     "..AABEE" + "D" * 12 + "BAA.",
 ]
+PLAIN_CHIN = "..AABEE" + "D" * 12 + "BA.."
 FACES = {
-    "가. 눈 둘, 주둥이 쏙": [
-        "..ABE" + "D" * 7 + "GG" + "DDD" + "GG" + "D" + "BA.",
-        "..ABE" + "D" * 7 + "GW" + "DDD" + "GW" + "D" + "BA.",
-        "..ABE" + "D" * 4 + "PP" + "D" * 6 + "HHHH" + "BA",
-    ] + SNOUT,
-    "나. 아기 눈": [
+    "나1. 지금 그대로": [
         "..ABE" + "D" * 15 + "BA.",
         "..ABE" + "D" * 7 + "GG" + "DDD" + "GG" + "D" + "BA.",
         "..ABE" + "D" * 7 + "GW" + "DDD" + "GW" + "D" + "BA.",
         "..ABEDDDPPDDGGHNHGGDBA.",
         "..ABEE" + "D" * 8 + "HBH" + "DDD" + "BA.",
-        "..AABEE" + "D" * 12 + "BA..",
+        PLAIN_CHIN,
     ],
-    "다. 옆얼굴 (눈 하나)": [
-        "..ABE" + "D" * 11 + "GG" + "DD" + "BA.",
-        "..ABE" + "D" * 11 + "GW" + "DD" + "BA.",
-        "..ABE" + "D" * 9 + "PPD" + "HHHH" + "BA",
-    ] + SNOUT,
+    "나2. 앞쪽으로 살짝": [  # eyes and snout one step toward the front, like the cat
+        "..ABE" + "D" * 15 + "BA.",
+        "..ABE" + "D" * 8 + "GG" + "DDD" + "GG" + "BA.",
+        "..ABE" + "D" * 8 + "GW" + "DDD" + "GW" + "BA.",
+        "..ABEDDDDPPDDGGHNHGGBA.",
+        "..ABEE" + "D" * 9 + "HBH" + "DD" + "BA.",
+        PLAIN_CHIN,
+    ],
+    "나3. 큰 눈": [  # taller shiny eyes, a tiny snout tucked under them
+        "..ABE" + "D" * 7 + "GG" + "DDD" + "GG" + "D" + "BA.",
+        "..ABE" + "D" * 7 + "GW" + "DDD" + "GW" + "D" + "BA.",
+        "..ABE" + "D" * 7 + "GG" + "DDD" + "GG" + "D" + "BA.",
+        "..ABEDDDPPDDDHHNHHDDBA.",
+        "..ABEE" + "D" * 8 + "HBH" + "DDD" + "BA.",
+        PLAIN_CHIN,
+    ],
 }
 def grid(face):
     rows = TOP + FACES[face] + BODY
