@@ -44,7 +44,8 @@ def step1():
     p.root.after(1500, step2)
 def step2():
     check("tail and wings beside it", "tail" in seen["side"], seen["side"])
-    p.glance_next = 0
+    p.glance, p.glance_next = None, 0
+    seen["glance"].add(p.devil_glance())
     p.root.after(1200, step3)
 def step3():
     check("now and then one looks the other way", seen["glance"] & {"glance_b", "glance_t"}, seen["glance"])
