@@ -59,7 +59,8 @@ DEFAULT_SIZE = (W, H, FOOT)
 SKIN_DIR = os.path.join(HERE, "skins")
 SETTINGS_FILE = os.path.join(HERE, "settings.json")
 SKIN_ZOOM = 2  # screen pixels per skin pixel
-DEFAULT_SKIN = "곰돌이.png"  # worn when nothing else was chosen; the drawn 뭉치 if it is missing
+DEFAULT_SKIN = "펭귄.png"  # worn when nothing else was chosen; the drawn 뭉치 if it is missing (the bear before 2026-12)
+OLD_DEFAULT_SKIN = "곰돌이.png"  # someone who has had 뭉치 since before then and never picked: keeps their bear
 SKIN_TOP = 14 * SKIN_ZOOM  # room above a skin for hearts, Zzz, "!"
 KEY = "#010203"  # transparent color
 
@@ -3364,6 +3365,7 @@ class Pet:
     visitor = None  # a neighbour's pet on a visit: {"name", "phase": in | bonk | flee, "until"}
     lan = None  # the network, while 이웃 뭉치 is on (main pet only)
     def __init__(self, master=None, friend_of=None, skin=None):
+        self.fresh = not os.path.exists(SETTINGS_FILE)  # a brand-new 뭉치 (looked at before anything saves)
         self.W, self.H, self.FOOT = DEFAULT_SIZE
         self.friend_of = friend_of  # the main pet, when this one is its friend
         self.friends = []  # the friends, on the main pet (oldest first)
@@ -3646,10 +3648,13 @@ class Pet:
         try:
             with open(SETTINGS_FILE, encoding="utf-8") as f:
                 saved = json.load(f).get("skin")
+            had_settings = True
         except (OSError, ValueError):
-            saved = None
+            saved, had_settings = None, False
         if saved and saved in skin_files():  # (a move picture picked by mistake once: back to the default)
             self.set_skin(saved, quiet=True)
+        elif had_settings and not self.fresh and not saved and OLD_DEFAULT_SKIN in skin_files():
+            self.set_skin(OLD_DEFAULT_SKIN, quiet=True)  # been with the bear all along: the bear stays
         elif os.path.exists(os.path.join(SKIN_DIR, DEFAULT_SKIN)):
             self.set_skin(DEFAULT_SKIN, quiet=True)
         self.start_tray()
@@ -8697,7 +8702,7 @@ class Pet:
             s = load_settings()
             self.lan_next_hello = now + LAN_HELLO_EVERY
             self.lan.shout({"m": LAN_MAGIC, "t": "hi", "id": s["lan_id"], "name": s.get("lan_name"),
-                            "skin": (self.skin_name or "곰돌이.png")[:-4], "port": self.lan.port})
+                            "skin": (self.skin_name or DEFAULT_SKIN)[:-4], "port": self.lan.port})
             self.lan_near = {k: v for k, v in self.lan_near.items() if now - v["seen"] < LAN_GONE}
             for who, pend in list(self.lan_pending.items()):
                 if now > pend["until"]:
@@ -8746,7 +8751,7 @@ class Pet:
             if isinstance(port, int) and 1024 <= port <= 65535:
                 skin = lan_clean(msg.get("skin"))
                 self.lan_near[who] = {"name": lan_clean(msg.get("name")), "addr": (addr[0], port), "seen": now,
-                                      "skin": skin if skin + ".png" in skin_files() else "곰돌이"}
+                                      "skin": skin if skin + ".png" in skin_files() else DEFAULT_SKIN[:-4]}
             return
         near = self.lan_near.get(who)
         if near is None or near["addr"][0] != addr[0]:  # only from where its hello came from
@@ -8781,7 +8786,7 @@ class Pet:
                 if not why:
                     self.lan_got.append((who, now))
                     skin = lan_clean(msg.get("skin"))
-                    self.lan_welcome(name, skin + ".png" if skin + ".png" in skin_files() else "곰돌이.png", who)
+                    self.lan_welcome(name, skin + ".png" if skin + ".png" in skin_files() else DEFAULT_SKIN, who)
             elif t in ("visit-ok", "visit-no"):
                 tr = self.trip
                 if tr and tr.get("visit") == who and tr.get("n") == msg.get("re") and "result" not in tr:
@@ -8979,7 +8984,7 @@ class Pet:
 
     def lan_go(self, tr):
         f = load_settings().get("lan_friends", {}).get(tr["visit"])
-        tr["n"] = self.lan_send(tr["visit"], "visit", f["key"], skin=(self.skin_name or "곰돌이.png")[:-4], act="bonk") if f else None
+        tr["n"] = self.lan_send(tr["visit"], "visit", f["key"], skin=(self.skin_name or DEFAULT_SKIN)[:-4], act="bonk") if f else None
         if tr["n"] is None:
             tr["result"] = "none"
             self.root.after(2500, self.trip_back)
