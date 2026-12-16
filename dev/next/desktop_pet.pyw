@@ -450,9 +450,11 @@ CAT_TAIL_EDGE = [(2, 18, "#FFFFFF"), (3, 18, "#2E3040")]
 
 # the devil's spade tail (behind the one below, left of the frame facing right; x, y of the top-left dot) and the
 # little bat wings of the one on top (up while it hops), "O" its dark edge, "e" red
-DEVIL_TAILS = [(-4, 11, ["..O..", ".OeO.", "OeeeO", ".OOO.", "..O..", "..O..", "...O.", "....O"]),
-               (-4, 11, ["......", "......", ".O....", "OeO...", "OeeOO.", "OeO..O", ".O....", "......"]),
-               (-3, 11, ["...O.", "..OeO", ".OeeeO", "..OOO.", "...O..", "...O..", "....O.", "....O."])]
+DEVIL_TAILS = [(-4, 10, ["..O...", ".OeO..", "OeeeO.", ".OOO..", "..O...", "..O...", "..OO..", "...OOO"]),
+               (-4, 10, ["......", "......", ".O....", "OeO...", "OeeOOO", "OeO...", ".O....", "......"]),
+               (-4, 10, ["...O..", "..OeO.", ".OeeeO", "..OOO.", "...O..", "...O..", "...OO.", "....OO"])]
+# (every dot of the tail touches the next one side by side, not corner to corner: a corner step would get white
+# rim dots on both sides and look broken; its last dot is next to the body's edge)
 DEVIL_WINGS = {True: (["O....", "OOO..", "OeeOO", ".OeeO", "..O.O"], ["....O", "..OOO", "OOeeO", "OeeO.", "O.O.."]),
                False: ([".....", "...OO", ".OOeO", "OeeeO", "O.O.O"], [".....", "OO...", "OeOO.", "OeeeO", "O.O.O"])}
 DEVIL_INK = {"O": "#331010", "e": "#E82727"}
