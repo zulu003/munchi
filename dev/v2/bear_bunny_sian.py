@@ -49,6 +49,19 @@ EARS = [  # rows 0-8: round bear ears (2x2 pink inside) instead of long bunny on
     "...ABIIDDBBBBDIIDDBA.....",
     "...ABEDDCCDDDDDDDDDDBA...",
 ]
+# A bear's own body under the head: no neck, one chunky lump wider at the bottom, a round tail at the back,
+# thick feet. Rows 16-24, drawn for standing; walking lifts one foot.
+BODY = [
+    "....ABEEDDDDDDDDDDDDBA...",
+    "...ABEDDDDDDDDDDDDDDDBA..",
+    "..ABEEDDDDDDDDDDDDDDDDBA.",
+    "AABEEEDDDDDDDDDDDDDDDDBA.",
+    "ABCBEDDDDDDDDDDDDDDDDDBA.",
+    "ABDBEEDDDDDDDDDDDDDDDEBA.",
+    ".ABBEEEDDDDDDDDDDDDDEEBA.",
+    "..ABBEEDDBBBBBBBDDEEBBA..",
+    "...ABBBBBA.....ABBBBBA...",
+]
 def make(cols, face="idle", fi=0):
     g = letters(bunny.crop((fi * N, 0, fi * N + N, N)))
     # where's the face? the bunny's eyes and nose; the ears follow the head as it bobs and leans
@@ -62,6 +75,10 @@ def make(cols, face="idle", fi=0):
                 g[y + dy][x + dx] = ch
     nose = [(x, y) for y in range(N) for x in range(N) if g[y][x] == "N"]
     nx, ny = nose[0] if nose else (16, 14)
+    for y, row in enumerate(BODY):
+        g[16 + dy + y if 16 + dy + y < N else N - 1] = list(row)
+    if fi % 2 == 1:  # a step: one foot up
+        g[N - 1] = list("...ABBBBBA......ABBBA....") if fi % 4 == 1 else list("....ABBBA......ABBBBBA...")
     def paint(cells, ch):
         for x, y in cells:
             if g[y][x] in "DEC":
@@ -70,11 +87,11 @@ def make(cols, face="idle", fi=0):
     paint([(nx + i, ny) for i in (-3, -2, 1, 2)] + [(nx + i, ny + 1) for i in range(-3, 3)]
           + [(nx + i, ny + 2) for i in range(-2, 2)], "H")
     g[ny][nx - 1] = g[ny][nx] = "N"
-    # the bunny's front-paw marks: soft fur-coloured paws instead of black dots
-    for y in range(ny + 3, N):
-        for x in range(1, N - 1):
-            if g[y][x] == "B" and g[y][x - 1] in "DEH" and g[y][x + 1] in "DEH":
-                g[y][x] = "E"
+    # front paws: two soft shadow marks on the tummy
+    for x in (nx - 7, nx + 2):
+        if g[ny + 5][x] in "DH":
+            g[ny + 5][x] = "E"
+            g[ny + 4][x] = "E" if g[ny + 4][x] in "DH" else g[ny + 4][x]
     # pink cheeks under both eyes
     ex = min(x for x, _ in eyes); ex2 = max(x for x, _ in eyes); ey = max(y for _, y in eyes)
     paint([(ex - 1, ey + 1), (ex2 + 1, ey + 1)], "P")
@@ -90,6 +107,8 @@ def make(cols, face="idle", fi=0):
             for x, y in ((x0 - 1, y0 + 1), (x0, y0), (x1, y0), (x1 + 1, y0 + 1)):
                 if g[y][x] in "DEC":
                     g[y][x] = "G"  # black arches, like the bunny's smile
+    if all(ch == "." for ch in g[0]):  # up one, so the feet get their white edge underneath
+        g = g[1:] + [["A" if ch == "B" else "." for ch in g[-1]]]
     pal = dict(cols); pal.update({"A": (255, 255, 255), "G": (0, 0, 0), "W": (255, 255, 255)})
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); px = img.load()
     for y in range(N):
