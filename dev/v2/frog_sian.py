@@ -19,6 +19,14 @@ def put(img, x, y, rows, pal):
         for i, ch in enumerate(row):
             if ch in pal and 0 <= x + i < img.width and 0 <= y + j < img.height:
                 img.putpixel((x + i, y + j), pal[ch])
+MOUTH = {0: None,  # shut: the picture's own little mouth
+         1: ["GG", "TG"],                       # just open
+         2: [".GGG", "GTTG", "GTTG", ".GG."],     # wide open
+         3: ["GGG", "GTG"]}                       # chewing, "om nom"
+def mouth(img, size):
+    art = MOUTH[size]
+    if art:
+        put(img, PADL + 12 + (1 if size in (1, 3) else 0), PADT + 17, art, {"G": G, "T": T})
 FLY_ART = ["ww.ww", ".wkw.", "..k.."]
 FLY_ART2 = [".....", "wwkww", "..k.."]
 def fly(img, x, y, t):
@@ -31,20 +39,24 @@ def tongue(t):
     fx, fy = PADL + 27, PADT + 14
     if k < 12:  # a fly buzzes about, the frog watches
         fly(img, fx + (k % 4 in (1, 2)), fy - (k % 3), k)
-    elif k < 16:  # the tongue shoots out
-        reach = [3, 7, 10, 10][k - 12]
+        if k >= 10:
+            mouth(img, 1)  # about to: the mouth opens
+    elif k < 16:  # wide open, the tongue shoots out and back
+        mouth(img, 2)
+        reach = [4, 8, 11, 5][k - 12]
         for i in range(reach):
-            img.putpixel((PADL + 16 + i, PADT + 17), T)
-            img.putpixel((PADL + 16 + i, PADT + 18), T2)
-        img.putpixel((PADL + 16 + reach, PADT + 17), T); img.putpixel((PADL + 16 + reach, PADT + 16), T)
+            img.putpixel((PADL + 16 + i, PADT + 18), T)
+            img.putpixel((PADL + 16 + i, PADT + 19), T2)
+        img.putpixel((PADL + 16 + reach, PADT + 17), T); img.putpixel((PADL + 16 + reach, PADT + 18), T)
         if k < 14:
             fly(img, fx, fy, k)
-    else:  # gulped: happy, cheeks round
+        elif k == 15:
+            put(img, PADL + 20, PADT + 16, ["w.w", ".k."], {"w": WING, "k": FLY})  # the fly, stuck on the tip
+    else:  # gulped: eyes shut happily, mouth munching
         for x, y in ((8, 15), (9, 15), (16, 15), (17, 15)):
             img.putpixel((PADL + x, PADT + y), D)
-        if k < 20:
-            for x in (11, 12, 13, 14, 15):
-                img.putpixel((PADL + x, PADT + 19), C)
+        if k < 21 and k % 2 == 0:
+            mouth(img, 3)
     return img
 # ----- 나. 목 풍선 개굴
 SAC = [None,
@@ -56,6 +68,7 @@ def croak(t):
     img.alpha_composite(base, (PADL, PADT))
     k = t % 16
     size = [0, 1, 2, 3, 3, 3, 2, 1, 0, 1, 2, 3, 3, 2, 1, 0][k]
+    mouth(img, 1 if size == 1 else 3 if size >= 2 else 0)
     if size:
         art = SAC[size]
         w = len(art[0])
@@ -119,7 +132,7 @@ for t in range(48):
         d.text((W + W // 2 + 60, 120), "개굴~", font=small, fill=(60, 120, 40))
     frames.append(im)
 frames[0].save(os.path.join(OUT, "개구리-시안.gif"), save_all=True, append_images=frames[1:], duration=110, loop=0)
-pics = [tongue(5), tongue(14), tongue(18), croak(4), leap(3)[0], leap(8)[0]]
+pics = [tongue(5), tongue(11), tongue(13), tongue(15), tongue(18), croak(1), croak(4), leap(3)[0], leap(8)[0]]
 still = Image.new("RGB", (sum(p.width for p in pics) * 5 + 140, (PADT + N) * 5 + 30), (214, 228, 238))
 x = 10
 for pic in pics:
