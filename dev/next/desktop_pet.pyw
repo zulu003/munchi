@@ -3159,6 +3159,7 @@ def load_skin_set(name):
             skin["acts"].append(act)
     skin["loops"] = set(spec.get("loops", []))  # played round and round (the donut rolling)
     skin["bare"] = set(spec.get("bare", []))    # moves the clothes can't follow: off for a moment
+    skin["bare_body"] = set(spec.get("bare_body", []))  # moves that cover the neck: only the neckwear goes
     # a look of its own while resting in a mood (the cat sleeps curled up in a ball): {"sleepy": "curl"}
     skin["poses"] = {}
     for mood, pose in spec.get("poses", {}).items():
@@ -9829,8 +9830,10 @@ class Pet:
                 z = self.skin["zoom"]
                 # clothes drawn for this friend frame by frame follow its body themselves; else the shared ones
                 fitted = fitted_outfit(self.skin, self.outfit, 0 if (acting or posing or chewing) else fi)
+                # a move that covers the neck (the frog's puffed-up throat when it croaks): the neckwear waits
+                covered = acting and look in self.skin.get("bare_body", ())
                 for layer, pair in enumerate(fitted or outfit_images(self.skin, self.outfit)):
-                    if pair and (layer or not hat or hat[0] not in ("party", "umbrella")):
+                    if pair and (layer or not hat or hat[0] not in ("party", "umbrella")) and not (layer and covered):
                         self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z
                                                  - (0 if fitted else (shift if layer else lift)),
                                                  anchor="nw",
