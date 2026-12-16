@@ -94,6 +94,35 @@ def squash(g, s):
     return g
 def lift(g, up):
     return [row[:] for row in g[up:]] + [["."] * N for _ in range(up)]
+# ----- legs: off the ground the frog's legs come out of its body, so it doesn't hop on its knees
+def edge(g):
+    for y in range(N):
+        for x in range(N):
+            if g[y][x] == "." and any(0 <= x + a < N and 0 <= y + b < N and g[y + b][x + a] not in ".A"
+                                      for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                g[y][x] = "A"
+    return g
+def leg(g, x0, y0, x1, y1):
+    """a leg from the body at (x0, y0) to a webbed foot at (x1, y1): a dark outline either side of the green"""
+    n = max(1, y1 - y0)
+    for i in range(1, n):
+        y = y0 + i; x = round(x0 + (x1 - x0) * i / n)
+        for dx, ch in ((0, "B"), (1, "E"), (2, "B")):
+            if 0 <= x + dx < N and g[y][x + dx] in ".A":
+                g[y][x + dx] = ch
+    for dx in (-1, 0, 1, 2, 3):
+        if 0 <= x1 + dx < N and 0 <= y1 < N:
+            g[y1][x1 + dx] = "B"
+def legs(g, kind, up):
+    yb = 23 - up  # the bottom of the body, lifted
+    if kind == "push":   # pushing off: back legs straight down to the ground, front feet still down
+        leg(g, 5, yb, 4, 24); leg(g, 17, yb, 18, 24)
+    elif kind == "fly":  # in the air: back legs out long behind, front legs reaching forward
+        leg(g, 5, yb, 1, min(24, yb + 5)); leg(g, 17, yb, 20, min(24, yb + 3))
+    elif kind == "reach":  # coming down: all four reaching for the ground
+        leg(g, 5, yb, 5, 24); leg(g, 17, yb, 18, 24)
+    return edge(g)
+LEGS = [None, None, "push", "fly", "fly", "reach", None, None]  # per hop frame
 def pic(g):
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); px = img.load()
     for y in range(N):
@@ -104,7 +133,10 @@ def pic(g):
 def hop_sheet(mood):
     out = Image.new("RGBA", (N * len(HOP), N))
     for i, (up, s) in enumerate(HOP):
-        out.alpha_composite(pic(lift(squash(face(mood, i), s), up)), (i * N, 0))
+        g = lift(squash(face(mood, i), s), up)
+        if LEGS[i]:
+            g = legs(g, LEGS[i], up)
+        out.alpha_composite(pic(g), (i * N, 0))
     return out
 def strip(pics):
     out = Image.new("RGBA", (N * len(pics), N))
@@ -152,6 +184,6 @@ if __name__ == "__main__":
     strip([tongue(k) for k in range(24)]).save(os.path.join(OUT, "개구리_tongue.png"))
     strip([croak(k) for k in range(16)]).save(os.path.join(OUT, "개구리_croak.png"))
     strip([pic(face("")), pic(squash(face(""), -1)), pic(squash(face("happy"), -2))]).save(os.path.join(OUT, "개구리_crouch.png"))
-    strip([pic(lift(squash(face("happy"), 2), 0))]).save(os.path.join(OUT, "개구리_stretch.png"))
+    strip([pic(legs(lift(squash(face("happy"), 2), 4), "fly", 4))]).save(os.path.join(OUT, "개구리_stretch.png"))
     strip([pic(squash(face(""), -1))]).save(os.path.join(OUT, "개구리_land.png"))
     print("made in", OUT)
