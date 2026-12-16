@@ -130,3 +130,32 @@ def hand_frog(grid=HAND):
             if ch in PAL:
                 px[x, y] = PAL[ch] + (255,)
     return img
+
+# third hand try (2026-12-16): squat and wide like a frog sits, the two eyes inside their own round bumps
+HAND3 = [
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".........................",
+    ".......AAAAA..AAAAA......",
+    "......ABBBBBAABBBBBA.....",
+    ".....ABCCDDDBBCCDDDBA....",
+    ".....ABDDDGGBBDDDGGBA....",
+    "....ABCDDDGGDDDDDGGDBA...",
+    "...ABDDDDDGWDDDDDGWDDBA..",
+    "..ABDDDDPPDBDDDDBDDPPDBA.",
+    "..ABDDDDDDDDBBBBDDDDDDBA.",
+    "..ABEDDDDDDHHHHHHDDDDDBA.",
+    ".ABEEDDDDDHHHHHHHHDDDDDBA",
+    ".ABEEDDDDDHHHHHHHHDDDDDBA",
+    ".ABEEEDDDDDHHHHHHDDDDDEBA",
+    ".ABEEBDDDDDDDDDDDDDBEEBA.",
+    ".ABEEEBEEDDDDDDDEEBEEEBA.",
+    "..ABBBBBBBBBBBBBBBBBBBA..",
+    "...AAAAAAAAAAAAAAAAAAA...",
+]
