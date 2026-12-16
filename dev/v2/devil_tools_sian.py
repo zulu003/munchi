@@ -79,6 +79,33 @@ def bottom_turned(fr, dx):
             out.putpixel((nx, y), c)
     return out
 
+def top_turned(fr, dx):
+    """the devil on top looking where it walks (dx > 0) or behind (dx < 0): its face moved over, the shine in
+    its eyes on the side away from where it looks"""
+    out = fr.copy()
+    t = min(y for y in range(N) for x in range(16) if solid(fr, x, y))  # the horn tips
+    ey = t + 5  # the eyes' top row
+    face = {}
+    for y in range(ey, ey + 4):
+        for x in range(3, 14):
+            c = fr.getpixel((x, y))
+            if c[3] and c[:3] in ((0, 0, 0), (255, 255, 255), (51, 16, 16), (250, 115, 62)) and (c[:3] != (51, 16, 16) or y > ey + 1):
+                face[(x, y)] = c
+                out.putpixel((x, y), (232, 39, 39, 255))
+    for (x, y), c in face.items():
+        if c[:3] in ((0, 0, 0),) or (c[:3] == (255, 255, 255) and y < ey + 2):
+            continue  # the eyes are drawn again below
+        nx = min(13, max(3, x + dx))
+        out.putpixel((nx, y), c)
+    g, w = (0, 0, 0, 255), (255, 255, 255, 255)
+    for ex in (5, 10):  # 2x2 eyes, the shine on the back side
+        x0 = ex + dx
+        back = x0 if dx > 0 else x0 + 1
+        for yy in (ey, ey + 1):
+            for xx in (x0, x0 + 1):
+                out.putpixel((xx, yy), w if (xx == back and yy == ey) else g)
+    return out
+
 def tool_px(key, lift):
     """{(x, y): colour} of the tool in a frame whose top devil is lifted by `lift`"""
     top, pal, shaft, foot, _ = TOOLS[key]
@@ -113,10 +140,12 @@ def with_rim(img, px):
             img.putpixel((x, y), c)
     return img
 
-def dressed(fi, key, face=2):
+def dressed(fi, key, face=2, top=1):
     fr = walk.crop((fi * N, 0, fi * N + N, N))
     if face:
         fr = bottom_turned(fr, face)
+    if top:
+        fr = top_turned(fr, top)
     cell = Image.new("RGBA", (N + 2 * P, N + 2 * P), (0, 0, 0, 0))
     if key is None:
         cell.alpha_composite(fr, (P, P))
@@ -152,9 +181,10 @@ if __name__ == "__main__":
         c = cell.crop((P - 5, P - 9, P + N + 5, P + N + 1))
         big = c.resize((c.width * Z, c.height * Z), Image.NEAREST)
         im.paste(big, (x, y), big)
-    d.text((14, 8), "밑의 데빌 방향", font=font, fill=(120, 30, 30))
-    for i, (face, label) in enumerate(((0, "지금 (정면)"), (2, "기본: 가는 쪽(→)을 봐요"), (-2, "가끔: 딴 데(←)를 봐요"))):
-        paste(dressed(0, None, face), 14 + int(i * cw * 1.4), 40)
+    d.text((14, 8), "위·아래 데빌이 보는 쪽", font=font, fill=(120, 30, 30))
+    for i, (face, top, label) in enumerate(((0, 0, "지금"), (2, 1, "기본: 둘 다 가는 쪽(→)"),
+                                           (-2, 1, "가끔: 밑의 애만 딴 데"), (2, -1, "가끔: 위의 애만 뒤돌아봄"))):
+        paste(dressed(0, None, face, top), 14 + int(i * cw * 1.4), 40)
         d.text((14 + int(i * cw * 1.4), 40 + ch - 40), label, font=sm, fill=(150, 80, 70))
     y0 = top_h + 10
     d.text((14, y0 - 30), "옷마다 드는 도구 (위 데빌이 들어요, 걷는 칸 0)", font=font, fill=(120, 30, 30))
@@ -171,8 +201,9 @@ if __name__ == "__main__":
         fi = t // 2 % 5
         g = Image.new("RGB", (len(pick) * cw, ch), (255, 244, 240)); gd = ImageDraw.Draw(g)
         for i, k in enumerate(pick):
-            face = -2 if (t // 10) % 2 and i % 2 else 2
-            cell = dressed(fi, k, face).crop((P - 5, P - 9, P + N + 5, P + N + 1))
+            face = -2 if (t // 10) % 2 and i % 2 == 1 else 2
+            top = -1 if (t // 10) % 2 and i % 3 == 0 else 1
+            cell = dressed(fi, k, face, top).crop((P - 5, P - 9, P + N + 5, P + N + 1))
             big = cell.resize((cell.width * Z, cell.height * Z), Image.NEAREST)
             g.paste(big, (i * cw + 8, 8), big)
             gd.text((i * cw + 14, ch - 34), TOOLS[k][4], font=sm, fill=(150, 80, 70))
