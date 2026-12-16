@@ -4,57 +4,50 @@ import os, sys
 from PIL import Image, ImageDraw, ImageFont
 OUT = sys.argv[1] if len(sys.argv) > 1 else "."
 os.makedirs(OUT, exist_ok=True)
-N = 22
+N = 23
+# Same bones as the cat and the pig (head and body one round lump), with round ears, a cream snout and tummy.
 BEAR = [
-    "......................",
-    "....BBB......BBB......",
-    "...BIIDB....BDIIB.....",
-    "...BIIDBBBBBBDIIB.....",
-    "..BFDDCCCCCCCDDDDB....",
-    "..BFDCCDDDDDDDDDDDB...",
-    ".BFFDDDDDDDDDDDDDDDB..",
-    ".BFDDDDDDDGGDDDGGDDB..",
-    ".BFDDDDDDDGWDDDGWDDDB.",
-    ".BFDDDDPPDDDDDDDHHHHB.",
-    ".BFFDDDDDDDDDDDHHHNNB.",
-    "..BFDDDDDDDDDDDHHHHHB.",
-    "..BBFFDDDDDDDDDDHHHB..",
-    "...BBFFFFFFFFFFFBBB...",
-    "..BFFDDDDDDDDDDDDB....",
-    ".BFFDDDDHHHHHDDDDDB...",
-    ".BFDDDDHHHHHHHDDDDB...",
-    ".BFDDDDHHHHHHHDDDDB...",
-    ".BBFFDDDHHHHHDDDFFB...",
-    "..BFFFBBBBBBBBFFFB....",
-    "..BBBBB......BBBBB....",
-    "......................",
+    ".......................",
+    ".......................",
+    ".......................",
+    ".....AAA.......AAA.....",
+    "....ABBBA.....ABBBA....",
+    "...ABEIDBA...ABDIDBA...",
+    "...ABEDDBBBBBBBDDDDBA..",
+    "..ABECCCDDDDDDDDDDDDBA.",
+    "..ABEDCDDDDDDDDDDDDDBA.",
+    "..ABEDDDDDDGGDDDDGGDBA.",
+    "..ABEDDDDDDGWDDDDGWDBA.",
+    "..ABEDDDDPPDDDDDDDDDBA.",
+    "..ABEDDDDDDHHHNNHHDDBA.",
+    "..ABEEDDDDDHHHBHHHDDBA.",
+    "..AABEEDDDDDHHHHHDDBA..",
+    "....ABEEDDDDDDDDEBBA...",
+    "...ABEDDDHHHHHDDDDDBA..",
+    "..ABEDDDBHHHHHHBDDDBA..",
+    "..ABEEDDDHHHHHDDDDDBA..",
+    "...ABEEEDDDDDDDDEEBA...",
+    "...AAABEEBBBBBBEEBA....",
+    ".....ABBBAAAAAABBBA....",
+    "......AAA......AAA.....",
 ]
 LOOKS = {
-    "가. 갈색": {"B": (66, 36, 22), "D": (176, 112, 74), "C": (206, 150, 108), "F": (140, 86, 56), "H": (236, 196, 156),
+    "가. 갈색": {"A": (255, 255, 255), "B": (66, 36, 22), "D": (176, 112, 74), "C": (206, 150, 108), "E": (140, 86, 56), "H": (238, 202, 162),
                "I": (228, 150, 130), "G": (0, 0, 0), "W": (255, 255, 255), "N": (52, 30, 20), "P": (242, 146, 150)},
-    "나. 꿀빛": {"B": (92, 52, 22), "D": (220, 156, 72), "C": (242, 192, 112), "F": (184, 118, 48), "H": (252, 230, 182),
+    "나. 꿀빛": {"A": (255, 255, 255), "B": (92, 52, 22), "D": (220, 156, 72), "C": (242, 192, 112), "E": (184, 118, 48), "H": (252, 230, 182),
                "I": (244, 176, 140), "G": (0, 0, 0), "W": (255, 255, 255), "N": (76, 42, 20), "P": (246, 140, 124)},
-    "다. 초코": {"B": (48, 28, 20), "D": (120, 76, 54), "C": (152, 102, 76), "F": (92, 56, 40), "H": (222, 186, 150),
+    "다. 초코": {"A": (255, 255, 255), "B": (48, 28, 20), "D": (120, 76, 54), "C": (152, 102, 76), "E": (92, 56, 40), "H": (222, 186, 150),
                "I": (212, 140, 126), "G": (0, 0, 0), "W": (255, 255, 255), "N": (40, 22, 16), "P": (232, 130, 140)},
 }
 def make(pal, face="idle", step=0):
     rows = [r.ljust(N, ".")[:N] for r in BEAR]
     g = [list(r) for r in rows]
-    if face == "happy":  # ^ ^ and a little open smile
-        for y in (7, 8):
-            for x in (10, 11, 15, 16):
+    if face == "happy":  # ^ ^
+        for y in (9, 10):
+            for x in (11, 12, 17, 18):
                 g[y][x] = "D"
-        for x, y in ((10, 8), (11, 7), (12, 8), (15, 8), (16, 7), (17, 8)):
+        for x, y in ((10, 10), (11, 9), (12, 9), (13, 10), (16, 10), (17, 9), (18, 9), (19, 10)):
             g[y][x] = "B"
-        g[11][17] = "B"
-    else:
-        g[11][17] = "B"  # little mouth under the nose
-    if step in (1, 3):  # walking: one foot lifted
-        lift = [(3, 4, 5)] if step == 1 else [(14, 15, 16)]
-        for xs in lift:
-            for x in xs:
-                g[20][x] = "."
-                g[19][x] = "B"
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); px = img.load()
     for y in range(N):
         for x in range(N):
@@ -62,7 +55,7 @@ def make(pal, face="idle", step=0):
             if ch in pal:
                 px[x, y] = pal[ch] + (255,)
     out = img.copy(); o = out.load()
-    for y in range(N):
+    for y in range(0 if False else N, N):  # the white outline is dotted in already
         for x in range(N):
             if px[x, y][3] == 0 and any(0 <= x + dx < N and 0 <= y + dy < N and px[x + dx, y + dy][3]
                                         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
