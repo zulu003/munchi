@@ -133,4 +133,8 @@ if __name__ == "__main__":
         if f.startswith("토끼") and f.endswith(".png") and f != "토끼_sleep.png":
             sheet(f).save(os.path.join(OUT, "곰돌이" + f[2:]))
             print("made", "곰돌이" + f[2:])
-    sleep_pic().save(os.path.join(OUT, "곰돌이_sleep.png"))
+    # asleep lying on its belly, chin on its paws (picked 2026-12-16 over the round ball, SLEEP above, and lying on its side)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bear_sleep_sian", os.path.join(HERE, "bear_sleep_sian.py"))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    m.belly().save(os.path.join(OUT, "곰돌이_sleep.png"))
