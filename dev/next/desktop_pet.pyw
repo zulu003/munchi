@@ -7384,6 +7384,9 @@ class Pet:
             if edible and other.is_food():
                 friends_of_food.append(other)
             elif other.state in ("walk", "rest", "fall"):
+                if (edible and other.goal is not None and other.goal.alive and other.goal.kind not in TOYS
+                        and other.goal is not item):
+                    continue  # still going after the last snack: that one first (or it would lie there forever)
                 other.goal, other.goal_until, other.kicks = item, time.time() + seconds, 0
         if edible and self.is_food():
             self.goal = None
@@ -7401,6 +7404,22 @@ class Pet:
         if self.state in ("climb", "hang", "rest") and self.goal is not None:
             self.state, self.vy = "fall", 0
         return item
+
+    def remember_items(self):
+        """A snack or toy nobody is going after any more (a party, a new snack came in between):
+        someone free goes and gets it, so nothing lies on the floor forever."""
+        now = time.time()
+        pets = self.group()
+        for item in [it for q in pets for it in q.items]:
+            if not item.alive or not item.resting or item.held_by is not None:
+                continue
+            if any(q.goal is item for q in pets) or any(q.state == "eat" for q in pets):
+                continue
+            free = [q for q in pets if q.goal is None and q.state == "walk" and q.free() and not q.partying()
+                    and not (item.kind not in TOYS and q.is_food())]
+            if free:
+                q = min(free, key=lambda q: abs(q.x + q.W / 2 - item.x))
+                q.goal, q.goal_until, q.kicks = item, now + 25, 0
 
     def snack(self):
         self.mission("snack")
@@ -9081,6 +9100,8 @@ class Pet:
             self.read_state()
         if self.tick % 17 == 0:
             self.refresh_platforms()
+        if self.friend_of is None and self.tick % 60 == 30:
+            self.remember_items()
         if self.tick % 1000 == 0 and self.skin_name and self.skin                 and skin_look(self.skin_name)[:-4] != self.skin["look"]:
             self.set_skin(self.skin_name, quiet=True)
             when = self.skin["look"].rsplit("@", 1)[-1]
