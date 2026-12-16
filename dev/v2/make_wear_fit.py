@@ -78,7 +78,14 @@ def frog_band(f, trim, base, shade, clasp=("#F4C542", "#D39A2A"), dots=None):
 def frog_ermine(f):
     return frog_band(f, ["#FFFFFF", "#FFFFFF", "#2B1D1D", "#FFFFFF", "#FFFFFF", "#FFFFFF"], "#C0392B", "#8F2222")
 
-HAT_DROP = {"개구리": 1}  # the shared hats sat a dot above the frog's bumps
+HAT_DROP = {"개구리": 1}
+ITEM_DROP = {"개구리": {"wear_witchhat": 2}}  # its wide brim floated over the frog's flat head  # the shared hats sat a dot above the frog's bumps
+def frog_bow(pal):
+    """a small bow just under the mouth, on top of the chin (the big one covered its mouth and cheek)"""
+    def item(f, sit):
+        nx = 17 + round(f.cx - sit.cx)
+        return art(["oo.oo", "obkho", "oo.oo"], nx - 2, f.eye + 3, pal)
+    return item
 FITS = {  # friend: {shared item to replace: its own}
     "개구리": {"wear_beanie": ("art", FROG_BEANIE), "wear_crown": ("art", FROG_CROWN),
              "wear_scarf": ("fn", frog_scarf), "wear_collar": ("fn", frog_ermine),
@@ -87,6 +94,8 @@ FITS = {  # friend: {shared item to replace: its own}
              "wear_kerchief": ("fn", lambda f: frog_scarf(f, "#8F2222", "#E05050", "#FFFFFF")),
              "wear_starcape": ("fn", lambda f: frog_band(f, ["#F4C542", "#D39A2A"], "#7B4FC9", "#5A35A0",
                                                          ("#FFF2B0", "#F4C542"), dots="#FFF2B0")),
+             "wear_bowtie": ("fns", frog_bow({"o": "#1C2557", "b": "#4A63C9", "k": "#1C2557", "h": "#8FA3EE"})),
+             "wear_orangebow": ("fns", frog_bow({"o": "#7A3A0A", "b": "#F29C38", "k": "#4B2E83", "h": "#FFD08A"})),
              "wear_raincoat": ("fn", lambda f: frog_band(f, ["#8A6A12"], "#F4C542", "#D9A520", ("#FFFFFF", "#FFFFFF")))},
 }
 # where the shared clothes go on the sitting friend (its json's wear spots), and the top row they were set on
@@ -107,10 +116,15 @@ def layer_px(f, spec, sit, key, layer):
         if fit and fit[0] == "art":
             x0, y0, rows, pal = fit[1]
             px.update({(x + round(f.cx - sit.cx), y + f.top - sit.top): c for (x, y), c in art(rows, x0, y0, pal).items()})
+        elif fit and fit[0] == "fns":
+            px.update(fit[1](f, sit))
         elif fit:
             px.update(fit[1](f))
         else:
-            px.update(item(spots(f, spec, sit)))
+            a = spots(f, spec, sit)
+            drop = ITEM_DROP.get(FRIEND, {}).get(item.__name__, 0)
+            a["head"] = (a["head"][0], a["head"][1] + drop)
+            px.update(item(a))
     for (x, y) in list(px):  # the white rim, outside the friend
         for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             if q not in px and not f.solid(*q):
