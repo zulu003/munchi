@@ -137,4 +137,10 @@ if __name__ == "__main__":
     import importlib.util
     spec = importlib.util.spec_from_file_location("bear_sleep_sian", os.path.join(HERE, "bear_sleep_sian.py"))
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-    m.belly_soft().save(os.path.join(OUT, "곰돌이_sleep.png"))  # the first one, edge fixed (the touch-up was liked less)
+    m.belly_soft().save(os.path.join(OUT, "곰돌이_sleep.png"))
+    # its own moves: honey pot (when the snack is honey), belly pat (full up), stretch-and-yawn
+    spec = importlib.util.spec_from_file_location("bear_moves_sian", os.path.join(HERE, "bear_moves_sian.py"))
+    mv = importlib.util.module_from_spec(spec); argv, sys.argv = sys.argv, sys.argv[:1] + [os.path.join(HERE, "out")]
+    spec.loader.exec_module(mv); sys.argv = argv
+    for name, sheet_img in mv.act_sheets().items():
+        sheet_img.save(os.path.join(OUT, "곰돌이_" + name + ".png")); print("made", "곰돌이_" + name + ".png")  # the first one, edge fixed (the touch-up was liked less)

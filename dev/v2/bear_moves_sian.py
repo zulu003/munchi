@@ -145,3 +145,38 @@ if __name__ == "__main__":
         still.paste(big, (x, 10), big); x += big.width + 10
     still.save(os.path.join(OUT, "새곰-동작-장면.png"))
     print("saved")
+
+# ----- the pictures the pet uses (25x25 frames): the pot sits right in front of the bear, inside its own frame
+def honey_in(t):
+    k = t
+    img = bear()
+    px, py = 16, 17
+    put(img, px, py, POT)
+    if k < 3:
+        return img
+    no_paws(img)
+    if k < 5:  # reaching over the pot
+        arm(img, 17, 16, 18, 14); put(img, 18, 12, PAW)
+    elif k < 8:  # paw in the honey
+        put(img, 18, 15, GOLD_PAW); put(img, px, py + 2, POT[2:])
+    elif k < 10:  # up it comes, dripping
+        put(img, 18, 12, GOLD_PAW); put(img, 19, 16, ["Y"])
+    elif k < 18:  # at its mouth: lick lick
+        happy_eyes(img)
+        mouth(img, 1 if k % 2 else 0)
+        put(img, 18 + (k % 2), 13, GOLD_PAW)
+    else:  # all gone: happy, a drop of honey on its chin
+        happy_eyes(img); mouth(img, 0)
+        put(img, 16, 16, ["Y"])
+    return img
+def frame(pic):
+    return pic.crop((PADL, PADT, PADL + N, PADT + N))
+def act_sheets():
+    """name -> sheet: honey (20 frames, once), pat (16, round and round), yawn (24, once)"""
+    out = {}
+    for name, fn, n in (("honey", honey_in, 20), ("pat", belly, 16), ("yawn", yawn, 24)):
+        s = Image.new("RGBA", (N * n, N), (0, 0, 0, 0))
+        for i in range(n):
+            s.alpha_composite(frame(fn(i)), (i * N, 0))
+        out[name] = s
+    return out
