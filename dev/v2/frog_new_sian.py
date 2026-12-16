@@ -159,3 +159,20 @@ HAND3 = [
     "..ABBBBBBBBBBBBBBBBBBBA..",
     "...AAAAAAAAAAAAAAAAAAA...",
 ]
+
+# small and compact (2026-12-16, "작고 컴팩트했으면"): about the old frog's size, the same bumps-and-eyes face
+SMALL = ["." * 25] * 12 + [
+    ".......AAAA...AAAA.......",
+    "......ABBBBA.ABBBBA......",
+    ".....ABCDDDBABCDDDBA.....",
+    "....ABDDGGDDBDDGGDDBA....",
+    "....ABDDGWDDDDDGWDDBA....",
+    "...ABDPPDDBDDBDDDPPDBA...",
+    "...ABDDDDDDBBDDDDDDDBA...",
+    "..ABEDDDDHHHHHHDDDDDBA...",
+    "..ABEEDDHHHHHHHHDDDDBA...",
+    "..ABEEBDDHHHHHHDDBEEBA...",
+    "..ABEEEBDDDDDDDDBEEEBA...",
+    "...ABBBBBBBBBBBBBBBBA....",
+    "....AAAAAAAAAAAAAAAA.....",
+]
