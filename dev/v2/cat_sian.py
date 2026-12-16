@@ -83,12 +83,12 @@ def swish(t):
     path = PATHS[(t // 3) % 4]
     fill = set()
     for x, y in path:
-        fill |= {(x + P, y), (x + P + 1, y)}
+        fill |= {(x + P, y)}  # one dot wide, with the dark edge round it
     for x, y in fill:
         if g[y][x][3] == 0 or (x - P) < 5:
             g[y][x] = D
     tip = path[-1]
-    g[tip[1]][tip[0] + P] = C; g[tip[1]][tip[0] + P + 1] = C
+    g[tip[1]][tip[0] + P] = C
     for x, y in fill:  # dark edge round the tail, but not over the body
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             xx, yy = x + dx, y + dy
