@@ -113,16 +113,46 @@ def leg(g, x0, y0, x1, y1):
     for dx in (-1, 0, 1, 2, 3):
         if 0 <= x1 + dx < N and 0 <= y1 < N:
             g[y1][x1 + dx] = "B"
-def legs(g, kind, up):
-    yb = 23 - up  # the bottom of the body, lifted
-    if kind == "push":   # pushing off: back legs straight down to the ground, front feet still down
-        leg(g, 5, yb, 4, 24); leg(g, 17, yb, 18, 24)
-    elif kind == "fly":  # in the air: back legs out long behind, front legs reaching forward
-        leg(g, 5, yb, 1, min(24, yb + 5)); leg(g, 17, yb, 20, min(24, yb + 3))
-    elif kind == "reach":  # coming down: all four reaching for the ground
-        leg(g, 5, yb, 5, 24); leg(g, 17, yb, 18, 24)
+def draw(g, x0, y0, rows):
+    for j, row in enumerate(rows):
+        for i, ch in enumerate(row):
+            if ch != "." and 0 <= x0 + i < N and 0 <= y0 + j < N and g[y0 + j][x0 + i] in ".A":
+                g[y0 + j][x0 + i] = ch
+def limb(g, pts, foot=True):
+    """a thick leg through the joints pts [(x, y), ...]: two dots wide, outlined, a webbed foot at the end"""
+    cells = set()
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(n + 1):
+            x = round(x0 + (x1 - x0) * i / n); y = round(y0 + (y1 - y0) * i / n)
+            cells |= {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)}
+    cells = {(x, y) for x, y in cells if 0 <= x < N and 0 <= y < N and g[y][x] in ".A"}
+    for x, y in cells:
+        g[y][x] = "E" if (x, y + 1) not in cells else "D"
+    for x, y in cells:
+        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if 0 <= x + a < N and 0 <= y + b < N and g[y + b][x + a] in ".A":
+                g[y + b][x + a] = "B"
+    if foot:  # three toes fanned at the end
+        fx, fy = pts[-1]
+        for a, b in ((-1, 0), (-1, 1), (-1, 2), (0, 2)):
+            if 0 <= fx + a < N and 0 <= fy + b < N and g[fy + b][fx + a] in ".A":
+                g[fy + b][fx + a] = "B"
+def kick(g, i, up):
+    """the jump, leg by leg (a frog's legs straighten out behind it, then fold back up):
+    push = the back leg straightening down and back, still on the ground; reach = straight out behind, long;
+    fold = bending back in at the knee; land = front paws reaching down. The body's bottom is at row 23 - up."""
+    yb = 23 - up
+    if i == 2:    # push off
+        limb(g, [(6, yb - 1), (3, yb + 1), (1, 22)])
+    elif i == 3:  # all the way out behind
+        limb(g, [(6, yb - 1), (3, yb + 1), (0, yb + 3)])
+    elif i == 4:  # folding: knee bends, foot comes forward under
+        limb(g, [(6, yb - 1), (2, yb + 1), (5, yb + 3)])
+    elif i == 5:  # coming down: front paws first
+        limb(g, [(17, yb - 1), (18, 22)], foot=False)
     return edge(g)
-LEGS = [None, None, "push", "fly", "fly", "reach", None, None]  # per hop frame
+LEGS = [None, None, True, True, True, True, None, None]  # per hop frame
 def pic(g):
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); px = img.load()
     for y in range(N):
@@ -135,7 +165,7 @@ def hop_sheet(mood):
     for i, (up, s) in enumerate(HOP):
         g = lift(squash(face(mood, i), s), up)
         if LEGS[i]:
-            g = legs(g, LEGS[i], up)
+            g = kick(g, i, up)
         out.alpha_composite(pic(g), (i * N, 0))
     return out
 def strip(pics):
@@ -184,6 +214,6 @@ if __name__ == "__main__":
     strip([tongue(k) for k in range(24)]).save(os.path.join(OUT, "개구리_tongue.png"))
     strip([croak(k) for k in range(16)]).save(os.path.join(OUT, "개구리_croak.png"))
     strip([pic(face("")), pic(squash(face(""), -1)), pic(squash(face("happy"), -2))]).save(os.path.join(OUT, "개구리_crouch.png"))
-    strip([pic(legs(lift(squash(face("happy"), 2), 4), "fly", 4))]).save(os.path.join(OUT, "개구리_stretch.png"))
+    strip([pic(kick(lift(squash(face("happy"), 2), 4), 3, 4))]).save(os.path.join(OUT, "개구리_stretch.png"))
     strip([pic(squash(face(""), -1))]).save(os.path.join(OUT, "개구리_land.png"))
     print("made in", OUT)
