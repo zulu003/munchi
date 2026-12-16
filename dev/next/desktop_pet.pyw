@@ -464,6 +464,14 @@ def cat_tail_cells(beat):
     return {(x, y): CAT_COLOURS[c] for (x, y), c in cells.items() if x < 2}
 
 
+# The penguin's flippers out at its sides, beating (picked 2026-12-16): when happy, petted, or lifted up (twice as fast)
+PENGUIN_FLIPPERS = {"art": (["..AA", ".ABB", "ABCB", "ABCB", "ABB.", ".AA."], [".AA.", "ABBA", "ABCB", "ABCB", ".ABB", "..AA"]),
+                    "drop": 3, "colours": ("#11111A", "#546E7A", "#7A96A3")}
+# a little fish tossed up over the head and gulped: how high it is (skin dots above the head) each beat
+FISH_ART = [".ff.f", "fffgf", ".ff.f"]
+FISH_HIGH = [8, 6, 4, 2, 1, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+FISH_COLOURS = {"f": "#6AB4E8", "g": "#3C82C8"}
+
 WING_UP = ["...AA", "..ABB", ".ABDB", "ABCCB", "ABCBA", ".AA.."]
 WING_DOWN = [".AA..", "ABCBA", "ABCCB", ".ABDB", "..ABB", "...AA"]
 
@@ -480,7 +488,7 @@ LINES = {
             "dizzy": ["…방금 건 못 본 걸로 해", "하악…"], "cross": ["하악! 그만해!", "한 번만 더 하면 할퀼 거야"],
             "eat": ["…나쁘지 않네", "(조용히 냠냠)"], "kick": ["톡.", "(앞발로 툭)"], "catch": ["흥, 이 정도야 쉽지", "(사냥 성공)"],
             "balloon": ["…높은 데는 좋아", "흥, 신난 거 아니야"], "pop": ["냐아앗?!", "…놀란 거 아니거든"]},
-    "펭귄": {"held": ["어라~ 하늘을 나네~", "천천히 내려 줘~"], "thrown": ["나도 날 수 있었구나~"],
+    "펭귄": {"held": ["와아~ 하늘이다!", "파닥파닥! 나 날고 있어!", "높다 높다~ 신난다!"], "thrown": ["나도 날 수 있었구나~"],
            "dizzy": ["빙글빙글~ 그래도 괜찮아~", "뒤뚱… 어지러워~"], "cross": ["으음… 이제 그만해 줄래~?"],
            "eat": ["생선은 아니지만 맛있어~", "천천히 냠냠~"], "catch": ["오~ 잡았다~"],
            "balloon": ["드디어 날아 본다~", "둥실둥실~ 평화롭다"], "pop": ["펑…! 어, 놀랐다~"]},
@@ -7184,13 +7192,14 @@ class Pet:
             self.wing_up = up
             for side, (w, c) in enumerate(wings):
                 c.delete("all")
-                art = WING_UP if up else WING_DOWN
+                art = bird.get("art", (WING_UP, WING_DOWN))[0 if up else 1]
                 for j, row in enumerate(art):
                     if side:
                         row = row[::-1]
                     for i, ch in enumerate(row):
                         if ch in colour:
-                            c.create_rectangle(i * z, (j + (0 if up else 4)) * z, (i + 1) * z, (j + 1 + (0 if up else 4)) * z,
+                            drop = 0 if up else bird.get("drop", 4)
+                            c.create_rectangle(i * z, (j + drop) * z, (i + 1) * z, (j + 1 + drop) * z,
                                                fill=colour[ch], width=0)
         top = int(self.y + SKIN_TOP + 6 * z)
         wings[0][0].geometry(f"{5 * z}x{10 * z}+{int(self.x - 4 * z)}+{top}")
@@ -7238,6 +7247,30 @@ class Pet:
                 pic.put("#FF8C96", to=(xx * z, 5 * z, (xx + 1) * z, 6 * z))
         cache[key] = (frame, pic)
         return pic
+
+    def draw_fish(self, beat, flip, top):
+        z = self.skin["zoom"]
+        size = self.skin["w"] // z
+        art = FISH_ART if beat % 4 < 2 else [r[::-1] for r in FISH_ART]
+        for j, row in enumerate(art):
+            for i, ch in enumerate(row):
+                if ch in FISH_COLOURS:
+                    x = 8 + i
+                    if flip:
+                        x = size - 1 - x
+                    y = top + (FISH_HIGH[beat] - 8 + j) * z
+                    self.canvas.create_rectangle(x * z, y, (x + 1) * z, y + z, fill=FISH_COLOURS[ch], width=0)
+
+    def penguin_fish(self):
+        """Tosses a little fish up, watches it, gulps it."""
+        self.fish_t0 = time.time()
+        self.pause = max(self.pause, 80)
+        self.set_local("star", 1.8, random.choice(["물고기다~", "간식 시간!", "던져서 받아 먹기~"]))
+        self.root.after(1800, lambda: getattr(self, "alive", True) and (self.set_local("happy", 2), self.say(random.choice(["꿀꺽! 맛있다~", "냠! 바다 맛~"]), 1.6)))
+
+    def penguin_happy(self, seconds=2.5):
+        self.flippers_until = time.time() + seconds
+        self.set_local("happy", seconds)
 
     def draw_steam(self, phase, flip, top):
         z = self.skin["zoom"]
@@ -7445,6 +7478,8 @@ class Pet:
             self.set_local("love", 2.5, random.choice(PAT_WORDS[level]))
         if self.skin_name == "고양이.png" and self.local_mood == "love" and random.random() < 0.7:
             self.knead()  # happy: kneading
+        if self.skin_name == "펭귄.png" and self.local_mood == "love":
+            self.penguin_happy()  # happy: flippers going
         if level >= 3 or self.outfit == "러블리":
             self.hop(-5)
         if self.outfit == "러블리" and time.time() - self.last_bond > 8:
@@ -8334,6 +8369,9 @@ class Pet:
         """A skin's own habit, the weather, a close friend's nuzzle. True if it was one."""
         now = time.time()
         z = SKIN_ZOOM
+        if kind == "slide" and self.skin_name == "펭귄.png" and random.random() < 0.5:
+            self.penguin_fish()
+            return True
         if kind in ("slide", "roll"):
             self.pause = 0
             self.slide_until = now + 1.3
@@ -9518,7 +9556,11 @@ class Pet:
                 self.dir = -self.dir
 
     def draw(self):
-        if self.state != "fall" and getattr(self, "wings", None):  # caught mid-air, or anything else: wings away
+        penguin_flap = self.skin_name == "펭귄.png" and self.skin and (
+            self.state == "held" or (time.time() < getattr(self, "flippers_until", 0) and self.state in ("walk", "rest")))
+        if penguin_flap:
+            self.flap_wings(dict(PENGUIN_FLIPPERS, beat=1 if self.state == "held" else 2))
+        elif getattr(self, "wings", None) and (self.state != "fall" or self.skin_name not in FLAPPERS):  # wings away
             self.fold_wings()
         mood = self.mood()
         arms_up = self.state in ("held", "climb", "hang", "follow") or mood == "party"
@@ -9533,6 +9575,8 @@ class Pet:
         if self.skin:
             look = "held" if self.state == "held" and "held" in self.skin["moods"] else mood
             straining = bool(getattr(self, "wings", None)) and self.skin_name == "닭.png"
+            if self.skin_name == "펭귄.png" and self.state == "held" and "happy" in self.skin["moods"]:
+                look = "happy"  # up in the sky: so happy
             if straining:
                 look = "idle"  # its own face goes on top: squeezed eyes, sweat
             pic = self.skin["moods"].get(look)
@@ -9603,12 +9647,19 @@ class Pet:
             elif getattr(self, "tail_win", None):
                 self.put_tail_away()
             steam = (self.tick // 4) % 3 if straining else None
+            fish_t = time.time() - getattr(self, "fish_t0", -99)
+            fish = int(fish_t / 0.11) if 0 <= fish_t < 0.11 * len(FISH_HIGH) and self.state in ("walk", "rest") else None
+            if fish is not None:
+                steam = (steam, fish)
             look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit, lift, shift, posing, steam)
             if look_now == getattr(self, "last_drawn", None):
                 return
             self.last_drawn = look_now
             self.canvas.delete("all")
             self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
+            if fish is not None:
+                steam = steam[0]
+                self.draw_fish(fish, flip, SKIN_TOP + bounce)
             if steam is not None:  # steam puffing off its hot head
                 self.draw_steam(steam, flip, SKIN_TOP + bounce)
             if self.outfit and not posing and not (acting and look in self.skin.get("bare", ())):
