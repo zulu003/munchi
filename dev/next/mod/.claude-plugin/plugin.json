@@ -1,0 +1,6 @@
+{
+  "name": "pixel-pet",
+  "version": "0.1.0",
+  "description": "뭉치: 작업에 반응하고 레벨업하는 주황 픽셀 펫",
+  "types": "./types/index.d.ts"
+}
