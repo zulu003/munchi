@@ -6891,6 +6891,8 @@ class Pet:
         if self.state == "bite":
             return "bite"
         if self.state == "eat":
+            if self.local_mood == "honey" and time.time() < self.local_until:
+                return "honey"  # the bear with its honey pot
             return "eat"
         if self.state == "rush":
             return "star"
@@ -7418,6 +7420,10 @@ class Pet:
         self.set_local("tongue", 24 * 0.14, random.choice(["어? 날벌레다…", "윙윙 소리가…", "저기 뭐가 날아다녀"]))
         self.root.after(2200, lambda: getattr(self, "alive", True) and self.say(random.choice(["냠!", "낼름! 꿀꺽~", "잡았다! 냠냠"]), 1.6))
 
+    def bear_can(self, act):
+        """The bear (the new one, 2026-12) has its own moves: honey, pat, yawn."""
+        return self.skin_name == "곰돌이.png" and bool(self.skin) and act in self.skin.get("acts", ())
+
     def frog_croak(self):
         self.act_t0 = time.time()
         self.pause = max(self.pause, 60)
@@ -7914,6 +7920,13 @@ class Pet:
                 self.say("호호… 뜨끈뜨끈해~", 2.5)
                 self.bond(3)
                 self.root.after(5600, lambda: self.set_local("sleepy", 4, "배부르다… 꾸벅"))
+            elif item.kind == "honey" and self.bear_can("honey"):  # the bear's honey pot: paw in, lick lick
+                self.act_t0 = now
+                self.state_until = now + 3.4
+                self.set_local("honey", 3.7)  # a touch past the meal, so the chewing face never shows
+                self.say(random.choice(["꿀이다! 꿀단지 냠냠~", "꿀! 내가 제일 좋아하는 거!"]), 1.6)
+                self.root.after(1500, lambda: getattr(self, "alive", True) and self.state == "eat"
+                                and self.say(random.choice(["츄릅~ 달다 달아", "쪽쪽… 꿀맛이야!"]), 1.6))
             elif item.kind == "strawcake":  # sweet: a dance, and the friends come for a bite
                 self.say("딸기 케이크다~! 냠!", 2)
                 self.earn("snack")
@@ -8519,6 +8532,10 @@ class Pet:
                 self.set_local("loaf", 5, random.choice(["냐아~ 식빵 굽는 중", "골골골…", "앞발 쏙~ 식빵 완성"]))
             else:
                 self.set_local("sleepy", 5, random.choice(["냐아~ 식빵 굽는 중", "골골골…"]))
+        elif kind == "sniff" and self.bear_can("yawn") and random.random() < 0.5:  # a big stretch-and-yawn
+            self.act_t0 = now
+            self.pause = max(self.pause, 50)
+            self.set_local("yawn", 3.6, random.choice(["하아아암~", "으아암… 기지개 쭉~", "하암… 졸리다"]))
         elif kind == "sniff":
             self.pause = max(self.pause, 90)
             self.set_local("star", 2.5, random.choice(["킁킁… 꿀 냄새?", "어디서 달콤한 냄새가…"]))
@@ -9481,6 +9498,10 @@ class Pet:
                 if self.trait("sleepy_after_meal"):
                     self.set_local("sleepy", 6, random.choice(["배부르니까 졸려…", "꿀꿀… 음냐…"]))
                     self.pause = max(self.pause, 200)
+                elif self.bear_can("pat"):  # full up: the bear pats its belly, 통통
+                    self.act_t0 = now
+                    self.pause = max(self.pause, 40)
+                    self.set_local("pat", 2.4, random.choice(["배부르다~ 통통", "통통! 배가 빵빵해", "잘 먹었다~ 통통"]))
                 else:
                     self.set_local("happy", 2.5, random.choice(self.trait("ate") or ["꿀맛!", "배부르다~", "또 줘!", "맛있었어요!"]))
         elif self.state == "walk":
