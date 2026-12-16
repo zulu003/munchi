@@ -9172,7 +9172,9 @@ class Pet:
                     fl, fr = max(free, key=lambda f: f[1] - f[0])
                     if fr - fl >= max(80, self.W):
                         plats.append((hwnd, (fl, wt_, fr, wb)))
-            above.append(rect)
+            ex = user32.GetWindowLongW(hwnd, -20)
+            if not ex & 0xA0:  # tool windows and click-through overlays (a monitor app's see-through layer) hide nothing
+                above.append(rect)
         self.platforms = plats
 
     def loop(self):
