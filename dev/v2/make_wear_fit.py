@@ -1,0 +1,143 @@
+"""Clothes fitted to one friend, frame by frame (2026-12-16: the user wants clothes to follow each friend's body
+and moves, not one picture laid on everyone). For every outfit it measures the friend's walking frames (where
+its head bumps are, its eyes, how wide its body is under the cheeks), puts the pet's own clothes there, with
+hand-drawn pieces where the shared ones don't suit (the frog's beanie, crown and scarf), and writes
+skins/<friend>_옷_<outfit>.png: one column per walking frame, the head layer on top, the body layer below,
+each frame OUTFIT_PAD dots bigger all round than the friend's, the white rim included. The pet uses these
+instead of the shared clothes when they are there.
+    python make_wear_fit.py 개구리 [--out folder]"""
+import os, sys
+from PIL import Image
+PET = os.path.expanduser("~/.claude/pixel-pet/desktop_pet.pyw")
+SK = os.path.expanduser("~/.claude/pixel-pet/skins")
+FRIEND = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "개구리"
+OUT = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else SK
+src = open(PET, encoding="utf-8-sig").read()
+src = src.replace('kernel32.CreateMutexW(None, False, "pixel-pet-munchi")', 'None').replace("    sys.exit(0)", "    pass", 1).replace('if __name__ == "__main__":', 'if False:')
+_argv = sys.argv; sys.argv = [PET]
+pet = {"__name__": "wearfit", "__file__": PET}; exec(compile(src, "pet", "exec"), pet)
+sys.argv = _argv
+P = pet["OUTFIT_PAD"]
+
+def art(rows, x0, y0, pal):
+    return {(x0 + i, y0 + j): pal[c] for j, r in enumerate(rows) for i, c in enumerate(r) if c != "."}
+
+# ----- the frog: hand-drawn on the sitting frog (top of its bumps at row 12), moved with its head
+FROG_BEANIE = (8, 7, ["......WW......",
+                      ".....WwwW.....",
+                      "....ooooooo...",
+                      "...orrhrrrso..",
+                      "..orhrrrrrrso.",
+                      ".oCwCwCwCwCwCo",
+                      ".oCwCwCwCwCwCo"],
+               {"o": "#5E1414", "r": "#C0392B", "s": "#8F2222", "h": "#E86A5C", "w": "#F2ECE4", "C": "#D8D0C4", "W": "#FFFFFF"})
+FROG_CROWN = (7, 8, ["..y....yy....y..",
+                     ".ogo..oggo..ogo.",
+                     ".oggoogyygooggo.",
+                     ".oGRGGGRRGGGRGo.",
+                     ".oooooooooooooo."],
+              {"o": "#8A5A10", "g": "#F4C542", "G": "#D39A2A", "y": "#FFF2B0", "R": "#E05050"})
+
+class Frame:
+    def __init__(self, im):
+        self.im = im; self.n = im.height
+        self.top = min(y for y in range(self.n) for x in range(self.n) if self.solid(x, y))
+        xs = [x for x in range(self.n) if self.solid(x, self.top)]  # the head's top (both eye bumps)
+        self.cx = (min(xs) + max(xs)) / 2
+        self.eye = max(y for y in range(self.n) for x in range(self.n) if im.getpixel((x, y))[3] and im.getpixel((x, y))[:3] == (0, 0, 0))
+    def solid(self, x, y):
+        p = self.im.getpixel((x, y)) if 0 <= x < self.n and 0 <= y < self.n else (0, 0, 0, 0)
+        return p[3] > 0 and p[:3] != (255, 255, 255)
+    def row(self, y):
+        xs = [x for x in range(self.n) if self.solid(x, y)]
+        return (min(xs), max(xs)) if xs else (0, 0)
+
+def frog_scarf(f, o="#1F4D3A", b="#3FA36B", w="#F2ECE4"):
+    """one soft band just under the cheeks, inside the body's edge, a little knot hanging at the front"""
+    y = f.eye + 2
+    a, z = f.row(y)
+    px = {}
+    for x in range(a + 1, z):
+        px[(x, y)] = w if x % 3 == 0 else b
+        px[(x, y + 1)] = o
+    px.update(art(["obbo", "owbo", ".oo."], a + 3, y + 1, {"o": o, "b": b, "w": w}))
+    return px
+def frog_band(f, trim, base, shade, clasp=("#F4C542", "#D39A2A"), dots=None):
+    """a collar: a trimmed edge under the cheeks and a band below it, a clasp at the front"""
+    y = f.eye + 2
+    a, z = f.row(y)
+    px = {(x, y): trim[(x - a) % len(trim)] for x in range(a - 1, z + 2)}
+    a2, z2 = f.row(y + 1)
+    px.update({(x, y + 1): (base if (x - a2) % 5 else shade) for x in range(a2, z2 + 1)})
+    if dots:
+        for x in range(a2 + 2, z2, 4):
+            px[(x, y + 1)] = dots
+    c = round(f.cx)
+    px[(c + 3, y + 1)], px[(c + 2, y + 1)] = clasp
+    return px
+def frog_ermine(f):
+    return frog_band(f, ["#FFFFFF", "#FFFFFF", "#2B1D1D", "#FFFFFF", "#FFFFFF", "#FFFFFF"], "#C0392B", "#8F2222")
+
+HAT_DROP = {"개구리": 1}  # the shared hats sat a dot above the frog's bumps
+FITS = {  # friend: {shared item to replace: its own}
+    "개구리": {"wear_beanie": ("art", FROG_BEANIE), "wear_crown": ("art", FROG_CROWN),
+             "wear_scarf": ("fn", frog_scarf), "wear_collar": ("fn", frog_ermine),
+             # the shared neckwear is thick and covers the frog's face: thin bands under its cheeks instead
+             "wear_redscarf": ("fn", lambda f: frog_scarf(f, "#5E1414", "#C0392B", "#FFFFFF")),
+             "wear_kerchief": ("fn", lambda f: frog_scarf(f, "#8F2222", "#E05050", "#FFFFFF")),
+             "wear_starcape": ("fn", lambda f: frog_band(f, ["#F4C542", "#D39A2A"], "#7B4FC9", "#5A35A0",
+                                                         ("#FFF2B0", "#F4C542"), dots="#FFF2B0")),
+             "wear_raincoat": ("fn", lambda f: frog_band(f, ["#8A6A12"], "#F4C542", "#D9A520", ("#FFFFFF", "#FFFFFF")))},
+}
+# where the shared clothes go on the sitting friend (its json's wear spots), and the top row they were set on
+def spots(f, spec, sit):
+    w = spec["wear"]
+    dx, dy = round(f.cx - sit.cx), f.top - sit.top
+    a, z = f.row(f.eye + 2)
+    return {"head": (w["head"][0] + dx, w["head"][1] + dy + HAT_DROP.get(FRIEND, 0)), "head_w": int(w["head_w"]),
+            "eyes": [(e[0] + dx, e[1] + dy) for e in w["eyes"]],
+            "neck": (round(f.cx) - 1, f.eye + 2), "neck_w": max(6, z - a - 2),
+            **{k: w[k] for k in ("tie", "rain") if k in w}}
+
+def layer_px(f, spec, sit, key, layer):
+    px = {}
+    own = FITS.get(FRIEND, {})
+    for item in pet["OUTFITS"][key][layer]:
+        fit = own.get(item.__name__)
+        if fit and fit[0] == "art":
+            x0, y0, rows, pal = fit[1]
+            px.update({(x + round(f.cx - sit.cx), y + f.top - sit.top): c for (x, y), c in art(rows, x0, y0, pal).items()})
+        elif fit:
+            px.update(fit[1](f))
+        else:
+            px.update(item(spots(f, spec, sit)))
+    for (x, y) in list(px):  # the white rim, outside the friend
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if q not in px and not f.solid(*q):
+                px[q] = "#FFFFFF"
+    return px
+
+def sheet(key, frames, spec):
+    sit = frames[0]
+    n = sit.n; c = n + 2 * P
+    out = Image.new("RGBA", (c * len(frames), 2 * c), (0, 0, 0, 0))
+    for i, f in enumerate(frames):
+        for layer in (0, 1):
+            for (x, y), col in layer_px(f, spec, sit, key, layer).items():
+                x, y = int(round(x)), int(round(y))
+                if -P <= x < n + P and -P <= y < n + P:
+                    out.putpixel((i * c + x + P, layer * c + y + P), tuple(int(col[k:k + 2], 16) for k in (1, 3, 5)) + (255,))
+    return out
+
+if __name__ == "__main__":
+    import json
+    spec = json.load(open(os.path.join(SK, FRIEND + ".json"), encoding="utf-8"))
+    walk = Image.open(os.path.join(SK, FRIEND + ".png")).convert("RGBA")
+    n = walk.height
+    frames = [Frame(walk.crop((i * n, 0, i * n + n, n))) for i in range(walk.width // n)]
+    os.makedirs(OUT, exist_ok=True)
+    for key in pet["OUTFITS"]:
+        if key in pet.get("SECRET_OUTFITS", ()) or key == "디바":  # the bear's own secret look stays the bear's
+            continue
+        sheet(key, frames, spec).save(os.path.join(OUT, f"{FRIEND}_옷_{key}.png"))
+    print("made in", OUT)
