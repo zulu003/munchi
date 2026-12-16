@@ -22,15 +22,14 @@ def canvas():
     return Image.new("RGBA", (N + 2 * PAD, N + 8), (0, 0, 0, 0))
 TOP = 8
 # ----- 가. 뒤뚱뒤뚱: the whole body rocks from foot to foot (tipped a few degrees each way), a little bob in the middle
-LEAN = [-4, -4, 0, 4, 4, 0]  # a gentle rock, no bounce
+LEAN = [-4, 0, 4, 0]  # with the walking pictures' own steps: tip toward the foot that is down
+WALK = [sheet.crop((i * N, 0, i * N + N, N)) for i in range(1, sheet.width // N)]
 def waddle(t):
     img = canvas()
-    k = (t // 2) % len(LEAN)
+    k = (t // 3) % len(LEAN)
     big = canvas()
-    big.alpha_composite(base, (PAD, TOP))
-    tipped = big.rotate(LEAN[k], resample=Image.NEAREST, center=(PAD + N / 2, TOP + N - 0.5))
-    bob = 0
-    img.alpha_composite(tipped, (0, bob))
+    big.alpha_composite(WALK[k % len(WALK)], (PAD, TOP))
+    img.alpha_composite(big.rotate(LEAN[k], resample=Image.NEAREST, center=(PAD + N / 2, TOP + N - 0.5)))
     return img
 # ----- 나. 파닥파닥: happy, flippers out at both sides, beating fast
 FLIP_UP = ["..AA", ".ABB", "ABDB", "ABDB", "ABB.", ".AA."]
@@ -115,9 +114,9 @@ for t in range(48):
         d.text((W * 2 + W // 2 + 70, H2 - 170), "꿀꺽!", font=small, fill=(40, 90, 160))
     frames.append(im)
 frames[0].save(os.path.join(OUT, "펭귄-시안.gif"), save_all=True, append_images=frames[1:], duration=110, loop=0)
-still = Image.new("RGB", (9 * 27 * 6 + 200, (N + 8) * 6 + 30), (214, 228, 238))
+still = Image.new("RGB", (10 * 27 * 6 + 220, (N + 8) * 6 + 30), (214, 228, 238))
 x = 10
-for pic in (waddle(0), waddle(4), waddle(6), flap(0), flap(2), fish(9), fish(18), held(0), held(3)):
+for pic in (waddle(0), waddle(3), waddle(6), waddle(9), flap(0), flap(2), fish(9), fish(18), held(0), held(3)):
     big = pic.resize((pic.width * 6, pic.height * 6), Image.NEAREST)
     still.paste(big, (x, 15), big); x += big.width + 20
 still.save(os.path.join(OUT, "펭귄-시안-장면.png"))
