@@ -38,18 +38,22 @@ FROG_CROWN = (7, 8, ["..y....yy....y..",
                      ".oooooooooooooo."],
               {"o": "#8A5A10", "g": "#F4C542", "G": "#D39A2A", "y": "#FFF2B0", "R": "#E05050"})
 
+# how far right the friend's own body goes, when it holds something beside it (the devil's trident, x 16-22):
+# what it holds is left out of the measuring
+BODY_W = {"데빌": 16}
 class Frame:
     def __init__(self, im):
         self.im = im; self.n = im.height
-        self.top = min(y for y in range(self.n) for x in range(self.n) if self.solid(x, y))
-        xs = [x for x in range(self.n) if self.solid(x, self.top)]  # the head's top (both eye bumps)
+        self.w = BODY_W.get(FRIEND, self.n)
+        self.top = min(y for y in range(self.n) for x in range(self.w) if self.solid(x, y))
+        xs = [x for x in range(self.w) if self.solid(x, self.top)]  # the head's top (both eye bumps, both horns)
         self.cx = (min(xs) + max(xs)) / 2
-        self.eye = max(y for y in range(self.n) for x in range(self.n) if im.getpixel((x, y))[3] and im.getpixel((x, y))[:3] == (0, 0, 0))
+        self.eye = max(y for y in range(self.n) for x in range(self.w) if im.getpixel((x, y))[3] and im.getpixel((x, y))[:3] == (0, 0, 0))
     def solid(self, x, y):
         p = self.im.getpixel((x, y)) if 0 <= x < self.n and 0 <= y < self.n else (0, 0, 0, 0)
         return p[3] > 0 and p[:3] != (255, 255, 255)
     def row(self, y):
-        xs = [x for x in range(self.n) if self.solid(x, y)]
+        xs = [x for x in range(self.w) if self.solid(x, y)]
         return (min(xs), max(xs)) if xs else (0, 0)
 
 def frog_scarf(f, o="#1F4D3A", b="#3FA36B", w="#F2ECE4"):
@@ -79,6 +83,11 @@ def frog_ermine(f):
     return frog_band(f, ["#FFFFFF", "#FFFFFF", "#2B1D1D", "#FFFFFF", "#FFFFFF", "#FFFFFF"], "#C0392B", "#8F2222")
 
 HAT_DROP = {"개구리": 1}
+NECK_DROP = {"데빌": 1}  # the devil's neckwear goes round the top one's bottom edge, below its mouth and fang
+HORNS = {"데빌": 3}
+# a hat's own width on this friend: the devil's soft hats fit between its horns, brimmed ones stay wide
+# and the horns poke out through the brim
+ITEM_W = {"데빌": {"wear_beanie": 10, "wear_santahat": 10}}  # rows of horn from the top: they poke out through any hat
 ITEM_DROP = {"개구리": {"wear_witchhat": 2}}  # its wide brim floated over the frog's flat head  # the shared hats sat a dot above the frog's bumps
 def frog_bow(pal):
     """a small bow just under the mouth, on top of the chin (the big one covered its mouth and cheek)"""
@@ -105,7 +114,7 @@ def spots(f, spec, sit):
     a, z = f.row(f.eye + 2)
     return {"head": (w["head"][0] + dx, w["head"][1] + dy + HAT_DROP.get(FRIEND, 0)), "head_w": int(w["head_w"]),
             "eyes": [(e[0] + dx, e[1] + dy) for e in w["eyes"]],
-            "neck": (round(f.cx) - 1, f.eye + 2), "neck_w": max(6, z - a - 2),
+            "neck": (round(f.cx) - 1, f.eye + 2 + NECK_DROP.get(FRIEND, 0)), "neck_w": max(6, z - a - 2),
             **{k: w[k] for k in ("tie", "rain") if k in w}}
 
 def layer_px(f, spec, sit, key, layer):
@@ -124,7 +133,13 @@ def layer_px(f, spec, sit, key, layer):
             a = spots(f, spec, sit)
             drop = ITEM_DROP.get(FRIEND, {}).get(item.__name__, 0)
             a["head"] = (a["head"][0], a["head"][1] + drop)
+            a["head_w"] = ITEM_W.get(FRIEND, {}).get(item.__name__, a["head_w"])
             px.update(item(a))
+    if layer == 0 and FRIEND in HORNS:  # the horns come out through the hat
+        for y in range(f.top, f.top + HORNS[FRIEND]):
+            for x in range(f.w):
+                if f.solid(x, y) and (x, y) in px:
+                    px[(x, y)] = "#%02X%02X%02X" % f.im.getpixel((x, y))[:3]
     for (x, y) in list(px):  # the white rim, outside the friend
         for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             if q not in px and not f.solid(*q):
