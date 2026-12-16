@@ -38,40 +38,42 @@ def letters(frame):
             if g[y][x] == "A" and 0 < x < N - 1 and g[y][x - 1] not in ".A" and g[y][x + 1] not in ".A":
                 g[y][x] = "W" if "G" in (g[y][x - 1], g[y - 1][x]) else "C"
     return g
-EARS = [  # rows 0-8: round bear ears instead of long bunny ones
+EARS = [  # rows 0-8: round bear ears (2x2 pink inside) instead of long bunny ones
     ".........................",
     ".........................",
     ".........................",
     ".........................",
-    ".........................",
-    "......AAA.....AAA........",
-    ".....ABBBA...ABBBA.......",
-    "....ABIIDBAAABDIIBA......",
-    "....ABEDDBBBBBDDDDBBAA...",
+    ".....AAAA....AAAA........",
+    "....ABBBBA..ABBBBA.......",
+    "...ABIIDDBAABDIIDBA......",
+    "...ABIIDDBBBBDIIDDBA.....",
+    "...ABEDDCCDDDDDDDDDDBA...",
 ]
 def make(cols, face="idle", fi=0):
     g = letters(bunny.crop((fi * N, 0, fi * N + N, N)))
-    for y, row in enumerate(EARS):
-        g[y] = list(row)
-    # where's the face? the bunny's eyes and nose
+    # where's the face? the bunny's eyes and nose; the ears follow the head as it bobs and leans
     eyes = sorted({(x, y) for y in range(N) for x in range(N) if g[y][x] in "GW"})
+    dx = min(x for x, _ in eyes) - 12; dy = min(y for _, y in eyes) - 12
+    for y in range(0, 9 + dy):
+        g[y] = ["."] * N
+    for y, row in enumerate(EARS):
+        for x, ch in enumerate(row):
+            if 0 <= x + dx < N and 0 <= y + dy < N and (ch != "." or y < 8):
+                g[y + dy][x + dx] = ch
     nose = [(x, y) for y in range(N) for x in range(N) if g[y][x] == "N"]
     nx, ny = nose[0] if nose else (16, 14)
-    for x, y in ((nx - 1, ny), (nx + 1, ny), (nx - 1, ny + 1), (nx, ny + 1), (nx + 1, ny + 1), (nx - 2, ny + 1), (nx + 2, ny + 1)):
-        if g[y][x] in "DEC":
-            g[y][x] = "H"
-    g[ny][nx] = "N"
-    g[ny + 1][nx] = "B"  # little mouth
-    ex = min(x for x, _ in eyes); ey = max(y for _, y in eyes)
-    eyes = [(x, y) for x, y in eyes if g[y][x] in "GW"]
-    if g[ey + 1][ex - 1] in "DEC":
-        g[ey + 1][ex - 1] = "P"
-    # tummy
-    for y in range(N):
-        for x in range(N):
-            if 18 <= y <= 20 and nx - 7 <= x <= nx - 1 and g[y][x] == "D" and g[y - 1][x] != "B":
-                if abs(x - (nx - 4)) + abs(y - 19) <= 3:
-                    g[y][x] = "H"
+    def paint(cells, ch):
+        for x, y in cells:
+            if g[y][x] in "DEC":
+                g[y][x] = ch
+    # a round cream snout patch with a 2-dot nose, flat in the face (no snout sticking out)
+    paint([(nx - 2, ny), (nx + 1, ny)] + [(nx + i, ny + 1) for i in range(-2, 2)] + [(nx - 1, ny + 2), (nx, ny + 2)], "H")
+    g[ny][nx - 1] = g[ny][nx] = "N"
+    # pink cheeks under both eyes
+    ex = min(x for x, _ in eyes); ex2 = max(x for x, _ in eyes); ey = max(y for _, y in eyes)
+    paint([(ex - 1, ey + 1), (ex2 + 1, ey + 1)], "P")
+    # an oval tummy
+    paint([(nx + i, ny + 4) for i in range(-4, 0)] + [(nx + i, ny + 5) for i in range(-5, 1)] + [(nx + i, ny + 6) for i in range(-4, 0)], "H")
     if face == "happy":
         for x, y in eyes:
             g[y][x] = "D"
