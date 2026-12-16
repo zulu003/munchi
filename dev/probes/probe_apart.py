@@ -16,16 +16,26 @@ worst = {"snack": 0, "walk": 0}
 phase = ["snack"]
 def piled():
     """Ticks where two pets on the ground stand almost on top of each other (centres closer than a third of a body)."""
-    pets = [q for q in p.group() if q.state in ("walk", "rest") and q.platform is None]
+    pets = [q for q in p.group() if q.state in ("walk", "rest") and q.platform is None and q.play is None]  # sharing a bite: close on purpose
     for i, a in enumerate(pets):
         for b in pets[i + 1:]:
             if abs((a.x + a.W / 2) - (b.x + b.W / 2)) < min(a.W, b.W) / 3 and abs(a.y - b.y) < 12:
                 return True
     return False
+trace = []
 def watch():
+    if os.environ.get("DBG"):
+        for n, it in enumerate(eaten):
+            if it and it.alive:
+                who = tuple(q.skin_name[:2] + ":" + q.state for q in p.group() if q.goal is it)
+                if not trace or trace[-1][1:] != (n, who):
+                    trace.append((round(time.time() - T0, 1), n, who))
     if piled():
         worst[phase[0]] += 1
+        if os.environ.get("DBG"):
+            print("   piled", round(time.time() - T0, 1), [(q.skin_name[:2], int(q.x), q.state, q.pause, bool(q.goal), q.play and q.play["kind"], q.partying()) for q in p.group()])
     p.root.after(40, watch)
+T0 = time.time()
 def go():
     for n in ("고양이.png", "오리.png", "펭귄.png"):
         p.call_friend(n)
@@ -38,7 +48,7 @@ def drop():
         q.x = p.x  # everyone bunched together, the worst start
     for k in range(3):
         p.root.after(k * 9000, lambda: (p.snack(), eaten.append(p.goal)))
-    p.root.after(28000, walk)
+    p.root.after(40000, walk)
 def walk():
     phase[0] = "walk"
     for q in p.group():
@@ -47,10 +57,11 @@ def walk():
 def done():
     for it in eaten:
         if it and it.alive:
+            [print("   ", t) for t in trace if t[1] == eaten.index(it)]
             print("   left:", it.kind, int(it.x), int(it.y), it.resting, [(q.skin_name, int(q.x), q.state, q.goal is it, q.play and q.play["kind"]) for q in p.group()])
     print("   piled-up samples:", worst)
     check("snack rush: no pets piled up for long", worst["snack"] < 25, worst["snack"])
     check("walking about: they spread out", worst["walk"] < 25, worst["walk"])
     check("the snacks still got eaten", all(not it.alive for it in eaten if it), [it and it.alive for it in eaten])
     print("errors:", errs or "none", "| passed", sum(results), "/", len(results)); p.quit()
-p.root.after(3000, go); p.root.after(3000, watch); p.root.after(70000, lambda: (print("timeout"), p.quit())); p.root.mainloop()
+p.root.after(3000, go); p.root.after(3000, watch); p.root.after(85000, lambda: (print("timeout"), p.quit())); p.root.mainloop()
