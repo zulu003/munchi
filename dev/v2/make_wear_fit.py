@@ -114,6 +114,56 @@ def devil_band(trim, base, shade, clasp=("#F4C542", "#D39A2A"), dots=None):
         return px
     return band
 NOTHING = ("none", None)
+EYE_DX = {"데빌": 1}  # the devil's face is turned a dot toward where it walks (make_devil_skins.py)
+
+# ----- the devil holds a tool of its outfit instead of its trident (the pet takes the trident off: forkless)
+def devil_tool(key, lift):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import devil_tools_sian as T
+    return {k: "#%02X%02X%02X" % v[:3] for k, v in T.tool_px(key, lift).items()} if key in T.TOOLS else {}
+def rotated_tool(key, tip, row):
+    """the tool's top lying down, pointing right, its tip at x tip on row row; the shaft back to the body"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import devil_tools_sian as T
+    if key not in T.TOOLS:
+        return {}
+    top, pal, shaft, foot, _ = T.TOOLS[key]
+    art = top[:7]  # a long one (the pencil, the candy cane) only shows its end
+    h, w = len(art), len(art[0])
+    px = {}
+    for j, r in enumerate(art):
+        for i, c in enumerate(r):
+            if c != ".":  # turned a quarter clockwise: the top row ends up on the right
+                px[(tip - j, row - w // 2 + i)] = pal[c]
+    stick = shaft if isinstance(shaft, str) else "#331010"
+    for x in range(15, tip - h + 1):
+        px.setdefault((x, row), stick)
+    return px
+def poke_spots():
+    """where the trident is in each frame of the jab: ('up', lift) or ('out', tip x, row)"""
+    im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "devil_orig", "데빌_poke.png")).convert("RGBA")
+    n = im.height
+    out = []
+    for i in range(im.width // n):
+        dots = [(x, y) for x in range(16, n) for y in range(n) if im.getpixel((i * n + x, y))[3] and im.getpixel((i * n + x, y))[:3] != (255, 255, 255)]
+        ys = [y for _, y in dots]
+        if max(ys) - min(ys) > 10:  # standing up
+            out.append(("up", 2 - min(ys) if min(ys) < 2 else 0))
+        else:
+            rows = {}
+            for _, y in dots:
+                rows[y] = rows.get(y, 0) + 1
+            out.append(("out", max(x for x, _ in dots), max(rows, key=rows.get)))
+    return out
+def add_tool(out, col, c, f, px):
+    """the tool on the body layer of column col, with its white rim (only the body counts as in the way)"""
+    for (x, y), colour in list(px.items()):
+        for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if q not in px and not (q[0] < 16 and f.solid(*q)):
+                px[q] = "#FFFFFF"
+    for (x, y), colour in px.items():
+        if -P <= x < f.n + P and -P <= y < f.n + P:
+            out.putpixel((col * c + x + P, c + y + P), tuple(int(colour[k:k + 2], 16) for k in (1, 3, 5)) + (255,))
 FITS = {  # friend: {shared item to replace: its own}
     # the devil: the shared neckwear sat a dot off its body, and the bows floated: bands drawn on its own edge,
     # and no bows
@@ -141,7 +191,7 @@ def spots(f, spec, sit):
     dx, dy = round(f.cx - sit.cx), f.top - sit.top
     a, z = f.row(f.eye + 2)
     return {"head": (w["head"][0] + dx, w["head"][1] + dy + HAT_DROP.get(FRIEND, 0)), "head_w": int(w["head_w"]),
-            "eyes": [(e[0] + dx, e[1] + dy) for e in w["eyes"]],
+            "eyes": [(e[0] + dx + EYE_DX.get(FRIEND, 0), e[1] + dy) for e in w["eyes"]],
             "neck": (round(f.cx) - 1, f.eye + 2 + NECK_DROP.get(FRIEND, 0)), "neck_w": max(6, z - a - 2),
             **{k: w[k] for k in ("tie", "rain") if k in w}}
 
@@ -179,13 +229,25 @@ def layer_px(f, spec, sit, key, layer):
 def sheet(key, frames, spec):
     sit = frames[0]
     n = sit.n; c = n + 2 * P
-    out = Image.new("RGBA", (c * len(frames), 2 * c), (0, 0, 0, 0))
-    for i, f in enumerate(frames):
+    devil = FRIEND == "데빌"
+    jabs = poke_spots() if devil else []
+    # columns: one per walking frame; the devil also has one per frame of its jab (in its frame-0 clothes)
+    cols = [(i, f) for i, f in enumerate(frames)] + [(0, frames[0])] * len(jabs)
+    out = Image.new("RGBA", (c * len(cols), 2 * c), (0, 0, 0, 0))
+    lift = spec.get("lift", [])
+    for ci, (i, f) in enumerate(cols):
         for layer in (0, 1):
             for (x, y), col in layer_px(f, spec, sit, key, layer).items():
                 x, y = int(round(x)), int(round(y))
                 if -P <= x < n + P and -P <= y < n + P:
-                    out.putpixel((i * c + x + P, layer * c + y + P), tuple(int(col[k:k + 2], 16) for k in (1, 3, 5)) + (255,))
+                    out.putpixel((ci * c + x + P, layer * c + y + P), tuple(int(col[k:k + 2], 16) for k in (1, 3, 5)) + (255,))
+        if devil:
+            if ci < len(frames):
+                tool = devil_tool(key, lift[i] if i < len(lift) else 0)
+            else:
+                spot = jabs[ci - len(frames)]
+                tool = devil_tool(key, spot[1]) if spot[0] == "up" else rotated_tool(key, spot[1], spot[2])
+            add_tool(out, ci, c, f, tool)
     return out
 
 if __name__ == "__main__":
