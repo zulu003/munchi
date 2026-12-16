@@ -83,7 +83,6 @@ def face(mood, fi=0):
         eyes(g, ["WG", "GG"]); mouth(g, [".BB.", "BRRB"])
     return g
 # ----- the hop: how high it is and how squashed (-) or stretched (+), frame by frame
-HOP = [(0, 0), (0, -1), (2, 0), (4, 1), (5, 1), (3, 0), (0, -1), (0, 0)]
 GROW = 19  # the belly row that goes when squashed and doubles when stretched
 def squash(g, s):
     g = [row[:] for row in g]
@@ -113,46 +112,48 @@ def leg(g, x0, y0, x1, y1):
     for dx in (-1, 0, 1, 2, 3):
         if 0 <= x1 + dx < N and 0 <= y1 < N:
             g[y1][x1 + dx] = "B"
-def draw(g, x0, y0, rows):
-    for j, row in enumerate(rows):
-        for i, ch in enumerate(row):
-            if ch != "." and 0 <= x0 + i < N and 0 <= y0 + j < N and g[y0 + j][x0 + i] in ".A":
-                g[y0 + j][x0 + i] = ch
-def limb(g, pts, foot=True):
-    """a thick leg through the joints pts [(x, y), ...]: two dots wide, outlined, a webbed foot at the end"""
-    cells = set()
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        n = max(abs(x1 - x0), abs(y1 - y0), 1)
-        for i in range(n + 1):
-            x = round(x0 + (x1 - x0) * i / n); y = round(y0 + (y1 - y0) * i / n)
-            cells |= {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)}
-    cells = {(x, y) for x, y in cells if 0 <= x < N and 0 <= y < N and g[y][x] in ".A"}
-    for x, y in cells:
-        g[y][x] = "E" if (x, y + 1) not in cells else "D"
-    for x, y in cells:
-        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            if 0 <= x + a < N and 0 <= y + b < N and g[y + b][x + a] in ".A":
-                g[y + b][x + a] = "B"
-    if foot:  # three toes fanned at the end
-        fx, fy = pts[-1]
-        for a, b in ((-1, 0), (-1, 1), (-1, 2), (0, 2)):
-            if 0 <= fx + a < N and 0 <= fy + b < N and g[fy + b][fx + a] in ".A":
-                g[fy + b][fx + a] = "B"
-def kick(g, i, up):
-    """the jump, leg by leg (a frog's legs straighten out behind it, then fold back up):
-    push = the back leg straightening down and back, still on the ground; reach = straight out behind, long;
-    fold = bending back in at the knee; land = front paws reaching down. The body's bottom is at row 23 - up."""
-    yb = 23 - up
-    if i == 2:    # push off
-        limb(g, [(6, yb - 1), (3, yb + 1), (1, 22)])
-    elif i == 3:  # all the way out behind
-        limb(g, [(6, yb - 1), (3, yb + 1), (0, yb + 3)])
-    elif i == 4:  # folding: knee bends, foot comes forward under
-        limb(g, [(6, yb - 1), (2, yb + 1), (5, yb + 3)])
-    elif i == 5:  # coming down: front paws first
-        limb(g, [(17, yb - 1), (18, 22)], foot=False)
-    return edge(g)
-LEGS = [None, None, True, True, True, True, None, None]  # per hop frame
+# ----- the hop (picked 2026-12-16 after many tries): the legs are drawn folded on the sitting frog (the dark
+# green back thigh at x 4-6 with its crease, and two front feet under the chin either side of the dot at x 17;
+# the light patch is the chin that puffs when it croaks). Off the ground those folded-leg marks go and short
+# stubby feet peek out below, the back foot kicking a little behind: long realistic legs didn't suit this round
+# little frog, and growing legs from anywhere else looked like a tail.
+def plain(g):
+    g = [r[:] for r in g]
+    for y in range(17, 23):
+        for x in range(4, 8):
+            if g[y][x] in "EB" and g[y][x - 1] not in "A.":
+                g[y][x] = "D"
+    for x in range(17, 21):
+        g[22][x] = "D"
+    return g
+FEET = {  # rows from the body's bottom line down
+    "push": ["...BEEBBBBBBBBBEEBBEEB...",
+             "..BEEB........BBBBBBBB...",
+             "..BBBB..................."],
+    "air":  ["..BEEEBBBBBBBBBEEBBEEB...",
+             ".BEEEB........BEEBBEEB...",
+             "BEEB..........BBBBBBBB...",
+             "BBB......................"],
+    "down": ["..BEEBBBBBBBBBBEEBBEEB...",
+             "..BBBB........BEEBBEEB...",
+             "..............BBBBBBBB..."],
+}
+def jump(g, up, feet):
+    """the frog g off the ground by up dots, its legs out as feet"""
+    body = plain(g)
+    out = [["."] * N for _ in range(N)]
+    for y in range(23):
+        if 0 <= y - up < N:
+            out[y - up] = [c if c != "A" else "." for c in body[y]]
+    for j, r in enumerate(FEET[feet]):
+        y = 23 - up + j
+        for x, c in enumerate(r):
+            if c != "." and y < N:
+                out[y][x] = c
+    return edge(out)
+# per hop frame: (up, squash, feet); the pet's "lift" for clothes is up + squash
+HOP = [(0, 0, None), (0, -1, None), (2, 0, "push"), (4, 0, "air"), (5, 0, "air"), (3, 0, "down"), (0, -1, None),
+       (0, 0, None)]
 def pic(g):
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); px = img.load()
     for y in range(N):
@@ -162,10 +163,9 @@ def pic(g):
     return img
 def hop_sheet(mood):
     out = Image.new("RGBA", (N * len(HOP), N))
-    for i, (up, s) in enumerate(HOP):
-        g = lift(squash(face(mood, i), s), up)
-        if LEGS[i]:
-            g = kick(g, i, up)
+    for i, (up, sq, feet) in enumerate(HOP):
+        g = face(mood, i)
+        g = jump(g, up, feet) if feet else squash(g, sq)
         out.alpha_composite(pic(g), (i * N, 0))
     return out
 def strip(pics):
@@ -214,6 +214,6 @@ if __name__ == "__main__":
     strip([tongue(k) for k in range(24)]).save(os.path.join(OUT, "개구리_tongue.png"))
     strip([croak(k) for k in range(16)]).save(os.path.join(OUT, "개구리_croak.png"))
     strip([pic(face("")), pic(squash(face(""), -1)), pic(squash(face("happy"), -2))]).save(os.path.join(OUT, "개구리_crouch.png"))
-    strip([pic(kick(lift(squash(face("happy"), 2), 4), 3, 4))]).save(os.path.join(OUT, "개구리_stretch.png"))
+    strip([pic(jump(face("happy"), 4, "air"))]).save(os.path.join(OUT, "개구리_stretch.png"))
     strip([pic(squash(face(""), -1))]).save(os.path.join(OUT, "개구리_land.png"))
     print("made in", OUT)
