@@ -226,7 +226,7 @@ namespace Munchi
         bool hasClaude, updating;
 
         // what they picked
-        string skin = "곰돌이";
+        string skin = "펭귄";  // the default friend (the bear before 2026-12)
         string ai = "claude";
         string aiCustom = "";
         bool autostart = true, shortcut = true, claudeMod = true, autoUpdate = true;
@@ -250,7 +250,7 @@ namespace Munchi
         StackPanel titleRight;
 
         static readonly string[,] Pets = {
-            {"곰돌이","bear"},{"고양이","cat"},{"토끼","rabbit"},{"개구리","frog"},{"돼지","pig"},{"펭귄","penguin"},
+            {"펭귄","penguin"},{"곰돌이","bear"},{"고양이","cat"},{"토끼","rabbit"},{"개구리","frog"},{"돼지","pig"},
             {"닭","chick"},{"오리","duck"},{"도넛","donut"},{"버거","burger"},{"식빵","toast"},{"데빌","devil"} };
         static readonly string[,] Ais = {
             {"claude","Claude","C","#F7C9A0","앱 또는 웹으로"},{"chatgpt","ChatGPT","G","#C9E8C0","웹으로 열기"},
@@ -821,12 +821,12 @@ namespace Munchi
             SetTitleRight(false, true);
             var stars = Ui.Row(10, Ui.Head("★", 20, Ui.Red), Ui.Head("★", 20, Ui.C("#F2B53A")), Ui.Head("★", 20, Ui.C("#6F8AD0")));
             stars.HorizontalAlignment = HorizontalAlignment.Center;
-            string mine = "bear";
+            string mine = "penguin";
             for (int i = 0; i < Pets.GetLength(0); i++) if (Pets[i, 0] == skin) mine = Pets[i, 1];
             var friends = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 108 };
             // the chosen friend big in the middle, four others around it (never the same one twice)
             var others = new List<string>();
-            foreach (var o in new[] { "rabbit", "cat", "penguin", "donut", "duck", "bear" }) if (o != mine && others.Count < 4) others.Add(o);
+            foreach (var o in new[] { "rabbit", "cat", "bear", "donut", "duck", "penguin" }) if (o != mine && others.Count < 4) others.Add(o);
             var row = new List<string> { others[0], others[1], mine == "bear" ? "bear_happy" : mine, others[2], others[3] };
             foreach (var k in row)
             {
@@ -920,7 +920,7 @@ namespace Munchi
             };
             ShowPage(0); snap("1-welcome");
             ShowPage(1); snap("2-friend");
-            skin = "고양이"; ShowPage(1); snap("2-friend-cat"); skin = "곰돌이";
+            skin = "고양이"; ShowPage(1); snap("2-friend-cat"); skin = "펭귄";
             ShowPage(2); snap("3-ai");
             ai = "custom"; ShowPage(2); snap("3-ai-custom"); ai = "claude";
             bool real = hasClaude; hasClaude = true; ShowPage(3); snap("4-settings"); hasClaude = real;
@@ -931,7 +931,7 @@ namespace Munchi
             for (tip = 0; tip < 4; tip++) { ShowPage(5); snap("6-tutorial-" + (tip + 1)); }
             tip = 0;
             ShowPage(6); snap("7-done");
-            skin = "고양이"; meetNow = false; ShowPage(6); snap("7-done-cat-off"); skin = "곰돌이"; meetNow = true;
+            skin = "고양이"; meetNow = false; ShowPage(6); snap("7-done-cat-off"); skin = "펭귄"; meetNow = true;
             log.Add("winget: 설치하지 못했어요"); ShowPage(4); PageFailed(); snap("8-failed");
         }
     }

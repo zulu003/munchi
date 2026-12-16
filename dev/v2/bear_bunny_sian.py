@@ -62,7 +62,18 @@ BODY = [
     "..ABBEEDDBBBBBBBDDEEBBA..",
     "...ABBBBBA.....ABBBBBA...",
 ]
-def make(cols, face="idle", fi=0):
+BODY_SLIM = [  # one dot slimmer on each side: chubby, not hefty
+    "....ABEEDDDDDDDDDDDDBA...",
+    "....ABEDDDDDDDDDDDDDBA...",
+    "...ABEEDDDDDDDDDDDDDDBA..",
+    ".AABEEDDDDDDDDDDDDDDDBA..",
+    ".ABCBEDDDDDDDDDDDDDDDBA..",
+    ".ABDBEEDDDDDDDDDDDDDEBA..",
+    "..ABBEEDDDDDDDDDDDDEEBA..",
+    "...ABBEEDBBBBBBBDEEBBA...",
+    "....ABBBBA.....ABBBBA....",
+]
+def make(cols, face="idle", fi=0, body=None):
     g = letters(bunny.crop((fi * N, 0, fi * N + N, N)))
     # where's the face? the bunny's eyes and nose; the ears follow the head as it bobs and leans
     eyes = sorted({(x, y) for y in range(N) for x in range(N) if g[y][x] in "GW"})
@@ -75,10 +86,11 @@ def make(cols, face="idle", fi=0):
                 g[y + dy][x + dx] = ch
     nose = [(x, y) for y in range(N) for x in range(N) if g[y][x] == "N"]
     nx, ny = nose[0] if nose else (16, 14)
-    for y, row in enumerate(BODY):
+    for y, row in enumerate(body or BODY_SLIM):  # picked 2026-12-16: 통통, not 듬직
         g[16 + dy + y if 16 + dy + y < N else N - 1] = list(row)
     if fi % 2 == 1:  # a step: one foot up
-        g[N - 1] = list("...ABBBBBA......ABBBA....") if fi % 4 == 1 else list("....ABBBA......ABBBBBA...")
+        g[N - 1] = list("....ABBBBA......ABBA....." if body else "...ABBBBBA......ABBBA....") if fi % 4 == 1 \
+            else list(".....ABBA.......ABBBBA..." if body else "....ABBBA......ABBBBBA...")
     def paint(cells, ch):
         for x, y in cells:
             if g[y][x] in "DEC":

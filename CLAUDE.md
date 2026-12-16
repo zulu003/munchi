@@ -120,6 +120,7 @@ python setup/release.py                                    # 사용자가 업데
 - 고양이(v1.2.0): 꼬리 살랑(걷거나 쉴 때, `CAT_TAIL`, 꼬리는 몸 옆 작은 창, 그림의 말린 꼬리는 `tailless`로 지움), 식빵 굽기(`loaf` 버릇이 `고양이_loaf.png` 동작), 꾹꾹이(쓰다듬으면 `knead`, `고양이_knead.png` 6칸 반복). 그림은 `dev/v2/make_cat_skins.py`가 `cat_sian.py`로 만들어요.
 - 펭귄(v1.2.0): 뒤뚱뒤뚱(걷는 그림 1~4칸을 -4/0/+4/0도 기울임, `dev/v2/make_penguin_skins.py`가 `dev/v2/penguin_orig/`의 원본에서 다시 만들어요. 펭귄 그림을 고치면 원본을 고치고 스크립트를 돌릴 것), 파닥파닥(쓰다듬으면 `penguin_happy`, 날개는 `PENGUIN_FLIPPERS`로 `flap_wings` 재사용), 들어 올리면 happy 얼굴로 두 배 빠르게 파닥, 물고기 냠(미끄럼 버릇의 절반, `penguin_fish`, `draw_fish`).
 - 개구리(v1.2.0): 버릇이 나오면 혀로 날벌레(35%, `frog_tongue`), 목 풍선 개굴(30%, `frog_croak`), 쭈그렸다 쭉 점프(`frog_leap`: crouch, 공중에서 stretch, 착지하면 land, 튕기지 않음). 그림은 `dev/v2/make_frog_skins.py`가 `frog_sian.py`에서 만들어요. 혀 끝과 날벌레는 개구리 칸 밖이라 `frog_reach`가 옆 작은 창에 그려요(`frog_reach_cells`).
+- 기본 친구는 펭귄(2026-12-16부터, `DEFAULT_SKIN`). 그 전부터 쓰던 사람 중 친구를 고른 적 없는 사람은 곰돌이를 그대로 써요(`OLD_DEFAULT_SKIN`, `self.fresh`로 처음 켠 건지 구분). 설치 프로그램(`setup/Setup.cs`)도 펭귄이 처음 골라져 있고 맨 앞에 있어요. 설치 화면의 마스코트 그림은 아직 곰이에요. 시험: `probe_default.py`.
 - 원반을 문 친구가 파티 등으로 놀이를 잊으면 원반은 그 자리에 떨어져요(`Item.step`).
 - 아무도 쫓지 않는 간식·장난감(파티가 goal을 지웠거나 새 간식이 온 경우)은 `remember_items`가 한가한 친구에게 다시 맡겨요(30틱마다). 앞 간식을 쫓는 친구는 새 간식으로 갈아타지 않아요.
 - 뭉치들은 서로 겹쳐 서지 않아요: `in_the_way`(앞에 친구가 있으면 멈춤, 간식에 먼저 간 친구가 있으면 옆에서 기다리다 3초 뒤엔 비집고 들어감), `spread_out`(겹치면 한 발씩 떨어짐). 놀이·삐짐·손님 중엔 안 밀어요. 사용자 요청(2026-12-15).
