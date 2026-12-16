@@ -117,3 +117,19 @@ def belly_dots():
             if ch in pal:
                 px[x, y] = pal[ch] + (255,)
     return img
+
+def belly_soft():
+    """the first belly sleep the person liked (the hand touch-up above came out worse), kept as it is but for two
+    small things: the right cheek no longer covers the outline, and it sits one dot left so the white edge is whole"""
+    img = belly()
+    px = img.load()
+    if px[22, 19][:3] == COL["P"]:  # the cheek on the outline: outline back, cheek one in
+        px[22, 19] = COL["B"] + (255,); px[21, 19] = COL["P"] + (255,)
+    out = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    out.alpha_composite(img.crop((1, 0, N, N)), (0, 0))
+    o = out.load()
+    for y in range(N):  # white edge down the right where it touched the side
+        for x in range(N - 1):
+            if o[x, y][3] and o[x, y][:3] == COL["B"] and o[x + 1, y][3] == 0:
+                o[x + 1, y] = (255, 255, 255, 255)
+    return out
