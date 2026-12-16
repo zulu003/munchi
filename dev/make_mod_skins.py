@@ -34,7 +34,7 @@ for n in sorted(f[:-4] for f in os.listdir(src) if f.endswith(".png") and "_" no
     skins[n] = {"size": size, "looks": looks}
 with open(dst, "w", encoding="utf-8") as f:
     f.write("// Generated from the desktop pet's skins (~/.claude/pixel-pet/skins), faces added.\n")
-    f.write("// Art: CazBee (caz-bee.itch.io: froggy); 곰돌이 (since 2026-12), 도넛·식빵·버거 (every flavour), 토끼·고양이·돼지·닭·오리·펭귄·데빌: drawn for 뭉치 in CazBee's style.\n")
+    f.write("// Art: every friend drawn for 뭉치 (곰돌이·개구리 since 2026-12, no assets), in the style of CazBee's animals.\n")
     f.write("export type Skin = { size: number; looks: Record<string, string[]> }\n")
     f.write("export const SKINS: Record<string, Skin> = " + json.dumps(skins, ensure_ascii=False) + "\n")
 print(len(skins), "skins", os.path.getsize(dst))
