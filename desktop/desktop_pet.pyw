@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.1.0"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.1.1"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1699,10 +1699,18 @@ def glyph(rows, x, y, z, color):
 
 # Things the pet plays with, drawn in their own little windows: one letter, one pixel.
 ITEM_ART = {
-    "honey": ["..kkkk..", ".kwwwwk.", "..yyyy..", ".oooooo.", "oooYYooo", "ooYooYoo", "oooooooo", ".oooooo."],
-    "cookie": [".cccccc.", "ccdcccdc", "cccccccc", "cdcccdcc", "cccccccc", "ccdcccdc", "cccccccc", ".cccccc."],
-    "apple": ["....g...", "...g.ll.", ".rrrrrr.", "rrwrrrrr", "rwrrrrrr", "rrrrrrrr", "rrrrrrrr", ".rrrrrr."],
-    "ball": ["..bbbb..", ".bbbbbb.", "bbwwwwbb", "wwwwwwww", "wwwwwwww", "bbwwwwbb", ".bbbbbb.", "..bbbb.."],
+    "honey": [
+        "...KKKKKK...", "..KCCCCCCK..", "..KccccccK..", "...KKKKKK...", "..KwwwwwwK..", ".KoYhYYyyoK.",
+          "KoYhyyyyyyOK", "KoYwwwwwwyOK", "KoywwwwwwyOK", "KoyyyyyyyOOK", ".KooooooOOK.", "..KKKKKKKK.."],
+    "cookie": [
+        "...KKKKKK...", "..KCCCCcccK.", ".KCCcdccccsK", "KCCcccccdcsK", "KCcdccccccsK", "KcccccdcccsK",
+          "KccccccccdsK", "KcdccccccssK", ".KcccdccsssK", "..KsssssssK.", "...KKKKKKK.."],
+    "apple": [
+        ".....K.KK...", "....KgKlLK..", "....KgKKK...", "..KKKgKKK...", ".KrrWrrrrRK.", "KrWWrrrrrrRK",
+          "KrWrrrrrrrRK", "KrrrrrrrrrRK", "KrrrrrrrrRRK", ".KrrrrrrRRK.", "..KRRKKRRK..", "...KK..KK..."],
+    "ball": [
+        "...KKKKKK...", "..KbbbbbbK..", ".KbWbbbbbBK.", "KwwwwwwwwwsK", "KwWwwwwwwwsK", "KwwwwwwwwssK",
+          "KbbbbbbbbbBK", "KbbbbbbbbBBK", ".KbbbbbbBBK.", "..KBBBBBBK..", "...KKKKKK..."],
 }
 # Rewards of the level: a little finer (2 screen pixels a dot), each with its own colours
 ITEM_ART.update({
@@ -1718,6 +1726,12 @@ ITEM_ART.update({
 })
 _K = "#3A2418"
 ITEM_PAL = {
+    # the first ones, drawn again in 2026-12 to match the rewards
+    "honey": {"K": _K, "c": "#8A5A34", "C": "#B07A4A", "w": "#F4EDE8", "o": "#E39A2E", "O": "#B86E1C", "Y": "#FFD86A", "y": "#F4B93C", "h": "#FFF2B8"},
+    "cookie": {"K": _K, "c": "#E0A866", "C": "#F2C88A", "s": "#B97A3E", "d": "#4A2A18"},
+    "apple": {"K": _K, "r": "#E5485F", "R": "#B42E46", "W": "#FFB4BE", "g": "#6B4A2A", "l": "#5FAE4E", "L": "#3F8A34"},
+    "ball": {"K": _K, "b": "#4A7FD6", "B": "#2F5BAA", "w": "#FAF8F0", "W": "#FFFFFF", "s": "#D8D4CC"},
+    "cake": {"K": _K, "f": "#F7D774", "F": "#FF9A3C", "r": "#E5485F", "w": "#FFFAF0", "W": "#E6DCCD", "p": "#F2A0A8", "P": "#D9788A", "c": "#E8BE78", "C": "#C8965A"},
     "taiyaki": {"K": _K, "y": "#E8A951", "Y": "#FAD680", "o": "#C47830", "d": "#A05C28", "e": "#281810"},
     "beachball": {"K": _K, "r": "#E5485F", "w": "#FAF8F0", "W": "#FFFFFF", "b": "#4A8CE6", "B": "#3060B4",
                   "y": "#F7CD46", "Y": "#D2A028"},
@@ -1735,7 +1749,9 @@ REWARD_ITEMS = {"taiyaki": ("붕어빵", 8, "snack", "호호 불며 천천히 �
                 "balloon": ("풍선", 45, "toy", "잡으면 둥실 떠요")}
 BALLS = ("ball", "beachball")
 TOYS = ("ball", "beachball", "frisbee", "balloon")
-ITEM_ART["cake"] = ["...r....", "...y....", ".pppppp.", "pwpwpwpw", "cccccccc", "pppppppp", "cccccccc", "kkkkkkkk"]
+ITEM_ART["cake"] = [
+    "......F.....", ".....FfF....", "......K.....", "......r.....", "..KKKKrKKK..", ".KwpwwpwwpK.", "KppPppPppPPK",
+      "KccccccccCCK", "KwwwwwwwwWWK", "KppppppppPPK", "KccccccccCCK", ".KKKKKKKKKK."]
 CONFETTI = [PINK, RED, GOLD, GREEN, BLUE, "#B58BE8", "#FFFFFF"]
 HAT = [("#E5485F", "#F4C542"), ("#7FC4F0", "#F2A0A8"), ("#5FAE4E", "#F4C542"), ("#B58BE8", "#FFFFFF")]
 ITEM_COLORS = {"p": "#F2A0A8", "k": "#7A4A2A", "w": "#F4EDE8", "y": GOLD, "o": "#D9902F", "Y": "#F7D774", "c": "#D9A25F",
@@ -7368,6 +7384,9 @@ class Pet:
             if edible and other.is_food():
                 friends_of_food.append(other)
             elif other.state in ("walk", "rest", "fall"):
+                if (edible and other.goal is not None and other.goal.alive and other.goal.kind not in TOYS
+                        and other.goal is not item):
+                    continue  # still going after the last snack: that one first (or it would lie there forever)
                 other.goal, other.goal_until, other.kicks = item, time.time() + seconds, 0
         if edible and self.is_food():
             self.goal = None
@@ -7385,6 +7404,22 @@ class Pet:
         if self.state in ("climb", "hang", "rest") and self.goal is not None:
             self.state, self.vy = "fall", 0
         return item
+
+    def remember_items(self):
+        """A snack or toy nobody is going after any more (a party, a new snack came in between):
+        someone free goes and gets it, so nothing lies on the floor forever."""
+        now = time.time()
+        pets = self.group()
+        for item in [it for q in pets for it in q.items]:
+            if not item.alive or not item.resting or item.held_by is not None:
+                continue
+            if any(q.goal is item for q in pets) or any(q.state == "eat" for q in pets):
+                continue
+            free = [q for q in pets if q.goal is None and q.state == "walk" and q.free() and not q.partying()
+                    and not (item.kind not in TOYS and q.is_food())]
+            if free:
+                q = min(free, key=lambda q: abs(q.x + q.W / 2 - item.x))
+                q.goal, q.goal_until, q.kicks = item, now + 25, 0
 
     def snack(self):
         self.mission("snack")
@@ -9065,6 +9100,8 @@ class Pet:
             self.read_state()
         if self.tick % 17 == 0:
             self.refresh_platforms()
+        if self.friend_of is None and self.tick % 60 == 30:
+            self.remember_items()
         if self.tick % 1000 == 0 and self.skin_name and self.skin                 and skin_look(self.skin_name)[:-4] != self.skin["look"]:
             self.set_skin(self.skin_name, quiet=True)
             when = self.skin["look"].rsplit("@", 1)[-1]
