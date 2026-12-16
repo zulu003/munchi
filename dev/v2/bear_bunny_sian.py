@@ -67,8 +67,14 @@ def make(cols, face="idle", fi=0):
             if g[y][x] in "DEC":
                 g[y][x] = ch
     # a round cream snout patch with a 2-dot nose, flat in the face (no snout sticking out)
-    paint([(nx - 2, ny), (nx + 1, ny)] + [(nx + i, ny + 1) for i in range(-2, 2)] + [(nx - 1, ny + 2), (nx, ny + 2)], "H")
+    paint([(nx + i, ny) for i in (-3, -2, 1, 2)] + [(nx + i, ny + 1) for i in range(-3, 3)]
+          + [(nx + i, ny + 2) for i in range(-2, 2)], "H")
     g[ny][nx - 1] = g[ny][nx] = "N"
+    # the bunny's front-paw marks: soft fur-coloured paws instead of black dots
+    for y in range(ny + 3, N):
+        for x in range(1, N - 1):
+            if g[y][x] == "B" and g[y][x - 1] in "DEH" and g[y][x + 1] in "DEH":
+                g[y][x] = "E"
     # pink cheeks under both eyes
     ex = min(x for x, _ in eyes); ex2 = max(x for x, _ in eyes); ey = max(y for _, y in eyes)
     paint([(ex - 1, ey + 1), (ex2 + 1, ey + 1)], "P")
@@ -83,7 +89,7 @@ def make(cols, face="idle", fi=0):
             x0, x1 = min(xs), max(xs); y0 = min(y for _, y in eyes)
             for x, y in ((x0 - 1, y0 + 1), (x0, y0), (x1, y0), (x1 + 1, y0 + 1)):
                 if g[y][x] in "DEC":
-                    g[y][x] = "B"
+                    g[y][x] = "G"  # black arches, like the bunny's smile
     pal = dict(cols); pal.update({"A": (255, 255, 255), "G": (0, 0, 0), "W": (255, 255, 255)})
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); px = img.load()
     for y in range(N):
