@@ -479,17 +479,18 @@ def frog_reach_cells(k):
             for i, ch in enumerate(row):
                 if ch != ".":
                     cells[(x + i, y + j)] = FLY_WING if ch == "w" else FLY_BODY
+    # the new frog (2026-12): 25 dots wide, its mouth at x 17, rows 17-18
     if k < 12:
-        fly(26 + (k % 4 in (1, 2)), 13 - (k % 3), k)
+        fly(27 + (k % 4 in (1, 2)), 13 - (k % 3), k)
     elif k < 16:
         reach = [4, 8, 11, 5][k - 12]
         for i in range(reach):
-            cells[(16 + i, 19)] = FROG_PINK
-            cells[(16 + i, 20)] = FROG_PINK2
-        cells[(16 + reach, 18)] = cells[(16 + reach, 19)] = FROG_PINK
+            cells[(17 + i, 17)] = FROG_PINK
+            cells[(17 + i, 18)] = FROG_PINK2
+        cells[(17 + reach, 16)] = cells[(17 + reach, 17)] = FROG_PINK
         if k < 14:
-            fly(26, 13, k)
-    return {xy: c for xy, c in cells.items() if xy[0] >= 24}
+            fly(27, 13, k)
+    return {xy: c for xy, c in cells.items() if xy[0] >= 25}
 
 # a little fish tossed up over the head and gulped: how high it is (skin dots above the head) each beat
 FISH_ART = [".ff.f", "fffgf", ".ff.f"]
@@ -7382,7 +7383,7 @@ class Pet:
     def frog_reach(self, flip, top, k):
         """The tongue's far end and the fly, in a little window just in front of the frog."""
         z = self.skin["zoom"]
-        cols, rows = 8, 11  # x 24..31, y 11..21 facing right
+        cols, rows = 8, 11  # x 25..32, y 11..21 facing right
         win = getattr(self, "reach_win", None)
         if win is None:
             w = tk.Toplevel(self.root)
@@ -7399,7 +7400,7 @@ class Pet:
             self.reach_drawn = (k, flip)
             c.delete("all")
             for (x, y), colour in frog_reach_cells(k).items():
-                col = (x - 24) if not flip else (cols - 1 - (x - 24))
+                col = (x - 25) if not flip else (cols - 1 - (x - 25))
                 c.create_rectangle(col * z, (y - 11) * z, (col + 1) * z, (y - 10) * z, fill=colour, width=0)
         left = self.x + self.skin["w"] if not flip else self.x - cols * z
         w.geometry(f"{cols * z}x{rows * z}+{int(left)}+{int(self.y + top + 11 * z)}")
