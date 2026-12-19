@@ -323,6 +323,135 @@ def stamp(canvas, g, x, y):
     canvas.alpha_composite(im, (x, y))
 
 
+# ----- round 2 (가 빙키 and 다 납작 did not read): 라 당근, 마 귀로 눈 가리기, 바 서서 두리번
+OR, OR2, LEAF, LEAF2 = (245, 150, 60, 255), (214, 104, 40, 255), (110, 190, 90, 255), (70, 140, 60, 255)
+
+
+CARROT = ["BB........",
+          "BoBB......",
+          ".BooBB....",
+          ".BoOooB...",
+          "..BooOoB..",
+          "..BOoooB..",
+          "...BooOBl.",
+          "....BBBlLl",
+          "......lLl.",
+          ".......l.."]
+
+
+def carrot(g, eaten, x0=17, y0=14):
+    """A carrot held slanting, the tip at the mouth; eaten = how far it is nibbled."""
+    cut = 2 * eaten
+    for y, row in enumerate(CARROT):
+        for x, ch in enumerate(row):
+            if ch == "." or x + y < cut:
+                continue
+            c = {"B": B, "o": OR, "O": OR2, "l": LEAF, "L": LEAF2}[ch]
+            if eaten and x + y in (cut, cut + 1) and ch in "oO":
+                c = B if x + y == cut else c
+            g[y0 + y][x0 + x] = c
+
+
+def munch(t):
+    if t < 2:
+        return widen(bunny(eye="n"), 0, 6), []
+    if t < 20:
+        eaten = min(5, (t - 2) // 3)
+        chew = t % 2
+        g = widen(sit_up(strip_all(bunny(eye="^", ears=(95, 85)))), 0, 6)
+        cheeks(g, 1)
+        if chew:
+            g[15][11] = PINK; g[15][20] = PINK; g[14][20] = PINK  # puffed cheeks
+        if eaten < 5:
+            carrot(g, eaten)
+            paw(g, 19, 16 + chew)
+        return outline(g), (["오물오물"] if eaten < 5 else ["냠! 다 먹었다"])
+    return widen(bunny(eye="^"), 0, 6), []
+
+
+def hide(t):
+    if t < 3:
+        return bunny(eye="n"), 0, []
+    if t < 4:
+        return bunny(eye="o", ears=(90, 90)), 0, ["!"]
+    if t < 20:
+        g = earless(strip_all(bunny(eye="-")))
+        peek = 13 <= t < 17
+        # both ears flop forward over the eyes
+        ear(g, (9.5, 9.0), 70, 2.5)
+        ear(g, (11.3, 6.9), -70, 6.5, keep={(x, y) for x in range(25) for y in range(9, 16)})
+        if not peek:
+            ear(g, (16.5, 9.0), 70, 2.5, front=True)
+            ear(g, (18.0, 6.8), -75, 7.0, front=True, keep={(x, y) for x in range(25) for y in range(9, 16)})
+        else:
+            ear(g, (16.5, 9.0), 75, 6.5, front=True)
+            for x, y in ((18, 12), (19, 12), (18, 13)):
+                g[y][x] = F
+            g[13][19] = A
+        return outline(g), ((t % 2) * 2 - 1 if not peek else 0), (["(덜덜)"] if not peek else ["…갔어?"])
+    return bunny(eye="n"), 0, []
+
+
+def stand(t):
+    if t < 2:
+        return bunny(eye="n"), []
+    if t < 21:
+        g = strip_all(bunny(eye="n", ears=(92, 88), nose="up" if t % 6 == 0 else "dot"))
+        row = list(g[18])
+        for _ in range(4):
+            g.insert(18, list(row))
+        g = g[4:] if False else g
+        g = [[EMPTY] * N for _ in range(0)] + g
+        g = g[-29:]
+        for x in range(N):  # tuck the old paw dots away
+            for y in range(len(g)):
+                pass
+        for px in (12, 16):  # little paws dangling at the chest
+            for xx, yy, c in ((0, 0, C), (1, 0, C), (-1, 0, B), (2, 0, B), (0, 1, D), (1, 1, D), (-1, 1, B), (2, 1, B), (0, 2, B), (1, 2, B)):
+                g[18 + yy][px + xx] = c
+        look_back = 9 <= t < 15
+        g = outline(g)
+        if look_back:
+            g = [list(reversed(r)) for r in g]
+        return g, (["두리번"] if look_back else ["쫑긋!"] if t < 6 else [])
+    return bunny(eye="n"), []
+
+
+def second():
+    font = ImageFont.truetype("C:/Windows/Fonts/malgunbd.ttf", 26)
+    small = ImageFont.truetype("C:/Windows/Fonts/malgun.ttf", 18)
+    tiny = ImageFont.truetype("C:/Windows/Fonts/malgunbd.ttf", 20)
+    PW, PH, GROUND = 300, 420, 380
+    BG = (218, 230, 214, 255)
+    titles = [("라. 당근 오물오물", ["앞발로 당근을 잡고", "볼 빵빵하게 오물오물"]),
+              ("마. 귀로 눈 가리기", ["깜짝 놀라면 귀로 눈을", "가리고 덜덜, 살짝 빼꼼"]),
+              ("바. 서서 두리번", ["뒷발로 쭉 서서", "귀 쫑긋, 이쪽저쪽 살피기"])]
+    frames = []
+    for t in range(24):
+        im = Image.new("RGBA", (PW * 3, PH), BG)
+        d = ImageDraw.Draw(im)
+        for i, (a, lines) in enumerate(titles):
+            d.text((PW * i + 16, 10), a, font=font, fill=(70, 60, 90))
+            for j, line in enumerate(lines):
+                d.text((PW * i + 16, 46 + 22 * j), line, font=small, fill=(100, 95, 120))
+            d.line((PW * i + 20, GROUND, PW * i + PW - 20, GROUND), fill=(160, 180, 150), width=3)
+        g, fx = munch(t)
+        stamp(im, g, 30, GROUND - len(g) * S)
+        for s_ in fx:
+            d.text((200, 120), s_, font=tiny, fill=(150, 90, 120))
+        g, jit, fx = hide(t)
+        stamp(im, g, PW + 50 + jit * 3, GROUND - len(g) * S)
+        for s_ in fx:
+            d.text((PW + 210, 130), s_, font=tiny, fill=(150, 90, 120))
+        g, fx = stand(t)
+        stamp(im, g, PW * 2 + 50, GROUND - len(g) * S)
+        for s_ in fx:
+            d.text((PW * 2 + 215, 110), s_, font=tiny, fill=(150, 90, 120))
+        frames.append(im.convert("P", palette=Image.ADAPTIVE))
+    frames[0].save(os.path.join(OUT, "토끼-동작-시안2.gif"), save_all=True, append_images=frames[1:], duration=130, loop=0)
+    print("saved 2")
+
+
 def main():
     font = ImageFont.truetype("C:/Windows/Fonts/malgunbd.ttf", 26)
     small = ImageFont.truetype("C:/Windows/Fonts/malgun.ttf", 18)
@@ -393,3 +522,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    second()
