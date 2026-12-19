@@ -1,8 +1,7 @@
 """The bunny's own moves: three drafts + small details. python bunny_sian.py <out>"""
 import math, os, sys
 from PIL import Image, ImageDraw, ImageFont
-OUT = sys.argv[1] if len(sys.argv) > 1 else "."
-os.makedirs(OUT, exist_ok=True)
+OUT = sys.argv[1] if __name__ == "__main__" and len(sys.argv) > 1 else "."
 SHEET = Image.open(os.path.expanduser("~/.claude/pixel-pet/skins/토끼.png")).convert("RGBA")
 N = 25
 A, B, C, D = (255, 255, 255, 255), (74, 51, 70, 255), (247, 241, 238, 255), (210, 194, 206, 255)
@@ -265,7 +264,7 @@ def groom(t):
         ear(g2, (9.0, 10.0), 95)
         bend = -30 if t % 4 < 2 else -40
         ear(g2, (16.5, 10.0), 40, 3.0, front=True)
-        ear(g2, (18.6, 7.9), bend, 5.5, front=True)
+        ear(g2, (18.6, 7.9), bend, 4.5, front=True)
         cheeks(g2, 1)
         g2[15][16] = G
         paw(g2, 21, 11 if t % 4 < 2 else 12)
@@ -339,7 +338,7 @@ CARROT = ["BB........",
           ".......l.."]
 
 
-def carrot(g, eaten, x0=17, y0=14):
+def carrot(g, eaten, x0=15, y0=14):
     """A carrot held slanting, the tip at the mouth; eaten = how far it is nibbled."""
     cut = 2 * eaten
     for y, row in enumerate(CARROT):
@@ -364,7 +363,7 @@ def munch(t):
             g[15][11] = PINK; g[15][20] = PINK; g[14][20] = PINK  # puffed cheeks
         if eaten < 5:
             carrot(g, eaten)
-            paw(g, 19, 16 + chew)
+            paw(g, 17, 16 + chew)
         return outline(g), (["오물오물"] if eaten < 5 else ["냠! 다 먹었다"])
     return widen(bunny(eye="^"), 0, 6), []
 
@@ -521,5 +520,6 @@ def main():
 
 
 if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
     main()
     second()

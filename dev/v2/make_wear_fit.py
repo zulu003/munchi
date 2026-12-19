@@ -56,6 +56,34 @@ class Frame:
         xs = [x for x in range(self.w) if self.solid(x, y)]
         return (min(xs), max(xs)) if xs else (0, 0)
 
+class BunnyFrame(Frame):
+    """The bunny: measured by where it is (dx, dy from walking frame 0), not by its ears' tips. Its ears come out
+    through any hat (ears: those dots), its paws and carrot stay in front of any neckwear (front)."""
+    def __init__(self, im, base, dx=0, dy=0, ears=None, front=()):
+        self.im = im; self.n = im.height; self.w = self.n
+        self.base, self.dx, self.dy = base, dx, dy
+        self.top, self.cx, self.eye = 8 + dy, 12.5 + dx, 13 + dy
+        self.ears = ears if ears is not None else {(x, y) for y in range(9 + dy) for x in range(self.n) if im.getpixel((x, y))[3]}
+        self.front = set(front)
+    def row(self, y):
+        a, z = self.base.row(y - self.dy)
+        return a + self.dx, z + self.dx
+BUNNY_ACTS = ("groom", "cover", "carrot")
+BUNNY_SOFT = {"wear_beanie"}  # the ears come out through holes
+def bunny_frames(walk):
+    """walking frames (2 and 4 a row up), then every frame of its moves (make_bunny_skins.py)"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import make_bunny_skins as M
+    n = walk.height
+    base = Frame(walk.crop((0, 0, n, n)))
+    frames = [BunnyFrame(walk.crop((i * n, 0, i * n + n, n)), base, 0, -1 if i in (2, 4) else 0) for i in range(walk.width // n)]
+    starts = {}
+    for act in BUNNY_ACTS:
+        starts[act] = len(frames)
+        for g, dx, dy, ears, front in M.act_frames(act):
+            frames.append(BunnyFrame(M.b.image(g), base, dx, dy, ears, front))
+    return frames, starts
+
 def frog_scarf(f, o="#1F4D3A", b="#3FA36B", w="#F2ECE4", knot=None):
     """one soft band just under the cheeks, inside the body's edge, a little knot hanging at the front"""
     y = f.eye + 2
@@ -220,6 +248,15 @@ def layer_px(f, spec, sit, key, layer):
             for x in range(f.w):
                 if f.solid(x, y) and (x, y) in px:
                     px[(x, y)] = "#%02X%02X%02X" % f.im.getpixel((x, y))[:3]
+    if isinstance(f, BunnyFrame):
+        # the hat sits in front of the ears' roots; an ear flopped down over the face (hiding its eyes, licked)
+        # is in front of the hat, and through a soft hat the ears poke out above its band; paws and its carrot
+        # are in front of the neckwear
+        soft = any(i.__name__ in BUNNY_SOFT for i in pet["OUTFITS"][key][0])
+        flopped = {q for q in f.ears if q[1] >= 9 + f.dy}  # in front of the glasses too
+        for q in (f.ears if layer == 0 else f.front | flopped):
+            if layer == 1 or q[1] >= 9 + f.dy or (soft and q[1] < 7 + f.dy):
+                px.pop(q, None)
     for (x, y) in list(px):  # the white rim, outside the friend
         for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             if q not in px and not f.solid(*q):
@@ -256,6 +293,9 @@ if __name__ == "__main__":
     walk = Image.open(os.path.join(SK, FRIEND + ".png")).convert("RGBA")
     n = walk.height
     frames = [Frame(walk.crop((i * n, 0, i * n + n, n))) for i in range(walk.width // n)]
+    if FRIEND == "토끼":
+        frames, starts = bunny_frames(walk)
+        print("fit_acts", starts)
     os.makedirs(OUT, exist_ok=True)
     for key in pet["OUTFITS"]:
         if key in pet.get("SECRET_OUTFITS", ()) or key == "디바":  # the bear's own secret look stays the bear's
