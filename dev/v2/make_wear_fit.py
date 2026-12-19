@@ -111,7 +111,8 @@ def frog_ermine(f):
     return frog_band(f, ["#FFFFFF", "#FFFFFF", "#2B1D1D", "#FFFFFF", "#FFFFFF", "#FFFFFF"], "#C0392B", "#8F2222")
 
 HAT_DROP = {"개구리": 1}
-NECK_DROP = {"데빌": 1}  # the devil's neckwear goes round the top one's bottom edge, below its mouth and fang
+NECK_DROP = {"데빌": 1, "토끼": 2}  # the bunny's neck is the narrow row under its round face (row 17), not under the cheeks
+NECK_ROW_W = {"토끼"}  # its neckwear as wide as that row  # the devil's neckwear goes round the top one's bottom edge, below its mouth and fang
 HORNS = {"데빌": 3}
 # a hat's own width on this friend: the devil's soft hats fit between its horns, brimmed ones stay wide
 # and the horns poke out through the brim
@@ -217,7 +218,7 @@ FITS = {  # friend: {shared item to replace: its own}
 def spots(f, spec, sit):
     w = spec["wear"]
     dx, dy = round(f.cx - sit.cx), f.top - sit.top
-    a, z = f.row(f.eye + 2)
+    a, z = f.row(f.eye + 2 + (NECK_DROP.get(FRIEND, 0) if FRIEND in NECK_ROW_W else 0))
     return {"head": (w["head"][0] + dx, w["head"][1] + dy + HAT_DROP.get(FRIEND, 0)), "head_w": int(w["head_w"]),
             "eyes": [(e[0] + dx + EYE_DX.get(FRIEND, 0), e[1] + dy) for e in w["eyes"]],
             "neck": (round(f.cx) - 1, f.eye + 2 + NECK_DROP.get(FRIEND, 0)), "neck_w": max(6, z - a - 2),
