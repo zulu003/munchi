@@ -14,8 +14,18 @@ p.root.report_callback_exception = lambda *a: errs.append("".join(traceback.form
 def check(n, c, extra=""): ok.append(bool(c)); print("ok  " if c else "FAIL", n, extra)
 def by(n): return next(q for q in p.group() if q.skin_name == n + ".png")
 def go():
-    check("no shared clothes left", set(g["OUTFITS"]) == {"멜빵바지", "디바"}, list(g["OUTFITS"]))
-    check("the bear has its overalls", p.closet_choices() == ["멜빵바지"], p.closet_choices())
+    BEAR = ["멜빵바지", "꿀벌", "빨간티", "봉제인형", "점프슈트", "볼빨간곰", "반반곰"]
+    check("no shared clothes left", set(g["OUTFITS"]) == set(BEAR) | {"디바"}, list(g["OUTFITS"]))
+    check("the bear has its own seven", p.closet_choices() == BEAR, p.closet_choices())
+    import os
+    for k in BEAR:  # every one is drawn into the bear's pictures, for every face and move
+        missing = [f for f in os.listdir(g["SKIN_DIR"]) if f.startswith("곰돌이") and "@" not in f and f.endswith(".png")
+                   and not os.path.exists(os.path.join(g["SKIN_DIR"], f"곰돌이@{k}" + f[len("곰돌이"):]))]
+        check(f"{k}: all pictures", g["dressed_look"]("곰돌이.png", k) and not missing, missing)
+    for t, want in [("꿀벌 옷 입어", "꿀벌"), ("빨간 티 입어", "빨간티"), ("봉제인형 옷 입혀 줘", "봉제인형"),
+                    ("점프슈트 입어", "점프슈트"), ("볼빨간곰 옷 입어", "볼빨간곰"), ("반반곰 옷 입어", "반반곰")]:
+        got = g["parse_command"](t)
+        check(f"'{t}'", got == ("closet", want), got)
     for n in ("고양이", "도넛"): p.call_friend(n + ".png")
     p.root.after(6000, step1)
 def step1():
