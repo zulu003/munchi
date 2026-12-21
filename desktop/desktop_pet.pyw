@@ -957,11 +957,14 @@ def wear_diva_outfit(a):
 
 
 OUTFITS = {"멜빵바지": ((), ()),  # 곰돌이's own: drawn into its pictures (곰돌이@멜빵바지*.png), nothing on top
+           "꿀벌": ((), ()), "빨간티": ((), ()), "봉제인형": ((), ()), "점프슈트": ((), ()), "볼빨간곰": ((), ()), "반반곰": ((), ()),
            "디바": ((wear_diva_hair,), (wear_diva_outfit,))}
 # each friend has clothes of its own, designed for its body (2026-12-21: the shared clothes went).
 #   ("own", friend): that friend's, always there; ("egg", friend): only ever found by chance, never asked for or listed
-OUTFIT_RULES = {"멜빵바지": ("own", "곰돌이"), "디바": ("egg", "곰돌이")}
-OUTFIT_WORDS = {"멜빵바지": "멜빵|오버올"}
+OUTFIT_RULES = {"멜빵바지": ("own", "곰돌이"), "꿀벌": ("own", "곰돌이"), "빨간티": ("own", "곰돌이"), "봉제인형": ("own", "곰돌이"),
+                "점프슈트": ("own", "곰돌이"), "볼빨간곰": ("own", "곰돌이"), "반반곰": ("own", "곰돌이"), "디바": ("egg", "곰돌이")}
+OUTFIT_WORDS = {"멜빵바지": "멜빵|오버올", "꿀벌": "꿀벌|벌\\s*옷", "빨간티": "빨간\\s*티|티셔츠", "봉제인형": "봉제|인형",
+                "점프슈트": "점프\\s*슈트|정비복|작업복", "볼빨간곰": "볼빨간\\s*곰|볼빨간|검은\\s*곰|까만\\s*곰", "반반곰": "반반\\s*곰|반반|흑백"}
 
 
 def outfit_owner(key):
@@ -991,7 +994,20 @@ def outfit_pixels(anchors, key, layer, solid=lambda x, y: False):
 
 
 OUTFIT_SAY = {"멜빵바지": ["멜빵바지 입었다~ 주머니에 꿀 넣어 둘래", "단추 딸깍! 준비 끝", "편하고 좋다~ 낮잠 자기 딱이야"],
+              "꿀벌": ["붕붕~ 꿀 찾으러 가 볼까", "더듬이 쫑긋! 꿀 냄새 난다", "윙윙~ 나도 이제 꿀벌이야"],
+              "빨간티": ["이 티 입으면 꿀이 더 맛있어", "빨간 티 딱 좋아~ 배는 좀 나왔지만", "(눈은 비밀이야)"],
+              "봉제인형": ["난 이제 폭신폭신 인형이야", "단추 눈으로도 다 보여~", "꿰맨 자국은 훈장이야"],
+              "점프슈트": ["정비 준비 완료!", "주머니가 많아서 좋아~", "하얀 털에 주황 옷, 잘 어울리지?"],
+              "볼빨간곰": ["볼이 빨개졌어~ 부끄러워", "까만 털 반짝반짝", "(눈은 비밀이야)"],
+              "반반곰": ["반은 하양, 반은 까망!", "오늘 기분도 반반이야", "(눈은 비밀이야)"],
               "디바": ["♪ 라~라라~ 노래할게요!", "오늘은 내가 무대 주인공! ♪", "마이크 체크, 원 투~ ♪"]}
+# what 곰돌이's other clothes make it do now and then: a face and something to say (or a tummy pat)
+BEAR_OWN_ACTS = {"꿀벌": ("happy", ["붕붕붕~", "꿀 냄새가 나는데?", "윙윙! 날개 파닥파닥"]),
+                 "빨간티": ("happy", ["꿀 생각난다~", "배 통통~ 티가 좀 작나?", "(모자이크 너머로 윙크 중)"]),
+                 "봉제인형": ("happy", ["폭신폭신~", "실밥 하나 삐져나왔네", "단추 눈 반짝!"]),
+                 "점프슈트": ("happy", ["뭐든 고쳐 줄게!", "지퍼 쭉~", "출동 준비 완료"]),
+                 "볼빨간곰": ("love", ["볼 빨개지는 중~", "부끄부끄", "까만 털이라 밤엔 안 보여~"]),
+                 "반반곰": ("mischief", ["후후후…", "반은 착하고 반은 장난꾸러기", "어느 쪽이 진짜 나게?"])}
 # three or more in the same clothes: none for now (the shared clothes went; new ones come with each friend's clothes)
 UNIFORMS = []
 OUTFIT_PAD = 12  # skin pixels of room round a skin for its clothes
@@ -8435,6 +8451,14 @@ class Pet:
                 self.set_local("pat", 2.4, random.choice(["멜빵바지 배 통통~", "주머니에 꿀 있나?"]))
             else:
                 self.set_local("happy", 2.5, random.choice(["멜빵 딸깍~", "편하다~ 뒹굴뒹굴하고 싶어", "주머니에 꿀 넣어 둘까?"]))
+        elif k in BEAR_OWN_ACTS:
+            mood, lines = BEAR_OWN_ACTS[k]
+            if self.bear_can("pat") and random.random() < 0.35:
+                self.act_t0 = time.time()
+                self.pause = max(self.pause, 40)
+                self.set_local("pat", 2.4, random.choice(lines))
+            else:
+                self.set_local(mood, 2.5, random.choice(lines))
         elif k == "디바":
             self.pause = max(self.pause, 110)
             self.set_local("star", 3.6, random.choice(["♪ 라라라~ ♪", "♬ 랄랄라~ 랄라~", "♪ 오늘도 노래해요~", "♬ 하나 둘 셋 넷!"]))
