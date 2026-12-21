@@ -7502,6 +7502,21 @@ class Pet:
         """The bear (the new one, 2026-12) has its own moves: honey, pat, yawn."""
         return self.skin_name == "곰돌이.png" and bool(self.skin) and act in self.skin.get("acts", ())
 
+    def bunny_can(self, act):
+        """The bunny's own moves (2026-12): groom (세수), cover (귀로 눈 가리기), carrot (당근 오물오물)."""
+        return self.skin_name == "토끼.png" and bool(self.skin) and act in self.skin.get("acts", ())
+
+    def bunny_cover(self, note=True):
+        """Startled: ears flopped over the eyes, trembling, then one ear up for a peek."""
+        if not self.bunny_can("cover") or self.state not in ("walk", "rest"):
+            return False
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 60)
+        self.set_local("cover", 2.6, random.choice(["히익! 안 보여, 안 보여…", "(귀로 눈 꼭)", "무, 무서워…"]) if note else None)
+        self.root.after(1750, lambda: getattr(self, "alive", True) and self.local_mood == "cover"
+                        and self.say(random.choice(["…갔어?", "(빼꼼)", "이제 괜찮아…?"]), 1.4, force=True))
+        return True
+
     def frog_croak(self):
         self.act_t0 = time.time()
         self.pause = max(self.pause, 60)
@@ -7677,10 +7692,13 @@ class Pet:
         self.set_local("boo", 12 * 0.14)
         self.say(random.choice(["왁!!", "워!!", "왁! 놀랐지?"]), 1.4, force=True)
         o.dir = -self.dir
-        o.set_local("oops", 2)
-        o.hop(-10)
         later = self.root.after
-        later(450, lambda: o.say(random.choice(["히익!", "으악! 깜짝이야!", "엄마야!"]), 1.6, force=True))
+        if o.bunny_cover(note=False):  # the bunny hides behind its ears
+            later(450, lambda: o.say(random.choice(["히이익!", "안 보여, 안 보여…"]), 1.6, force=True))
+        else:
+            o.set_local("oops", 2)
+            o.hop(-10)
+            later(450, lambda: o.say(random.choice(["히익!", "으악! 깜짝이야!", "엄마야!"]), 1.6, force=True))
         later(1900, lambda: self.say(random.choice(["히히히, 놀랐지?", "히히, 성공~"]), 1.4, force=True))
 
     def put_tail_away(self):
@@ -8785,6 +8803,18 @@ class Pet:
             self.hop(-6)
             self.root.after(450, lambda: self.hop(-6))
             self.set_local("happy", 2, random.choice(["꿀꿀!", "꿀꿀꿀~"]))
+        elif kind == "bunny_hop" and self.bunny_can("groom") and random.random() < 0.3:  # paws over the face, ears
+            self.act_t0 = now
+            self.pause = max(self.pause, 50)
+            self.set_local("groom", 18 * 0.14 + 0.2, random.choice(["세수 슥슥~", "귀도 깨끗하게 할짝할짝", "단장 중이에요"]))
+        elif kind == "bunny_hop" and self.bunny_can("carrot") and random.random() < 0.35:  # its own carrot
+            self.act_t0 = now
+            self.pause = max(self.pause, 50)
+            self.set_local("carrot", 18 * 0.14 + 0.2, random.choice(["숨겨 둔 당근 냠냠~", "당근 오물오물…", "(오물오물)"]))
+            self.root.after(2300, lambda: getattr(self, "alive", True) and self.local_mood == "carrot"
+                            and self.say(random.choice(["다 먹었다! 헤헤", "당근 최고~"]), 1.4))
+        elif kind == "bunny_hop" and random.random() < 0.25 and self.bunny_cover(note=False):  # a sound! hide
+            self.say(random.choice(["방금 무슨 소리 났어?!", "히익! 뭐야 뭐야"]), 1.5, force=True)
         elif kind == "bunny_hop":
             for i in range(3):
                 self.root.after(i * 420, lambda: self.state in ("walk", "rest") and (
@@ -9877,6 +9907,7 @@ class Pet:
             elif not cross:
                 self.set_local("dizzy", 2.5, self.line("dizzy", ["어지러워…", "아야야…", "별이 보여…"]))
             return
+        grumpy = self.grumpy
         if self.grumpy:
             if not cross:
                 self.set_local("angry", 3.5, self.grumpy)
@@ -9885,6 +9916,11 @@ class Pet:
         self.state = "rest"
         self.state_until = time.time() + 0.5
         self.platform = hwnd
+        thrown = self.throws[-1] if self.throws else None
+        if (name == "토끼" and not cross and not grumpy and thrown and time.time() - thrown < 8
+                and getattr(self, "covered_throw", None) != thrown):  # that was scary: ears over the eyes
+            self.covered_throw = thrown
+            self.bunny_cover()
         if hwnd and random.random() < 0.3:
             self.say(random.choice(["여기 올라왔다!", "창문 위 산책~", "높은 데 좋아"]), 2)
 
