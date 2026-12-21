@@ -1,5 +1,5 @@
 """펭귄 전용 옷을 펭귄의 모든 그림에 입혀요: 펭귄@<옷>.png 와 펭귄@<옷>_<표정·동작>.png.
-왕관(시안 penguin_crown_sian.py), 산타(penguin_santa_sian.py, 그림이 위로 3줄 더 커요: 펫의 skin["rise"]). 2026-12-21 사용자가 고름. 펭귄 그림을 다시 만들면 이것도 다시 돌려요.
+왕관(시안 penguin_crown_sian.py), 산타(penguin_santa_sian.py, 그림이 위로 3줄 더 커요: 펫의 skin["rise"]). 헬창(penguin_gym_sian.py). 2026-12-21 사용자가 고름. 펭귄 그림을 다시 만들면 이것도 다시 돌려요.
     python make_penguin_outfits.py [skins 폴더] [옷 이름 ...]   (기본: 펫의 skins 폴더, 모든 옷)"""
 import os, runpy, sys
 from PIL import Image
@@ -9,6 +9,7 @@ ONLY = sys.argv[2:]
 saved, sys.argv = sys.argv, [sys.argv[0], os.path.join(HERE, "옷-시안")]
 C = runpy.run_path(os.path.join(HERE, "penguin_crown_sian.py"), run_name="lib")
 SANTA = runpy.run_path(os.path.join(HERE, "penguin_santa_sian.py"), run_name="lib")
+GYM = runpy.run_path(os.path.join(HERE, "penguin_gym_sian.py"), run_name="lib")
 sys.argv = saved
 N = C["N"]
 
@@ -36,7 +37,12 @@ def santa_frame(name, i, img):
     return SANTA["dress"](img, kind, i)
 
 
-OUTFITS = {"왕관": crown_frame, "산타": santa_frame}
+def gym_frame(name, i, img):
+    kind = {"_held": "held", "_sleepy": "sleepy", "_slide": "slide", "": "walk", "_happy": "happy"}.get(name, "mood")
+    return GYM["dress"](img, kind, i)
+
+
+OUTFITS = {"왕관": crown_frame, "산타": santa_frame, "헬창": gym_frame}
 
 
 def frame(g):

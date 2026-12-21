@@ -101,6 +101,8 @@ def dress(img, kind, i):
         dumbbell(g, 3 + (i % 2))
     elif kind == "sleepy":
         put(g, 12, N - 3, DUMB)
+    else:  # any other face: the dumbbell held at its side
+        dumbbell(g, 0)
     return g
 
 
