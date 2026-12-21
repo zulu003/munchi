@@ -495,6 +495,7 @@ def cat_tail_cells(beat):
 # The penguin's flippers out at its sides, beating (picked 2026-12-16): when happy, petted, or lifted up (twice as fast)
 PENGUIN_FLIPPERS = {"art": (["..AA", ".ABB", "ABCB", "ABCB", "ABB.", ".AA."], [".AA.", "ABBA", "ABCB", "ABCB", ".ABB", "..AA"]),
                     "drop": 3, "colours": ("#11111A", "#546E7A", "#7A96A3")}
+PENGUIN_DARK = ("#11111A", "#2C2C36", "#545462")  # the flippers of the almost black penguin in the rubber glove
 # The frog's tongue act (picked 2026-12-16): the far end of the tongue and the fly, outside the frog's own square.
 # Cells (x, y) in skin dots facing right, for each picture of 개구리_tongue (0.14 s each).
 FROG_PINK, FROG_PINK2, FLY_BODY, FLY_WING = "#F06E8C", "#C84664", "#282832", "#96AFD7"
@@ -2917,17 +2918,28 @@ def load_skin_set(name):
     if flav in FLAVOURS.get(root, ()):  # a flavour: the food's own json, with its own spots for caps
         spec.update(spec.get("flavours", {}).get(flav, {}))
     zoom = skin_zoom(int(spec.get("zoom", SKIN_ZOOM)))  # screen pixels per skin pixel
-    skin = load_skin(os.path.join(SKIN_DIR, name), zoom)
+    # clothes drawn taller than the friend (a glove standing up off the penguin's head): the frames are as wide
+    # as the friend's own and taller; they are drawn with their bottom where the friend's would be ("rise")
+    frame_w = None
+    if flav and flav not in FLAVOURS.get(root, ()):
+        try:
+            frame_w = tk.PhotoImage(file=os.path.join(SKIN_DIR, root + ".png")).height()
+        except Exception:
+            frame_w = None
+    skin = load_skin(os.path.join(SKIN_DIR, name), zoom, frame_w)
+    skin["rise"] = max(0, skin["h"] - skin["w"]) if frame_w else 0
+    skin["h"] -= skin["rise"]
     skin["moods"] = {}
     for mood in MOODS:
         path = os.path.join(SKIN_DIR, f"{base}_{mood}.png")
         if os.path.exists(path):
-            skin["moods"][mood] = load_skin(path, zoom)
+            skin["moods"][mood] = load_skin(path, zoom, frame_w)
     skin["cheeks"] = [(0.28, 0.62), (0.72, 0.62)]  # fractions of the frame
     fw, fh = skin["w"] / zoom, skin["h"] / zoom
     skin["cheeks"] = [(x / fw, y / fh) for x, y in spec.get("cheeks", [])] or skin["cheeks"]
     skin["look"] = base
     skin["head"] = head_of(skin["right"][0])
+    skin["head"] = (skin["head"][0], skin["head"][1] - skin["rise"])
     if spec.get("head"):  # where hats go, when the top of the picture is not the head (a raised trident)
         skin["head"] = (float(spec["head"][0]), float(spec["head"][1]) * zoom)
     skin["wear"] = wear_spots(skin, spec)
@@ -2940,14 +2952,14 @@ def load_skin_set(name):
     for act in spec.get("acts", []):
         path = os.path.join(SKIN_DIR, f"{base}_{act}.png")
         if os.path.exists(path):
-            skin["moods"][act] = load_skin(path, zoom)
+            skin["moods"][act] = load_skin(path, zoom, frame_w)
             skin["acts"].append(act)
     # walking pictures of another look, chosen now and then (the devil glancing back, sneaking): name_alt.png
     skin["alts"] = {}
     for alt in spec.get("alts", []):
         path = os.path.join(SKIN_DIR, f"{base}_{alt}.png")
         if os.path.exists(path):
-            skin["alts"][alt] = load_skin(path, zoom)
+            skin["alts"][alt] = load_skin(path, zoom, frame_w)
     # what a move puts beside the frame (the devil on top falling off to the side): name_act_side.png,
     # frames {act: width} wide, left of the frame facing right
     skin["sides"] = {}
@@ -2965,7 +2977,7 @@ def load_skin_set(name):
     for mood, pose in spec.get("poses", {}).items():
         path = os.path.join(SKIN_DIR, f"{base}_{pose}.png")
         if os.path.exists(path):
-            skin["poses"][mood] = load_skin(path, zoom)
+            skin["poses"][mood] = load_skin(path, zoom, frame_w)
     return skin
 
 
@@ -9708,7 +9720,8 @@ class Pet:
         penguin_flap = self.skin_name == "펭귄.png" and self.skin and (
             self.state == "held" or (time.time() < getattr(self, "flippers_until", 0) and self.state in ("walk", "rest")))
         if penguin_flap:
-            self.flap_wings(dict(PENGUIN_FLIPPERS, beat=1 if self.state == "held" else 2))
+            self.flap_wings(dict(PENGUIN_FLIPPERS, beat=1 if self.state == "held" else 2,
+                                 **({"colours": PENGUIN_DARK} if self.outfit == "고무장갑" else {})))
         elif getattr(self, "wings", None) and (self.state != "fall" or self.skin_name not in FLAPPERS):  # wings away
             self.fold_wings()
         mood = self.mood()
@@ -9830,7 +9843,7 @@ class Pet:
                 return
             self.last_drawn = look_now
             self.canvas.delete("all")
-            self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
+            self.canvas.create_image(0, SKIN_TOP + bounce - self.skin.get("rise", 0), anchor="nw", image=frame)
             if side and side[0] == "tail":  # the wing on the near side, behind the body and what it holds
                 z = self.skin["zoom"]
                 for (x, y), colour in self.devil_cells(side, frame, flip)[1].items():

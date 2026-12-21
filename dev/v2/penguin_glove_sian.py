@@ -1,6 +1,8 @@
-"""펭귄 옷 시안 2 (2026-12-21): 악당 펭귄 오마주. 빨간 고무장갑을 이마까지 눌러써서 닭인 척 변장, 거의 검은 털, 큰 부리, 눈엔 모자이크.
-손가락 네 개가 볏처럼 서고 엄지는 옆으로. 걸을 때 손가락이 차례로 까딱, 들면 장갑이 비뚤, 미끄럼 땐 뒤로 펄럭,
-졸면 손가락이 축 늘어져요. 캐릭터 이름은 쓰지 않아요.
+"""펭귄 옷 시안 2 (2026-12-21): 악당 펭귄 오마주. 빨간 고무장갑을 머리에 뒤집어써서 닭인 척 변장.
+사용자 평(첫 그림): "고무장갑 느낌이 없다" -> 그림 칸을 위로 8줄 늘려(펫의 skin["rise"]) 장갑을 머리보다 높이 세웠어요.
+손가락 넷이 활짝, 엄지는 옆으로, 손목은 잘록하고 머리를 덮는 부분은 불룩, 이마에 주름 밴드. 거의 검은 털, 큰 부리, 눈엔 모자이크.
+걸을 때 장갑이 고무처럼 한 박자 늦게 흔들, 들면 크게 휘청, 미끄럼 땐 뒤로 젖혀지고, 졸면 손가락이 축 늘어져요.
+캐릭터 이름은 쓰지 않아요.
     python penguin_glove_sian.py [out folder]"""
 import os, runpy, sys
 from PIL import Image, ImageDraw, ImageFont
@@ -9,47 +11,46 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "옷-시안")
 saved, sys.argv = sys.argv, [sys.argv[0], OUT]
 C = runpy.run_path(os.path.join(HERE, "penguin_crown_sian.py"), run_name="lib")
 sys.argv = saved
-N, PAL, put = C["N"], C["PAL"], C["put"]
-PAL.update({"g": (226, 46, 52), "G": (160, 24, 36), "h": (255, 120, 110), "c": (190, 30, 40)})
-# the glove pulled down over the head to just above the eyes: a ribbed cuff, the palm round the head,
-# four fingers splayed up, the thumb out to the right (15 wide, x 2-16 on the standing frame)
-GLOVE = ["...g..g.g..g...",
-         "...gg.g.g.gg...",
-         "....ggggggg.g..",
-         "....gggghgggg..",
-         "...gggggghggg..",
-         "..gggggggggggg.",
-         "..cgcgcgcgcgcg."]
-DROOP = ["...............",
-         "...............",
-         "...............",
-         "..ggg.gg.......",
-         "..gggggggggg...",
-         "..gggggggggggg.",
-         "..cgcgcgcgcgcg."]
-
-
-def edged(rows):
-    """dark red where the glove meets the outside"""
-    h, w = len(rows), len(rows[0])
-    out = [list(r) for r in rows]
-    for j in range(h):
-        for i in range(w):
-            if rows[j][i] == "g" and any(not (0 <= j + b < h and 0 <= i + a < w) or rows[j + b][i + a] == "."
-                                         for a, b in ((1, 0), (-1, 0), (0, -1))):
-                out[j][i] = "G"
-    return ["".join(r) for r in out]
-
-
+N, PAL = C["N"], C["PAL"]
+T = 8  # rows of room above the penguin for the glove
+PAL.update({"g": (226, 40, 48), "G": (150, 16, 30), "h": (255, 128, 118), "c": (178, 24, 36)})
+OUTLINE = C["OUTLINE"]
+HAND = 9  # the first rows are the hand (they sway); the rest sits on the head
+GLOVE = ["....hg..hg.....",
+         ".hg.hg..hg.hg..",
+         ".hg.hg..hg.hg..",
+         ".hgggggggggggG.",
+         "..hggggggggggG.",
+         "..hggggggggG.hG",
+         "..hgggggggggggG",
+         "...hggggggggG..",
+         "....hgggggggG..",
+         "...hgggggggggG.",
+         "..hggggggggggG.",
+         "..hggggggggggG.",
+         "..cGcGcGcGcGcG."]
 DARK = {(84, 110, 122): (44, 44, 54), (58, 79, 90): (28, 28, 36), (122, 150, 163): (84, 84, 98)}
-
-
 BEAK, BEAK_D = (255, 177, 0), (224, 138, 0)
 
 
+def tall(img):
+    """the penguin's frame in a grid T rows taller, the penguin at the bottom"""
+    g = [[None] * N for _ in range(T)] + C["grid_of"](img)
+    return g
+
+
+def head(g):
+    for y in range(T, T + N):
+        xs = [x for x in range(N) if g[y][x] == OUTLINE]
+        if xs:
+            nxt = [x for x in range(N) if g[y + 1][x] == OUTLINE] or xs
+            return y, (min(nxt) + max(nxt)) / 2
+    return T + 1, 9
+
+
 def villain(g):
-    """a darker, almost black penguin with a big pointed beak"""
-    beak = [(x, y) for y in range(4, 14) for x in range(N) if g[y][x] == BEAK]
+    """almost black, with a big pointed beak"""
+    beak = [(x, y) for y in range(T + 4, T + 14) for x in range(N) if g[y][x] == BEAK]
     for row in g:
         for x, c in enumerate(row):
             if c in DARK:
@@ -63,48 +64,94 @@ def villain(g):
         g[y0 + 2][(x0 + x1) // 2] = BEAK_D
 
 
-def glove(g, t, droop=False, dx=0, dy=0):
-    y0, cx = C["head"](g)
-    rows = [list(r) for r in (DROOP if droop else GLOVE)]
-    if not droop:  # the fingers wiggle one at a time as it walks
-        f = (3, 6, 8, 11)[t % 4]
-        rows[0][f] = "."
+def edged(rows):
+    h, w = len(rows), max(len(r) for r in rows)
+    rows = [r.ljust(w, ".") for r in rows]
+    out = [list(r) for r in rows]
+    for j in range(h):
+        for i in range(w):
+            if rows[j][i] in "gh" and any(not (0 <= j + b < h and 0 <= i + a < w) or rows[j + b][i + a] == "."
+                                          for a, b in ((1, 0), (-1, 0), (0, -1), (0, 1))):
+                out[j][i] = "G"
+    return ["".join(r) for r in out]
+
+
+def glove_rows(sway=0, wiggle=None, droop=0):
+    """the glove: the hand rows swing by `sway` at the top (less further down), one finger bent (wiggle),
+    droop: the top rows fold down to the side"""
+    rows = [list(r) for r in GLOVE]
+    if wiggle is not None:
+        f = (1, 4, 8, 11)[wiggle % 4]
+        for j in range(3):  # one finger bends: its tip goes
+            if rows[j][f] == "h":
+                rows[j][f] = rows[j][f + 1] = "."
+                break
+    rows = ["".join(r) for r in rows]
+    if droop:  # the fingers fold over: their tips gone, the hand leans right over
+        rows = ["...............", "...............", "...............", "..hggggggggG..."] + rows[4:]
+    out = []
+    for j, r in enumerate(rows):
+        k = len(rows) - len(GLOVE)
+        s = round(sway * max(0, HAND - (j - k)) / HAND) if j - k < HAND else 0
+        out.append(("." * s + r) if s >= 0 else r[-s:] + "." * (-s))
+    return out
+
+
+def put(g, x0, y0, rows):
+    for j, row in enumerate(rows):
+        for i, c in enumerate(row):
+            if c != "." and 0 <= y0 + j < len(g) and 0 <= x0 + i < N:
+                g[y0 + j][x0 + i] = PAL[c]
+
+
+def mosaic(g, t):
+    eyes = [(x, y) for y in range(T + 3, T + 14) for x in range(N) if g[y][x] == (0, 0, 0)]
+    if not eyes:
+        return
+    y1 = max(y for _, y in eyes)
+    x0, x1 = min(x for x, _ in eyes) - 2, max(x for x, _ in eyes) + 2
+    tones = ("K1", "K2", "K1", "K3", "K2", "K1", "L1")
+    for y in (y1 - 1, y1):
+        for x in range(max(0, x0), min(N, x1 + 1)):
+            g[y][x] = PAL[tones[(x // 2 + (y - y1) * 3 + t) % 7]]
+
+
+def dress(img, kind, i):
+    g = tall(img)
     villain(g)
-    put(g, int(round(cx - 7)) + dx, y0 - 2 + dy, edged(["".join(r) for r in rows]))
-
-
-def walk(i, look=""):
-    g = C["grid_of"](C["cell"](C["sheet"](look), i))
-    glove(g, i, dx=(0, 0, -1, 0, 1)[i % 5] if look == "" else 0)
-    C["mosaic"](g, i)
+    if kind == "slide":  # lying on its tummy, head to the right: the glove streams back
+        ys = [y for y in range(T, T + N) if any(c == OUTLINE for c in g[y][10:])]
+        y0 = ys[0] if ys else T + 5
+        xs = [x for x in range(10, N) if g[y0][x] == OUTLINE]
+        rows = glove_rows(sway=-5 - (i % 2), wiggle=i)
+        put(g, (min(xs) if xs else 11) - 4, y0 - len(rows) + 4, rows)
+    else:
+        y0, cx = head(g)
+        if kind == "held":
+            rows = glove_rows(sway=(2, 3, 2, 1)[i % 4], wiggle=i)
+        elif kind == "sleepy":
+            rows = glove_rows(sway=4, droop=3)
+        else:
+            rows = glove_rows(sway=(0, 1, 0, -1, 0)[i % 5] if kind == "walk" else 0, wiggle=i if kind == "walk" else None)
+        put(g, int(round(cx - 7)), y0 + 4 - len(rows) + 1, rows)
+    mosaic(g, i)
     return g
 
 
-def held(i):
-    g = C["grid_of"](C["cell"](C["sheet"]("_held"), i))
-    glove(g, i, dx=1 + (i % 2), dy=1)
-    C["mosaic"](g, i)
-    return g
-
-
-def sleepy(i):
-    g = C["grid_of"](C["cell"](C["sheet"]("_sleepy"), i))
-    glove(g, i, droop=True, dy=i % 2)
-    C["mosaic"](g, i)
-    return g
-
-
-def slide(i):
-    g = C["grid_of"](C["cell"](C["sheet"]("_slide"), i))
-    ys = [y for y in range(N) if any(c == C["OUTLINE"] for c in g[y][10:])]
-    y0 = ys[0] if ys else 5
-    xs = [x for x in range(10, N) if g[y0][x] == C["OUTLINE"]]
-    x0 = min(xs) if xs else 11
-    flap = i % 2
-    villain(g)
-    put(g, x0 - 2, y0 - 2 + flap, edged(["gg.g.g....", ".ggggggg..", "..gghgggg.", "..cgcgcgcg"]))  # fingers stream back
-    C["mosaic"](g, i)
-    return g
+def render(g, pad=6):
+    h = len(g)
+    img = Image.new("RGBA", (N + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
+    for y in range(h):
+        for x in range(N):
+            if g[y][x] and g[y][x] != (255, 255, 255):
+                img.putpixel((x + pad, y + pad), g[y][x] + (255,))
+    out = img.copy()
+    for y in range(img.height):
+        for x in range(img.width):
+            if img.getpixel((x, y))[3] == 0 and any(0 <= x + a < img.width and 0 <= y + b < img.height
+                                                     and img.getpixel((x + a, y + b))[3] for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                out.putpixel((x, y), (255, 255, 255, 255))
+    return out
 
 
 if __name__ == "__main__":
@@ -115,22 +162,25 @@ if __name__ == "__main__":
                 return ImageFont.truetype(f, size)
         return ImageFont.load_default()
     F, FM, FS = font(26, True), font(20, True), font(15)
-    COLS = [("걷기", "손가락이 차례로 까딱"), ("기쁨", "변장 성공!"), ("들어 올리기", "장갑이 비뚤"),
-            ("미끄럼", "손가락이 뒤로 펄럭"), ("졸림", "손가락이 축")]
-    Z, CW = 8, 270
-    W, H = CW * len(COLS), 130 + (N + 12) * Z + 10
+    COLS = [("걷기", "장갑이 고무처럼 흔들, 손가락 까딱"), ("기쁨", "변장 성공!"), ("들어 올리기", "장갑이 크게 휘청"),
+            ("미끄럼", "뒤로 젖혀진 장갑"), ("졸림", "손가락이 축")]
+    sheet, cell = C["sheet"], C["cell"]
+    Z, CW = 8, 290
+    W, H = CW * len(COLS), 130 + (N + T + 12) * Z + 10
     frames = []
     for t in range(20):
         i = (t // 2) % 5
         im = Image.new("RGB", (W, H), (255, 248, 236)); d = ImageDraw.Draw(im)
-        d.text((18, 12), "펭귄 옷 시안 2: 고무장갑 변장 (눈엔 모자이크)", font=F, fill=(40, 60, 80))
-        pics = [walk(i), walk(i, "_happy"), held(i), slide(i % 4), sleepy(i)]
+        d.text((18, 12), "펭귄 옷 시안 2: 고무장갑 변장 (그림 칸을 위로 늘림, 눈엔 모자이크)", font=F, fill=(40, 60, 80))
+        pics = [dress(cell(sheet(""), i), "walk", i), dress(cell(sheet("_happy"), i), "mood", i),
+                dress(cell(sheet("_held"), i), "held", i), dress(cell(sheet("_slide"), i % 4), "slide", i),
+                dress(cell(sheet("_sleepy"), i), "sleepy", i)]
         for k, ((a, b), g) in enumerate(zip(COLS, pics)):
             if k:
                 d.line((CW * k, 56, CW * k, H), fill=(220, 225, 235), width=2)
             d.text((CW * k + 14, 60), a, font=FM, fill=(40, 60, 80))
             d.text((CW * k + 14, 88), b, font=FS, fill=(100, 120, 140))
-            p = C["render"](g)
+            p = render(g)
             big = p.resize((p.width * Z, p.height * Z), Image.NEAREST)
             im.paste(big, (CW * k + (CW - big.width) // 2, 118), big)
         frames.append(im)
