@@ -14,11 +14,11 @@ def go():
     check("skin list has no flavours", not any("@" in f for f in g["skin_files"]()))
     for t, want in [("초코 맛으로 바꿔", ("flavour", "초코")), ("크림으로 바꿔 줘", ("flavour", "크림")), ("맛 바꿔", ("closet", None)),
                     ("원래 맛으로", ("undress", None)), ("더블 패티로 변신", None), ("토마토로 변신", ("flavour", "토마토")),
-                    ("리본 입어", ("closet", "러블리")), ("옷장", ("closet", None))]:
+                    ("멜빵바지 입어", ("closet", "멜빵바지")), ("옷장", ("closet", None))]:
         got = g["parse_command"](t)
         print("   ", t, "->", got)
     # wardrobe with an outfit wish on food: becomes a flavour change
-    p.summon_closet("러블리")
+    p.summon_closet("멜빵바지")
     check("food dress is a flavour", p.dress and p.dress.get("flavour") and p.dress["outfit"] in g["FLAVOURS"]["도넛"][1:])
     p.root.after(16000, after_closet)
 def after_closet():

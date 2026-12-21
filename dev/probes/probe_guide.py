@@ -65,7 +65,7 @@ def steps():
     check("checklist shows 2/5", any("2/5" in t for t in texts(p.mission_card)))
     snap("4", p.mission_card)
     p.open_ask(); p.root.update()
-    p.wear("러블리")
+    p.play_ball()
     p.call_friend("고양이.png")
     check("all five done", sorted(settings()["guide_missions"]) == sorted(k for k, _ in g["GUIDE_MISSIONS"]) and settings()["guide_done"])
     xp = settings()["desk_xp"]; p.pat()

@@ -58,14 +58,14 @@ def steps2():
     p.refresh_level(); p.level = 1; p.refresh_level()
     p.root.after(1500, lambda: check("two level-ups, one party", len([c for c in calls if c.startswith("레벨")]) == 1, calls))
     p.root.after(1700, lambda: (p.start_party("또 파티!"), check("a party while partying only stretches it", p.party_until > time.time() and len(calls) == 2)))
-    # outfits: several at once in one line
+    # outfits: no clothes open with the level any more (each friend has its own); nothing comes
     s = settings(); s["outfits_opened"] = []; json.dump(s, open("probe-daily.json", "w", encoding="utf-8"))
     lines = []
     p.summon_closet = lambda want=None, surprise=False, only=None, line=None, everyone=False: lines.append(line)
     g["idle_seconds"] = lambda: 0
     p.level = 40; p.state = "walk"; p.closet = None; p.free = lambda: True
     p.check_unlocks()
-    check("several new outfits in one line", lines and ("벌이 들어왔어요" in lines[0] or "새 옷이 들어왔어요" in lines[0]), lines)
+    check("no level clothes, no wardrobe", not lines, lines)
     # meetup book: no total
     s = settings(); s["meetups_found"] = [g["MEETUPS"][0]["id"]]; json.dump(s, open("probe-daily.json", "w", encoding="utf-8"))
     said.clear(); p.show_meetups()

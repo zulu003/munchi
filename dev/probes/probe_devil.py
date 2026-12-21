@@ -1,5 +1,4 @@
-# The devil (2026-12-16): fitted clothes with a tool of the outfit's own (the trident taken off), the jab with that
-# tool; the tail and wings beside it; now and then one of the two looks the other way; 끙차… 털썩 (the top one
+# The devil (2026-12-16): the tail and wings beside it; now and then one of the two looks the other way; 끙차… 털썩 (the top one
 # falls off to the side, in a window of its own); 살금살금 왁! (tiptoeing up to a friend, who jumps).
 import json, os, sys, time, traceback
 sys.stdout.reconfigure(encoding="utf-8")
@@ -17,7 +16,6 @@ p.say = lambda text, *a, **k: (said.append(text), real_say(text, *a, **k))[1]
 p.mission = lambda k: None; p.play_done = lambda k: None; p.earn = lambda *a, **k: None
 def check(name, ok, extra=""):
     results.append(bool(ok)); print("ok  " if ok else "FAIL", name, extra)
-keys = [k for k in g["OUTFITS"] if k not in g.get("SECRET_OUTFITS", ()) and k != "디바"]
 def watch():
     if getattr(p, "side_win", None) and p.side_drawn:
         seen["side"].add(p.side_drawn[0][0])
@@ -33,13 +31,7 @@ def step1():
     sk = p.skin
     check("moves loaded", all(a in sk["acts"] for a in ("poke", "revolt", "boo")) and set(sk["alts"]) == {"glance_b", "glance_t", "sneak"}
           and "revolt" in sk["sides"], (sk["acts"], list(sk["alts"]), list(sk["sides"])))
-    fitted = {k: g["fitted_outfit"](sk, k, 2) for k in keys}
-    check("fitted clothes for every outfit", all(fitted.values()), [k for k, v in fitted.items() if not v])
-    check("columns for the jab", g["fitted_outfit"](sk, "겨울", 7) is not g["fitted_outfit"](sk, "겨울", 2))
-    fr = sk["right"][0]
-    nf = p.forkless(fr, False)
-    z = sk["zoom"]
-    check("no trident with clothes on", not fr.transparency_get(17 * z + 1, 10 * z + 1) and nf.transparency_get(17 * z + 1, 10 * z + 1))
+    check("no shared clothes (its own come later)", p.closet_choices() == [], p.closet_choices())
     p.state = "rest"; p.pause = 0; watch()
     p.root.after(1500, step2)
 def step2():
@@ -74,12 +66,12 @@ def step6():
     check("살금살금: it crept up", len(xs) > 10 and abs(xs[-1] - xs[0]) > 40, (len(xs), xs[:1], xs[-1:]))
     check("왁!", "boo" in seen["moods"] and any(w in t for t in said for w in ("왁", "워")), (seen["moods"], said))
     check("the friend jumped", any(w in t for t in said for w in ("히익", "깜짝", "엄마")), said)
-    p.outfit = "겨울"; p.state = "rest"; p.devil_revolt()
+    p.state = "rest"; p.devil_revolt()
     p.root.after(1500, step7)
 def step7():
     p.local_until = 0; p.quirk("poke")
     p.root.after(1500, step8)
 def step8():
-    check("still in its clothes", p.outfit == "겨울")
+    check("jab with the trident", p.local_mood in ("poke", "revolt") or "poke" in seen["moods"], seen["moods"][-4:])
     print("errors:", errs or "none", "| passed", sum(results), "/", len(results)); p.quit()
 p.root.after(4000, step1); p.root.after(60000, lambda: (print("timeout", errs), p.quit())); p.root.mainloop()

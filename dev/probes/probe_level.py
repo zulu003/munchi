@@ -67,10 +67,10 @@ def steps():
     p.run_command("레벨")
     check("'레벨' words are understood", all(g["parse_command"](w)[0] == "level" for w in ("레벨", "레벨 몇이야", "몇 레벨이야?", "경험치")), [g["parse_command"](w) for w in ("레벨", "몇 레벨이야?")])
     print("   says:", p.level_report().replace("\n", " / "))
-    # outfits: level 20 opens 별빛 for someone without Claude Code
+    # level 20 for someone without Claude Code
     os.remove("probe-level-state.json"); p.code_xp = 0
     s = settings(); s["desk_xp"] = g["xp_for"](20); json.dump(s, open("probe-level.json", "w", encoding="utf-8")); p.refresh_level(cheer=False)
-    check("desktop XP alone can reach 별빛 (level 20)", p.level == 20, p.level)
+    check("desktop XP alone can reach level 20", p.level == 20, p.level)
 def done():
     check("level up has a party (quick level-ups make one)", any("레벨 12" in c or "레벨 13" in c for c in parties), parties)
     print("errors:", errs or "none", "| passed", sum(results), "/", len(results)); p.quit()
