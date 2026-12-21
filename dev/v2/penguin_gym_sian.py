@@ -57,7 +57,8 @@ def abs_(g):
     xs = [x for x, y in cells if y == top + 2]
     if not xs:
         return
-    mid = (min(xs) + max(xs)) // 2
+    beak = [x for y in range(N) for x in range(N) if g[y][x] == (255, 177, 0)]
+    mid = round(sum(beak) / len(beak)) if beak else (min(xs) + max(xs)) // 2  # under the beak: the middle of its face
     PACK = [".aa.aa.",
             ".......",
             ".aa.aa.",
