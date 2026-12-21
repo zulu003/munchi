@@ -1,5 +1,5 @@
 """펭귄 옷 시안 2 (2026-12-21): 악당 펭귄 오마주. 빨간 고무장갑을 머리에 뒤집어써서 닭인 척 변장.
-사용자 평(첫 그림): "고무장갑 느낌이 없다" -> 그림 칸을 위로 8줄 늘려(펫의 skin["rise"]) 장갑을 머리보다 높이 세웠어요.
+사용자 평(첫 그림): "고무장갑 느낌이 없다" -> 그림 칸을 위로 8줄 늘려 세웠더니 "너무 거대" -> 2줄만 늘리고 머리 크기에 맞춘 장갑(펫의 skin["rise"]).
 손가락 넷이 활짝, 엄지는 옆으로, 손목은 잘록하고 머리를 덮는 부분은 불룩, 이마에 주름 밴드. 거의 검은 털, 큰 부리, 눈엔 모자이크.
 걸을 때 장갑이 고무처럼 한 박자 늦게 흔들, 들면 크게 휘청, 미끄럼 땐 뒤로 젖혀지고, 졸면 손가락이 축 늘어져요.
 캐릭터 이름은 쓰지 않아요.
@@ -12,23 +12,38 @@ saved, sys.argv = sys.argv, [sys.argv[0], OUT]
 C = runpy.run_path(os.path.join(HERE, "penguin_crown_sian.py"), run_name="lib")
 sys.argv = saved
 N, PAL = C["N"], C["PAL"]
-T = 8  # rows of room above the penguin for the glove
 PAL.update({"g": (226, 40, 48), "G": (150, 16, 30), "h": (255, 128, 118), "c": (178, 24, 36)})
 OUTLINE = C["OUTLINE"]
-HAND = 9  # the first rows are the hand (they sway); the rest sits on the head
-GLOVE = ["....hg..hg.....",
-         ".hg.hg..hg.hg..",
-         ".hg.hg..hg.hg..",
-         ".hgggggggggggG.",
-         "..hggggggggggG.",
-         "..hggggggggG.hG",
-         "..hgggggggggggG",
-         "...hggggggggG..",
-         "....hgggggggG..",
-         "...hgggggggggG.",
-         "..hggggggggggG.",
-         "..hggggggggggG.",
-         "..cGcGcGcGcGcG."]
+HAND = 6  # the first rows are the hand (they sway); the rest sits on the head
+SIZES = {  # the user said the tall one (8 rows up) was too big: a small and a middle one to choose from
+    "작게": (3, ["hg..hg.hg..hg..",
+                ".hg.hg.hg.hg...",
+                ".hgggggggggG.hG",
+                "..hggggggggggG.",
+                "...hggggggG....",
+                "..hggggggggG...",
+                "..hgggggggggG..",
+                "..cGcGcGcGcGcG."]),
+    "중간": (6, ["hg..hg.hg..hg..",
+                ".hg.hg.hg.hg...",
+                ".hg.hg.hg.hg...",
+                ".hgggggggggG...",
+                "..hggggggggG.hG",
+                "..hgggggggggggG",
+                "...hggggggggG..",
+                "....hggggggG...",
+                "...hggggggggG..",
+                "..hgggggggggG..",
+                "..cGcGcGcGcGcG."]),
+}
+T, GLOVE = SIZES["중간"]
+
+
+def use(size):
+    global T, GLOVE
+    T, GLOVE = SIZES[size]
+
+
 DARK = {(84, 110, 122): (44, 44, 54), (58, 79, 90): (28, 28, 36), (122, 150, 163): (84, 84, 98)}
 BEAK, BEAK_D = (255, 177, 0), (224, 138, 0)
 
@@ -81,14 +96,12 @@ def glove_rows(sway=0, wiggle=None, droop=0):
     droop: the top rows fold down to the side"""
     rows = [list(r) for r in GLOVE]
     if wiggle is not None:
-        f = (1, 4, 8, 11)[wiggle % 4]
-        for j in range(3):  # one finger bends: its tip goes
-            if rows[j][f] == "h":
-                rows[j][f] = rows[j][f + 1] = "."
-                break
+        f = (0, 4, 7, 11)[wiggle % 4]
+        if rows[0][f] == "h":  # one finger bends: its tip goes
+            rows[0][f] = rows[0][f + 1] = "."
     rows = ["".join(r) for r in rows]
     if droop:  # the fingers fold over: their tips gone, the hand leans right over
-        rows = ["...............", "...............", "...............", "..hggggggggG..."] + rows[4:]
+        rows = ["...............", ".....hhhh......", "...hggggggG....", "...hggggggggG.."] + rows[4:]
     out = []
     for j, r in enumerate(rows):
         k = len(rows) - len(GLOVE)
@@ -123,14 +136,14 @@ def dress(img, kind, i):
         ys = [y for y in range(T, T + N) if any(c == OUTLINE for c in g[y][10:])]
         y0 = ys[0] if ys else T + 5
         xs = [x for x in range(10, N) if g[y0][x] == OUTLINE]
-        rows = glove_rows(sway=-5 - (i % 2), wiggle=i)
+        rows = glove_rows(sway=-3 - (i % 2), wiggle=i)
         put(g, (min(xs) if xs else 11) - 4, y0 - len(rows) + 4, rows)
     else:
         y0, cx = head(g)
         if kind == "held":
-            rows = glove_rows(sway=(2, 3, 2, 1)[i % 4], wiggle=i)
+            rows = glove_rows(sway=(1, 2, 1, 0)[i % 4], wiggle=i)
         elif kind == "sleepy":
-            rows = glove_rows(sway=4, droop=3)
+            rows = glove_rows(sway=2, droop=3)
         else:
             rows = glove_rows(sway=(0, 1, 0, -1, 0)[i % 5] if kind == "walk" else 0, wiggle=i if kind == "walk" else None)
         put(g, int(round(cx - 7)), y0 + 4 - len(rows) + 1, rows)
@@ -165,24 +178,31 @@ if __name__ == "__main__":
     COLS = [("걷기", "장갑이 고무처럼 흔들, 손가락 까딱"), ("기쁨", "변장 성공!"), ("들어 올리기", "장갑이 크게 휘청"),
             ("미끄럼", "뒤로 젖혀진 장갑"), ("졸림", "손가락이 축")]
     sheet, cell = C["sheet"], C["cell"]
-    Z, CW = 8, 290
-    W, H = CW * len(COLS), 130 + (N + T + 12) * Z + 10
+    Z, CW = 7, 260
+    ROWH = (N + 6 + 12) * Z + 40
+    W, H = CW * len(COLS), 120 + 2 * ROWH
     frames = []
     for t in range(20):
         i = (t // 2) % 5
         im = Image.new("RGB", (W, H), (255, 248, 236)); d = ImageDraw.Draw(im)
-        d.text((18, 12), "펭귄 옷 시안 2: 고무장갑 변장 (그림 칸을 위로 늘림, 눈엔 모자이크)", font=F, fill=(40, 60, 80))
-        pics = [dress(cell(sheet(""), i), "walk", i), dress(cell(sheet("_happy"), i), "mood", i),
-                dress(cell(sheet("_held"), i), "held", i), dress(cell(sheet("_slide"), i % 4), "slide", i),
-                dress(cell(sheet("_sleepy"), i), "sleepy", i)]
-        for k, ((a, b), g) in enumerate(zip(COLS, pics)):
+        d.text((18, 12), "펭귄 옷 시안 2: 고무장갑 변장, 크기 두 가지 (눈엔 모자이크)", font=F, fill=(40, 60, 80))
+        for k, (a, b) in enumerate(COLS):
             if k:
                 d.line((CW * k, 56, CW * k, H), fill=(220, 225, 235), width=2)
             d.text((CW * k + 14, 60), a, font=FM, fill=(40, 60, 80))
             d.text((CW * k + 14, 88), b, font=FS, fill=(100, 120, 140))
-            p = render(g)
-            big = p.resize((p.width * Z, p.height * Z), Image.NEAREST)
-            im.paste(big, (CW * k + (CW - big.width) // 2, 118), big)
+        for r, size in enumerate(("작게", "중간")):
+            use(size)
+            y0 = 118 + r * ROWH
+            d.rectangle((0, y0, W, y0 + 28), fill=(232, 238, 248))
+            d.text((14, y0 + 4), f"{'가' if r == 0 else '나'}. {size} (머리 위로 {T}줄)", font=FS, fill=(40, 60, 80))
+            pics = [dress(cell(sheet(""), i), "walk", i), dress(cell(sheet("_happy"), i), "mood", i),
+                    dress(cell(sheet("_held"), i), "held", i), dress(cell(sheet("_slide"), i % 4), "slide", i),
+                    dress(cell(sheet("_sleepy"), i), "sleepy", i)]
+            for k, g in enumerate(pics):
+                p = render(g)
+                big = p.resize((p.width * Z, p.height * Z), Image.NEAREST)
+                im.paste(big, (CW * k + (CW - big.width) // 2, y0 + ROWH - big.height - 4), big)
         frames.append(im)
     frames[0].save(os.path.join(OUT, "펭귄-고무장갑-시안.gif"), save_all=True, append_images=frames[1:], duration=140, loop=0)
     frames[0].save(os.path.join(OUT, "펭귄-고무장갑-시안.png"))
