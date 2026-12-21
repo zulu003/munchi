@@ -495,6 +495,7 @@ def cat_tail_cells(beat):
 # The penguin's flippers out at its sides, beating (picked 2026-12-16): when happy, petted, or lifted up (twice as fast)
 PENGUIN_FLIPPERS = {"art": (["..AA", ".ABB", "ABCB", "ABCB", "ABB.", ".AA."], [".AA.", "ABBA", "ABCB", "ABCB", ".ABB", "..AA"]),
                     "drop": 3, "colours": ("#11111A", "#546E7A", "#7A96A3")}
+PENGUIN_DARK = ("#11111A", "#2C2C36", "#545462")  # the flippers of the almost black penguin in the rubber glove
 # The frog's tongue act (picked 2026-12-16): the far end of the tongue and the fly, outside the frog's own square.
 # Cells (x, y) in skin dots facing right, for each picture of 개구리_tongue (0.14 s each).
 FROG_PINK, FROG_PINK2, FLY_BODY, FLY_WING = "#F06E8C", "#C84664", "#282832", "#96AFD7"
@@ -958,13 +959,16 @@ def wear_diva_outfit(a):
 
 OUTFITS = {"멜빵바지": ((), ()),  # 곰돌이's own: drawn into its pictures (곰돌이@멜빵바지*.png), nothing on top
            "꿀벌": ((), ()), "빨간티": ((), ()), "봉제인형": ((), ()), "점프슈트": ((), ()), "볼빨간곰": ((), ()), "반반곰": ((), ()),
+           "왕관": ((), ()), "산타": ((), ()), "헬창": ((), ()),  # 펭귄's own
            "디바": ((wear_diva_hair,), (wear_diva_outfit,))}
 # each friend has clothes of its own, designed for its body (2026-12-21: the shared clothes went).
 #   ("own", friend): that friend's, always there; ("egg", friend): only ever found by chance, never asked for or listed
 OUTFIT_RULES = {"멜빵바지": ("own", "곰돌이"), "꿀벌": ("own", "곰돌이"), "빨간티": ("own", "곰돌이"), "봉제인형": ("own", "곰돌이"),
-                "점프슈트": ("own", "곰돌이"), "볼빨간곰": ("own", "곰돌이"), "반반곰": ("own", "곰돌이"), "디바": ("egg", "곰돌이")}
+                "점프슈트": ("own", "곰돌이"), "볼빨간곰": ("own", "곰돌이"), "반반곰": ("own", "곰돌이"),
+                "왕관": ("own", "펭귄"), "산타": ("own", "펭귄"), "헬창": ("own", "펭귄"), "디바": ("egg", "곰돌이")}
 OUTFIT_WORDS = {"멜빵바지": "멜빵|오버올", "꿀벌": "꿀벌|벌\\s*옷", "빨간티": "빨간\\s*티|티셔츠", "봉제인형": "봉제|인형",
-                "점프슈트": "점프\\s*슈트|정비복|작업복", "볼빨간곰": "볼빨간\\s*곰|볼빨간|검은\\s*곰|까만\\s*곰", "반반곰": "반반\\s*곰|반반|흑백"}
+                "점프슈트": "점프\\s*슈트|정비복|작업복", "볼빨간곰": "볼빨간\\s*곰|볼빨간|검은\\s*곰|까만\\s*곰", "반반곰": "반반\\s*곰|반반|흑백",
+                "왕관": "왕관|크라운", "산타": "산타|콧수염|수염", "헬창": "헬창|운동복|아령|머리띠"}
 
 
 def outfit_owner(key):
@@ -1000,14 +1004,20 @@ OUTFIT_SAY = {"멜빵바지": ["멜빵바지 입었다~ 주머니에 꿀 넣어 
               "점프슈트": ["정비 준비 완료!", "주머니가 많아서 좋아~", "하얀 털에 주황 옷, 잘 어울리지?"],
               "볼빨간곰": ["볼이 빨개졌어~ 부끄러워", "까만 털 반짝반짝", "(눈은 비밀이야)"],
               "반반곰": ["반은 하양, 반은 까망!", "오늘 기분도 반반이야", "(눈은 비밀이야)"],
+              "헬창": ["오늘은 등 운동 하는 날!", "단백질… 물고기로 충전!", "하나 둘! 하나 둘!"],
+              "산타": ["호호호~ 메리 크리스마스!", "콧수염 간지러워…", "착한 아이 명단 확인 중"],
+              "왕관": ["오늘부터 나는 얼음 나라 임금님!", "왕관 반짝~ 어울리지?", "에헴, 다들 인사하도록"],
               "디바": ["♪ 라~라라~ 노래할게요!", "오늘은 내가 무대 주인공! ♪", "마이크 체크, 원 투~ ♪"]}
-# what 곰돌이's other clothes make it do now and then: a face and something to say (or a tummy pat)
-BEAR_OWN_ACTS = {"꿀벌": ("happy", ["붕붕붕~", "꿀 냄새가 나는데?", "윙윙! 날개 파닥파닥"]),
+# what a friend's own clothes make it do now and then: a face and something to say (or a bear's tummy pat)
+OWN_ACTS = {"꿀벌": ("happy", ["붕붕붕~", "꿀 냄새가 나는데?", "윙윙! 날개 파닥파닥"]),
                  "빨간티": ("happy", ["꿀 생각난다~", "배 통통~ 티가 좀 작나?", "(모자이크 너머로 윙크 중)"]),
                  "봉제인형": ("happy", ["폭신폭신~", "실밥 하나 삐져나왔네", "단추 눈 반짝!"]),
                  "점프슈트": ("happy", ["뭐든 고쳐 줄게!", "지퍼 쭉~", "출동 준비 완료"]),
                  "볼빨간곰": ("love", ["볼 빨개지는 중~", "부끄부끄", "까만 털이라 밤엔 안 보여~"]),
-                 "반반곰": ("mischief", ["후후후…", "반은 착하고 반은 장난꾸러기", "어느 쪽이 진짜 나게?"])}
+                 "반반곰": ("mischief", ["후후후…", "반은 착하고 반은 장난꾸러기", "어느 쪽이 진짜 나게?"]),
+                 "헬창": ("happy", ["으쌰! 한 세트 더!", "이 정도는 워밍업이지", "식스팩 만져 볼래?"]),
+                 "산타": ("happy", ["호호호!", "선물 배달 가야 하는데~", "방울 달랑달랑"]),
+                 "왕관": ("star", ["에헴! 임금님 행차요~", "왕관이 자꾸 미끄러져…", "얼음 나라는 내가 지킨다!"])}
 # three or more in the same clothes: none for now (the shared clothes went; new ones come with each friend's clothes)
 UNIFORMS = []
 OUTFIT_PAD = 12  # skin pixels of room round a skin for its clothes
@@ -2912,17 +2922,28 @@ def load_skin_set(name):
     if flav in FLAVOURS.get(root, ()):  # a flavour: the food's own json, with its own spots for caps
         spec.update(spec.get("flavours", {}).get(flav, {}))
     zoom = skin_zoom(int(spec.get("zoom", SKIN_ZOOM)))  # screen pixels per skin pixel
-    skin = load_skin(os.path.join(SKIN_DIR, name), zoom)
+    # clothes drawn taller than the friend (a glove standing up off the penguin's head): the frames are as wide
+    # as the friend's own and taller; they are drawn with their bottom where the friend's would be ("rise")
+    frame_w = None
+    if flav and flav not in FLAVOURS.get(root, ()):
+        try:
+            frame_w = tk.PhotoImage(file=os.path.join(SKIN_DIR, root + ".png")).height()
+        except Exception:
+            frame_w = None
+    skin = load_skin(os.path.join(SKIN_DIR, name), zoom, frame_w)
+    skin["rise"] = max(0, skin["h"] - skin["w"]) if frame_w else 0
+    skin["h"] -= skin["rise"]
     skin["moods"] = {}
     for mood in MOODS:
         path = os.path.join(SKIN_DIR, f"{base}_{mood}.png")
         if os.path.exists(path):
-            skin["moods"][mood] = load_skin(path, zoom)
+            skin["moods"][mood] = load_skin(path, zoom, frame_w)
     skin["cheeks"] = [(0.28, 0.62), (0.72, 0.62)]  # fractions of the frame
     fw, fh = skin["w"] / zoom, skin["h"] / zoom
     skin["cheeks"] = [(x / fw, y / fh) for x, y in spec.get("cheeks", [])] or skin["cheeks"]
     skin["look"] = base
     skin["head"] = head_of(skin["right"][0])
+    skin["head"] = (skin["head"][0], skin["head"][1] - skin["rise"])
     if spec.get("head"):  # where hats go, when the top of the picture is not the head (a raised trident)
         skin["head"] = (float(spec["head"][0]), float(spec["head"][1]) * zoom)
     skin["wear"] = wear_spots(skin, spec)
@@ -2935,14 +2956,14 @@ def load_skin_set(name):
     for act in spec.get("acts", []):
         path = os.path.join(SKIN_DIR, f"{base}_{act}.png")
         if os.path.exists(path):
-            skin["moods"][act] = load_skin(path, zoom)
+            skin["moods"][act] = load_skin(path, zoom, frame_w)
             skin["acts"].append(act)
     # walking pictures of another look, chosen now and then (the devil glancing back, sneaking): name_alt.png
     skin["alts"] = {}
     for alt in spec.get("alts", []):
         path = os.path.join(SKIN_DIR, f"{base}_{alt}.png")
         if os.path.exists(path):
-            skin["alts"][alt] = load_skin(path, zoom)
+            skin["alts"][alt] = load_skin(path, zoom, frame_w)
     # what a move puts beside the frame (the devil on top falling off to the side): name_act_side.png,
     # frames {act: width} wide, left of the frame facing right
     skin["sides"] = {}
@@ -2960,7 +2981,7 @@ def load_skin_set(name):
     for mood, pose in spec.get("poses", {}).items():
         path = os.path.join(SKIN_DIR, f"{base}_{pose}.png")
         if os.path.exists(path):
-            skin["poses"][mood] = load_skin(path, zoom)
+            skin["poses"][mood] = load_skin(path, zoom, frame_w)
     return skin
 
 
@@ -8451,8 +8472,8 @@ class Pet:
                 self.set_local("pat", 2.4, random.choice(["멜빵바지 배 통통~", "주머니에 꿀 있나?"]))
             else:
                 self.set_local("happy", 2.5, random.choice(["멜빵 딸깍~", "편하다~ 뒹굴뒹굴하고 싶어", "주머니에 꿀 넣어 둘까?"]))
-        elif k in BEAR_OWN_ACTS:
-            mood, lines = BEAR_OWN_ACTS[k]
+        elif k in OWN_ACTS:
+            mood, lines = OWN_ACTS[k]
             if self.bear_can("pat") and random.random() < 0.35:
                 self.act_t0 = time.time()
                 self.pause = max(self.pause, 40)
@@ -9703,7 +9724,8 @@ class Pet:
         penguin_flap = self.skin_name == "펭귄.png" and self.skin and (
             self.state == "held" or (time.time() < getattr(self, "flippers_until", 0) and self.state in ("walk", "rest")))
         if penguin_flap:
-            self.flap_wings(dict(PENGUIN_FLIPPERS, beat=1 if self.state == "held" else 2))
+            self.flap_wings(dict(PENGUIN_FLIPPERS, beat=1 if self.state == "held" else 2,
+                                 **({"colours": PENGUIN_DARK} if self.outfit == "고무장갑" else {})))
         elif getattr(self, "wings", None) and (self.state != "fall" or self.skin_name not in FLAPPERS):  # wings away
             self.fold_wings()
         mood = self.mood()
@@ -9825,7 +9847,7 @@ class Pet:
                 return
             self.last_drawn = look_now
             self.canvas.delete("all")
-            self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
+            self.canvas.create_image(0, SKIN_TOP + bounce - self.skin.get("rise", 0), anchor="nw", image=frame)
             if side and side[0] == "tail":  # the wing on the near side, behind the body and what it holds
                 z = self.skin["zoom"]
                 for (x, y), colour in self.devil_cells(side, frame, flip)[1].items():
