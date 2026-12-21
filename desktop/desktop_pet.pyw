@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.1.1"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.2.0"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -59,7 +59,8 @@ DEFAULT_SIZE = (W, H, FOOT)
 SKIN_DIR = os.path.join(HERE, "skins")
 SETTINGS_FILE = os.path.join(HERE, "settings.json")
 SKIN_ZOOM = 2  # screen pixels per skin pixel
-DEFAULT_SKIN = "곰돌이.png"  # worn when nothing else was chosen; the drawn 뭉치 if it is missing
+DEFAULT_SKIN = "펭귄.png"  # worn when nothing else was chosen; the drawn 뭉치 if it is missing (the bear before 2026-12)
+OLD_DEFAULT_SKIN = "곰돌이.png"  # someone who has had 뭉치 since before then and never picked: keeps their bear
 SKIN_TOP = 14 * SKIN_ZOOM  # room above a skin for hearts, Zzz, "!"
 KEY = "#010203"  # transparent color
 
@@ -434,6 +435,95 @@ STRAIN_DROPS = ([(17, 2, "#78C8FF"), (17, 3, "#4696E6"), (1, 3, "#78C8FF"), (1, 
                 [(18, 4, "#78C8FF"), (18, 5, "#4696E6"), (0, 5, "#78C8FF"), (0, 6, "#4696E6")])
 STEAM = [".gg.", "gwwg", "gwwG", ".GG."]
 
+# The cat's tail, up and swishing (picked 2026-12-16): where the middle of the tail runs in each beat, on the
+# 23x23 picture facing right; only the part left of the body (x < 2) is drawn, in a little window of its own.
+CAT_TAIL = [[(2, 17), (1, 16), (0, 15), (-1, 14), (-1, 13), (-1, 12), (-1, 11), (0, 10), (1, 9)],
+            [(2, 17), (1, 16), (0, 15), (0, 14), (0, 13), (0, 12), (0, 11), (0, 10), (1, 9)],
+            [(2, 17), (1, 16), (0, 15), (-1, 14), (-1, 13), (-1, 12), (-1, 11), (0, 10), (1, 9)],
+            [(2, 17), (1, 16), (0, 16), (-1, 15), (-2, 14), (-3, 13), (-3, 12), (-3, 11), (-2, 10)]]
+CAT_COLOURS = {"A": "#FFFFFF", "B": "#2E3040", "C": "#C6CAD8", "D": "#9EA3B5"}
+# the curled tail drawn on the picture, taken off while the tail is up: (x, y) facing right, and what goes there
+CAT_TAIL_OFF = ([(x, 15) for x in range(0, 5)] + [(x, y) for y in (16, 17) for x in range(0, 4)]
+                + [(0, 18), (1, 18)])
+CAT_TAIL_EDGE = [(2, 18, "#FFFFFF"), (3, 18, "#2E3040")]
+
+
+# the devil's spade tail (behind the one below, left of the frame facing right; x, y of the top-left dot) and the
+# little bat wings of the one on top (up while it hops), "O" its dark edge, "e" red
+DEVIL_TAILS = [(-4, 10, ["..O...", ".OeO..", "OeeeO.", ".OOO..", "..O...", "..O...", "..OO..", "...OOO"]),
+               (-4, 10, ["......", "......", ".O....", "OeO...", "OeeOOO", "OeO...", ".O....", "......"]),
+               (-4, 10, ["...O..", "..OeO.", ".OeeeO", "..OOO.", "...O..", "...O..", "...OO.", "....OO"])]
+# (every dot of the tail touches the next one side by side, not corner to corner: a corner step would get white
+# rim dots on both sides and look broken; its last dot is next to the body's edge)
+DEVIL_WINGS = {True: (["O....", "OOO..", "OeeOO", ".OeeO", "..O.O"], ["....O", "..OOO", "OOeeO", "OeeO.", "O.O.."]),
+               False: ([".....", "...OO", ".OOeO", "OeeeO", "O.O.O"], [".....", "OO...", "OeOO.", "OeeeO", "O.O.O"])}
+DEVIL_INK = {"O": "#331010", "e": "#E82727"}
+
+
+def devil_tail_cells(beat, lift):
+    """{(x, y): colour} of the tail (swishing: beat 0-3) and both wings, the top one lifted by `lift` dots"""
+    cells = {}
+    x0, y0, art = DEVIL_TAILS[(0, 1, 0, 2)[beat % 4]]
+    rows = [(x0, y0, art)]
+    left, right = DEVIL_WINGS[lift >= 1]
+    rows += [(-3, 5 - lift, left), (14, 5 - lift, right)]
+    for x0, y0, art in rows:
+        for j, r in enumerate(art):
+            for i, ch in enumerate(r):
+                if ch in DEVIL_INK:
+                    cells[(x0 + i, y0 + j)] = DEVIL_INK[ch]
+    return cells
+
+
+def cat_tail_cells(beat):
+    """{(x, y): colour} of one beat of the tail, facing right, only what shows left of the body."""
+    path = CAT_TAIL[beat]
+    fill = set(path)
+    cells = {xy: "D" for xy in fill}
+    cells[path[-1]] = "C"
+    for x, y in fill:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (x + dx, y + dy) not in fill:
+                cells.setdefault((x + dx, y + dy), "B")
+    for (x, y), c in list(cells.items()):
+        if c == "B":
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                cells.setdefault((x + dx, y + dy), "A")
+    return {(x, y): CAT_COLOURS[c] for (x, y), c in cells.items() if x < 2}
+
+
+# The penguin's flippers out at its sides, beating (picked 2026-12-16): when happy, petted, or lifted up (twice as fast)
+PENGUIN_FLIPPERS = {"art": (["..AA", ".ABB", "ABCB", "ABCB", "ABB.", ".AA."], [".AA.", "ABBA", "ABCB", "ABCB", ".ABB", "..AA"]),
+                    "drop": 3, "colours": ("#11111A", "#546E7A", "#7A96A3")}
+# The frog's tongue act (picked 2026-12-16): the far end of the tongue and the fly, outside the frog's own square.
+# Cells (x, y) in skin dots facing right, for each picture of 개구리_tongue (0.14 s each).
+FROG_PINK, FROG_PINK2, FLY_BODY, FLY_WING = "#F06E8C", "#C84664", "#282832", "#96AFD7"
+def frog_reach_cells(k):
+    cells = {}
+    def fly(x, y, beat):
+        art = ["ww.ww", ".wkw.", "..k.."] if beat % 2 else [".....", "wwkww", "..k.."]
+        for j, row in enumerate(art):
+            for i, ch in enumerate(row):
+                if ch != ".":
+                    cells[(x + i, y + j)] = FLY_WING if ch == "w" else FLY_BODY
+    # the new frog (2026-12): 25 dots wide, its mouth at x 17, rows 17-18
+    if k < 12:
+        fly(27 + (k % 4 in (1, 2)), 13 - (k % 3), k)
+    elif k < 16:
+        reach = [4, 8, 11, 5][k - 12]
+        for i in range(reach):
+            cells[(17 + i, 17)] = FROG_PINK
+            cells[(17 + i, 18)] = FROG_PINK2
+        cells[(17 + reach, 16)] = cells[(17 + reach, 17)] = FROG_PINK
+        if k < 14:
+            fly(27, 13, k)
+    return {xy: c for xy, c in cells.items() if xy[0] >= 25}
+
+# a little fish tossed up over the head and gulped: how high it is (skin dots above the head) each beat
+FISH_ART = [".ff.f", "fffgf", ".ff.f"]
+FISH_HIGH = [8, 6, 4, 2, 1, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+FISH_COLOURS = {"f": "#6AB4E8", "g": "#3C82C8"}
+
 WING_UP = ["...AA", "..ABB", ".ABDB", "ABCCB", "ABCBA", ".AA.."]
 WING_DOWN = [".AA..", "ABCBA", "ABCCB", ".ABDB", "..ABB", "...AA"]
 
@@ -450,7 +540,7 @@ LINES = {
             "dizzy": ["…방금 건 못 본 걸로 해", "하악…"], "cross": ["하악! 그만해!", "한 번만 더 하면 할퀼 거야"],
             "eat": ["…나쁘지 않네", "(조용히 냠냠)"], "kick": ["톡.", "(앞발로 툭)"], "catch": ["흥, 이 정도야 쉽지", "(사냥 성공)"],
             "balloon": ["…높은 데는 좋아", "흥, 신난 거 아니야"], "pop": ["냐아앗?!", "…놀란 거 아니거든"]},
-    "펭귄": {"held": ["어라~ 하늘을 나네~", "천천히 내려 줘~"], "thrown": ["나도 날 수 있었구나~"],
+    "펭귄": {"held": ["와아~ 하늘이다!", "파닥파닥! 나 날고 있어!", "높다 높다~ 신난다!"], "thrown": ["나도 날 수 있었구나~"],
            "dizzy": ["빙글빙글~ 그래도 괜찮아~", "뒤뚱… 어지러워~"], "cross": ["으음… 이제 그만해 줄래~?"],
            "eat": ["생선은 아니지만 맛있어~", "천천히 냠냠~"], "catch": ["오~ 잡았다~"],
            "balloon": ["드디어 날아 본다~", "둥실둥실~ 평화롭다"], "pop": ["펑…! 어, 놀랐다~"]},
@@ -1216,6 +1306,39 @@ def outfit_images(skin, key):
     return cache[key]
 
 
+def fitted_outfit(skin, key, fi):
+    """Clothes drawn for this friend's own body, frame by frame (skins/<friend>_옷_<outfit>.png, made by
+    dev/v2/make_wear_fit.py: a column per walking frame, the head layer on top and the body layer below, each
+    OUTFIT_PAD dots bigger all round than the friend). [head, body] each (facing right, facing left), for the
+    walking frame fi; None when this friend has none for the outfit and wears the shared clothes."""
+    cache = skin.setdefault("fitted", {})
+    if (key, fi) not in cache:
+        sheet = cache.get(key)
+        if sheet is None:
+            path = os.path.join(SKIN_DIR, f"{skin['look'].partition('@')[0]}_옷_{key}.png")
+            try:
+                sheet = tk.PhotoImage(file=path)
+            except (tk.TclError, OSError):
+                sheet = False
+            cache[key] = sheet
+        if not sheet:
+            cache[(key, fi)] = None
+        else:
+            z = skin["zoom"]
+            cw, ch = skin["w"] // z + 2 * OUTFIT_PAD, sheet.height() // 2
+            f = fi % max(1, sheet.width() // cw)
+            layers = []
+            for layer in (0, 1):
+                box = (f * cw, layer * ch, f * cw + cw, layer * ch + ch)
+                right, mirrored, left = tk.PhotoImage(), tk.PhotoImage(), tk.PhotoImage()
+                right.tk.call(right, "copy", sheet, "-from", *box, "-zoom", z, z)
+                mirrored.tk.call(mirrored, "copy", sheet, "-from", *box, "-subsample", -1, 1)
+                left.tk.call(left, "copy", mirrored, "-zoom", z, z)
+                layers.append((right, left))
+            cache[(key, fi)] = layers
+    return cache[(key, fi)]
+
+
 HOUSE_COLORS = {'a': '#FFFFFF', 'o': '#4A2A17', 'R': '#E0605A', 'r': '#B8433F', 'S': '#F58C80', 'q': '#7E2A27', 'w': '#F7E6BE', 'v': '#E3C893', 'x': '#FFF6DE', 'd': '#A8683A', 'e': '#7A4524', 'f': '#C98850', 'k': '#F4C542', 'n': '#2C1C12', 'g': '#FFB85C', 'b': '#9FB8F0', 'c': '#6F8AD0', 'h': '#DCE7FF', 'y': '#FFE27A', 'Y': '#F2B53A', 'm': '#8A5A3A', 'M': '#6A4028', 's': '#DDE3EE', 'z': '#7F8FB8', 'G': '#7CC46A', 'j': '#4E9443'}
 HOUSE_ART = {
     'closed': [
@@ -1669,12 +1792,12 @@ def extras(mood, level, tick):
 
 # ---------- skins ----------
 
-def load_skin(path, zoom=None):
-    """Frames of a sprite sheet, zoomed, facing right and mirrored."""
+def load_skin(path, zoom=None, fw=None):
+    """Frames of a sprite sheet, zoomed, facing right and mirrored. fw: the frames' width, when not square."""
     zoom = zoom or SKIN_ZOOM
     sheet = tk.PhotoImage(file=path)
     fh = sheet.height()
-    fw = fh if sheet.width() % fh == 0 else sheet.width()  # one wide frame if not square
+    fw = fw or (fh if sheet.width() % fh == 0 else sheet.width())  # one wide frame if not square
     right, left = [], []
     for i in range(max(1, sheet.width() // fw)):
         frame = tk.PhotoImage()
@@ -1791,6 +1914,9 @@ class Item:
 
     def step(self, l, t, r, b):
         p = self.held_by
+        if p is not None and self.kind == "frisbee" and (p.goal is not self or not getattr(p, "alive", True)):
+            self.held_by, p = None, None  # it forgot the game (a party came): the frisbee drops where it is
+            self.vx, self.vy = 0.0, 0.0
         if p is not None:  # carried: in the mouth (a frisbee) or over the head (a balloon)
             top = p.y + SKIN_TOP
             if self.kind == "balloon":
@@ -3058,8 +3184,24 @@ def load_skin_set(name):
         if os.path.exists(path):
             skin["moods"][act] = load_skin(path, zoom)
             skin["acts"].append(act)
+    # walking pictures of another look, chosen now and then (the devil glancing back, sneaking): name_alt.png
+    skin["alts"] = {}
+    for alt in spec.get("alts", []):
+        path = os.path.join(SKIN_DIR, f"{base}_{alt}.png")
+        if os.path.exists(path):
+            skin["alts"][alt] = load_skin(path, zoom)
+    # what a move puts beside the frame (the devil on top falling off to the side): name_act_side.png,
+    # frames {act: width} wide, left of the frame facing right
+    skin["sides"] = {}
+    for act, sw in spec.get("sides", {}).items():
+        path = os.path.join(SKIN_DIR, f"{base}_{act}_side.png")
+        if os.path.exists(path):
+            skin["sides"][act] = load_skin(path, zoom, int(sw))
+    # moves its fitted clothes have columns of their own for, after the walking ones: {act: first column}
+    skin["fit_acts"] = {k: int(v) for k, v in spec.get("fit_acts", {}).items()}
     skin["loops"] = set(spec.get("loops", []))  # played round and round (the donut rolling)
     skin["bare"] = set(spec.get("bare", []))    # moves the clothes can't follow: off for a moment
+    skin["bare_body"] = set(spec.get("bare_body", []))  # moves that cover the neck: only the neckwear goes
     # a look of its own while resting in a mood (the cat sleeps curled up in a ball): {"sleepy": "curl"}
     skin["poses"] = {}
     for mood, pose in spec.get("poses", {}).items():
@@ -3300,6 +3442,7 @@ class Pet:
     visitor = None  # a neighbour's pet on a visit: {"name", "phase": in | bonk | flee, "until"}
     lan = None  # the network, while 이웃 뭉치 is on (main pet only)
     def __init__(self, master=None, friend_of=None, skin=None):
+        self.fresh = not os.path.exists(SETTINGS_FILE)  # a brand-new 뭉치 (looked at before anything saves)
         self.W, self.H, self.FOOT = DEFAULT_SIZE
         self.friend_of = friend_of  # the main pet, when this one is its friend
         self.friends = []  # the friends, on the main pet (oldest first)
@@ -3582,10 +3725,13 @@ class Pet:
         try:
             with open(SETTINGS_FILE, encoding="utf-8") as f:
                 saved = json.load(f).get("skin")
+            had_settings = True
         except (OSError, ValueError):
-            saved = None
+            saved, had_settings = None, False
         if saved and saved in skin_files():  # (a move picture picked by mistake once: back to the default)
             self.set_skin(saved, quiet=True)
+        elif had_settings and not self.fresh and not saved and OLD_DEFAULT_SKIN in skin_files():
+            self.set_skin(OLD_DEFAULT_SKIN, quiet=True)  # been with the bear all along: the bear stays
         elif os.path.exists(os.path.join(SKIN_DIR, DEFAULT_SKIN)):
             self.set_skin(DEFAULT_SKIN, quiet=True)
         self.start_tray()
@@ -5924,6 +6070,9 @@ class Pet:
     def destroy(self):
         self.alive = False
         self.fold_wings()
+        self.put_tail_away()
+        self.put_reach_away()
+        self.put_side_away()
         self.bubble.destroy()
         self.root.destroy()
 
@@ -6820,6 +6969,8 @@ class Pet:
         if self.state == "bite":
             return "bite"
         if self.state == "eat":
+            if self.local_mood == "honey" and time.time() < self.local_until:
+                return "honey"  # the bear with its honey pot
             return "eat"
         if self.state == "rush":
             return "star"
@@ -7150,13 +7301,14 @@ class Pet:
             self.wing_up = up
             for side, (w, c) in enumerate(wings):
                 c.delete("all")
-                art = WING_UP if up else WING_DOWN
+                art = bird.get("art", (WING_UP, WING_DOWN))[0 if up else 1]
                 for j, row in enumerate(art):
                     if side:
                         row = row[::-1]
                     for i, ch in enumerate(row):
                         if ch in colour:
-                            c.create_rectangle(i * z, (j + (0 if up else 4)) * z, (i + 1) * z, (j + 1 + (0 if up else 4)) * z,
+                            drop = 0 if up else bird.get("drop", 4)
+                            c.create_rectangle(i * z, (j + drop) * z, (i + 1) * z, (j + 1 + drop) * z,
                                                fill=colour[ch], width=0)
         top = int(self.y + SKIN_TOP + 6 * z)
         wings[0][0].geometry(f"{5 * z}x{10 * z}+{int(self.x - 4 * z)}+{top}")
@@ -7205,6 +7357,30 @@ class Pet:
         cache[key] = (frame, pic)
         return pic
 
+    def draw_fish(self, beat, flip, top):
+        z = self.skin["zoom"]
+        size = self.skin["w"] // z
+        art = FISH_ART if beat % 4 < 2 else [r[::-1] for r in FISH_ART]
+        for j, row in enumerate(art):
+            for i, ch in enumerate(row):
+                if ch in FISH_COLOURS:
+                    x = 8 + i
+                    if flip:
+                        x = size - 1 - x
+                    y = top + (FISH_HIGH[beat] - 8 + j) * z
+                    self.canvas.create_rectangle(x * z, y, (x + 1) * z, y + z, fill=FISH_COLOURS[ch], width=0)
+
+    def penguin_fish(self):
+        """Tosses a little fish up, watches it, gulps it."""
+        self.fish_t0 = time.time()
+        self.pause = max(self.pause, 80)
+        self.set_local("star", 1.8, random.choice(["물고기다~", "간식 시간!", "던져서 받아 먹기~"]))
+        self.root.after(1800, lambda: getattr(self, "alive", True) and (self.set_local("happy", 2), self.say(random.choice(["꿀꺽! 맛있다~", "냠! 바다 맛~"]), 1.6)))
+
+    def penguin_happy(self, seconds=2.5):
+        self.flippers_until = time.time() + seconds
+        self.set_local("happy", seconds)
+
     def draw_steam(self, phase, flip, top):
         z = self.skin["zoom"]
         size = self.skin["w"] // z
@@ -7219,6 +7395,320 @@ class Pet:
                             x = size - 1 - x
                         y = top + (j - rise) * z
                         self.canvas.create_rectangle(x * z, y, (x + 1) * z, y + z, fill=colour[ch], width=0)
+
+    def has_tail(self, frame, flip):
+        """Does this picture have the cat's curled tail where it should be? (Not when curled up, or held.)"""
+        z = self.skin["zoom"]
+        size = frame.width() // z
+        if size != 23:
+            return False
+        key = ("hastail", id(frame), flip)
+        cache = self.__dict__.setdefault("wingless_cache", {})
+        if key not in cache:
+            x = size - 1 - 1 if flip else 1
+            c = frame.get(x * z + z // 2, 16 * z + z // 2)
+            rgb = tuple(int(v) for v in (c if isinstance(c, tuple) else str(c).split()))[:3]
+            cache[key] = (frame, rgb == (46, 48, 64))
+        return cache[key][1]
+
+    def tailless(self, frame, flip):
+        """The picture with the curled tail taken off (the tail is drawn up, in its own window)."""
+        cache = self.wingless_cache
+        key = ("tailless", id(frame), flip)
+        if key in cache:
+            return cache[key][1]
+        z = self.skin["zoom"]
+        size = frame.width() // z
+        pic = tk.PhotoImage(width=frame.width(), height=frame.height())
+        pic.tk.call(pic, "copy", frame)
+        for x, y in CAT_TAIL_OFF:
+            xx = size - 1 - x if flip else x
+            for i in range(z):
+                for j in range(z):
+                    pic.tk.call(pic, "transparency", "set", xx * z + i, y * z + j, 1)
+        for x, y, colour in CAT_TAIL_EDGE:
+            xx = size - 1 - x if flip else x
+            pic.put(colour, to=(xx * z, y * z, (xx + 1) * z, (y + 1) * z))
+        cache[key] = (frame, pic)
+        return pic
+
+    def swish_tail(self, flip, top, beat):
+        """The tail up and swishing, in a little window just behind the cat."""
+        z = self.skin["zoom"]
+        cols, rows = 6, 12  # x -4..1, y 7..18 facing right
+        win = getattr(self, "tail_win", None)
+        if win is None:
+            w = tk.Toplevel(self.root)
+            w.overrideredirect(True)
+            w.attributes("-topmost", True)
+            w.attributes("-transparentcolor", KEY)
+            w.configure(bg=KEY)
+            c = tk.Canvas(w, width=cols * z, height=rows * z, bg=KEY, highlightthickness=0)
+            c.pack()
+            win = self.tail_win = (w, c)
+            self.tail_drawn = None
+        w, c = win
+        if self.tail_drawn != (beat, flip):
+            self.tail_drawn = (beat, flip)
+            c.delete("all")
+            for (x, y), colour in cat_tail_cells(beat).items():
+                col = (x + 4) if not flip else (cols - 1 - (x + 4))
+                c.create_rectangle(col * z, (y - 7) * z, (col + 1) * z, (y - 6) * z, fill=colour, width=0)
+        left = self.x - 4 * z if not flip else self.x + (23 - 2) * z
+        w.geometry(f"{cols * z}x{rows * z}+{int(left)}+{int(self.y + top + 7 * z)}")
+
+    def frog_reach(self, flip, top, k):
+        """The tongue's far end and the fly, in a little window just in front of the frog."""
+        z = self.skin["zoom"]
+        cols, rows = 8, 11  # x 25..32, y 11..21 facing right
+        win = getattr(self, "reach_win", None)
+        if win is None:
+            w = tk.Toplevel(self.root)
+            w.overrideredirect(True)
+            w.attributes("-topmost", True)
+            w.attributes("-transparentcolor", KEY)
+            w.configure(bg=KEY)
+            c = tk.Canvas(w, width=cols * z, height=rows * z, bg=KEY, highlightthickness=0)
+            c.pack()
+            win = self.reach_win = (w, c)
+            self.reach_drawn = None
+        w, c = win
+        if self.reach_drawn != (k, flip):
+            self.reach_drawn = (k, flip)
+            c.delete("all")
+            for (x, y), colour in frog_reach_cells(k).items():
+                col = (x - 25) if not flip else (cols - 1 - (x - 25))
+                c.create_rectangle(col * z, (y - 11) * z, (col + 1) * z, (y - 10) * z, fill=colour, width=0)
+        left = self.x + self.skin["w"] if not flip else self.x - cols * z
+        w.geometry(f"{cols * z}x{rows * z}+{int(left)}+{int(self.y + top + 11 * z)}")
+
+    def put_reach_away(self):
+        win = getattr(self, "reach_win", None)
+        self.reach_win = None
+        if win:
+            try:
+                win[0].destroy()
+            except tk.TclError:
+                pass
+
+    def frog_tongue(self):
+        """A fly buzzes up; the frog watches, opens wide, and - thwip - gulp."""
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 80)
+        self.set_local("tongue", 24 * 0.14, random.choice(["어? 날벌레다…", "윙윙 소리가…", "저기 뭐가 날아다녀"]))
+        self.root.after(2200, lambda: getattr(self, "alive", True) and self.say(random.choice(["냠!", "낼름! 꿀꺽~", "잡았다! 냠냠"]), 1.6))
+
+    def bear_can(self, act):
+        """The bear (the new one, 2026-12) has its own moves: honey, pat, yawn."""
+        return self.skin_name == "곰돌이.png" and bool(self.skin) and act in self.skin.get("acts", ())
+
+    def bunny_can(self, act):
+        """The bunny's own moves (2026-12): groom (세수), cover (귀로 눈 가리기), carrot (당근 오물오물)."""
+        return self.skin_name == "토끼.png" and bool(self.skin) and act in self.skin.get("acts", ())
+
+    def bunny_cover(self, note=True):
+        """Startled: ears flopped over the eyes, trembling, then one ear up for a peek."""
+        if not self.bunny_can("cover") or self.state not in ("walk", "rest"):
+            return False
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 60)
+        self.set_local("cover", 2.6, random.choice(["히익! 안 보여, 안 보여…", "(귀로 눈 꼭)", "무, 무서워…"]) if note else None)
+        self.root.after(1750, lambda: getattr(self, "alive", True) and self.local_mood == "cover"
+                        and self.say(random.choice(["…갔어?", "(빼꼼)", "이제 괜찮아…?"]), 1.4, force=True))
+        return True
+
+    def frog_croak(self):
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 60)
+        self.set_local("croak", 3.2, random.choice(["개굴~ 개굴~", "개굴개굴!", "개구울~"]))
+
+    def frog_leap(self):
+        """Squash down low, then spring up, stretched long."""
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 30)
+        self.set_local("crouch", 0.5)
+        def go():
+            if self.state not in ("walk", "rest") or self.local_mood != "crouch":
+                return
+            self.state, self.platform = "fall", None
+            self.vy, self.vx = -14, self.dir * 4
+            self.act_t0 = time.time()
+            self.set_local("stretch", 3)
+            self.say(random.choice(["개굴!", "폴짝~!", "개굴개굴!"]), 1.2)
+        self.root.after(450, go)
+
+    # ----- the devil: two little devils, one on the other's head
+    def devil_glance(self):
+        """Now and then one of the two looks the other way: 'glance_b' (the one below), 'glance_t' (the top one)."""
+        now = time.time()
+        if not hasattr(self, "glance_next"):
+            self.glance, self.glance_next = None, now + random.uniform(6, 18)
+        if self.glance and now < self.glance[1]:
+            return self.glance[0]
+        self.glance = None
+        if now > self.glance_next:
+            self.glance = (random.choice(["glance_b", "glance_b", "glance_t"]), now + random.uniform(1.5, 3.2))
+            self.glance_next = now + random.uniform(10, 26)
+            return self.glance[0]
+        return None
+
+    def forkless(self, frame, flip):
+        """The picture without the trident (x 16 and on; its dark dots at x 15 become the white rim)."""
+        cache = self.__dict__.setdefault("wingless_cache", {})
+        key = ("forkless", id(frame))
+        if key in cache:
+            return cache[key][1]
+        z = self.skin["zoom"]
+        size = frame.width() // z
+        pic = tk.PhotoImage(width=frame.width(), height=frame.height())
+        pic.tk.call(pic, "copy", frame)
+        for x in range(15, size):
+            xx = size - 1 - x if flip else x
+            for y in range(frame.height() // z):
+                if pic.transparency_get(xx * z + z // 2, y * z + z // 2):
+                    continue
+                if x >= 16:
+                    for i in range(z):
+                        for j in range(z):
+                            pic.tk.call(pic, "transparency", "set", xx * z + i, y * z + j, 1)
+                else:
+                    pic.put("#FFFFFF", to=(xx * z, y * z, (xx + 1) * z, (y + 1) * z))
+        cache[key] = (frame, pic)
+        return pic
+
+    def devil_cells(self, side, frame, flip):
+        """The tail and wings with their white rim: (outside the frame, inside it), facing-right dots. Inside, only
+        where the picture is empty or its rim: they are behind the body and what it holds."""
+        cache = self.__dict__.setdefault("wingless_cache", {})
+        key = ("devilcells", side, id(frame))
+        if key in cache:
+            return cache[key][1]
+        z = self.skin["zoom"]
+        size = frame.width() // z
+        def empty(x, y):
+            if x < 0 or x >= size or y < 0 or y >= frame.height() // z:
+                return True
+            xx = size - 1 - x if flip else x
+            if frame.transparency_get(xx * z + z // 2, y * z + z // 2):
+                return True
+            c = frame.get(xx * z + z // 2, y * z + z // 2)
+            return tuple(int(v) for v in (c if isinstance(c, tuple) else str(c).split()))[:3] == (255, 255, 255)
+        cells = devil_tail_cells(side[1], side[2])
+        out = dict(cells)
+        for (x, y) in cells:
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q not in cells and empty(*q):
+                    out[q] = "#FFFFFF"
+        outside = {k: v for k, v in out.items() if k[0] < 0}
+        inside = {k: v for k, v in out.items() if k[0] >= 0 and empty(*k)}
+        cache[key] = (frame, (outside, inside))
+        return outside, inside
+
+    def devil_side(self, side, flip, top, frame):
+        """What is beside the devil's frame, in a little window: the tail and far wing, or the one fallen off."""
+        z = self.skin["zoom"]
+        cols, rows = 16, self.skin["h"] // z
+        win = getattr(self, "side_win", None)
+        if win is None:
+            w = tk.Toplevel(self.root)
+            w.overrideredirect(True)
+            w.attributes("-topmost", True)
+            w.attributes("-transparentcolor", KEY)
+            w.configure(bg=KEY)
+            c = tk.Canvas(w, width=cols * z, height=rows * z, bg=KEY, highlightthickness=0)
+            c.pack()
+            win = self.side_win = (w, c)
+            self.side_drawn = None
+        w, c = win
+        if self.side_drawn != (side, flip, id(frame)):
+            self.side_drawn = (side, flip, id(frame))
+            c.delete("all")
+            if side[0] == "act":
+                pics = self.skin["sides"][side[1]]["left" if flip else "right"]
+                c.create_image(0, 0, anchor="nw", image=pics[min(side[2], len(pics) - 1)])
+            else:
+                for (x, y), colour in self.devil_cells(side, frame, flip)[0].items():
+                    col = (-1 - x) if flip else (cols + x)
+                    c.create_rectangle(col * z, y * z, (col + 1) * z, (y + 1) * z, fill=colour, width=0)
+        left = self.x - cols * z if not flip else self.x + self.skin["w"]
+        w.geometry(f"{cols * z}x{rows * z}+{int(left)}+{int(self.y + top)}")
+
+    def put_side_away(self):
+        win = getattr(self, "side_win", None)
+        self.side_win = None
+        if win:
+            try:
+                win[0].destroy()
+            except tk.TclError:
+                pass
+
+    def devil_move(self, near):
+        """The devil's own pranks, now and then instead of a jab: True if it did one."""
+        if self.skin_name != "데빌.png" or not self.skin or "revolt" not in self.skin.get("acts", ()):
+            return False
+        roll = random.random()
+        if near and roll < 0.35 and "sneak" in self.skin.get("alts", {}) and "boo" in self.skin.get("acts", ()):
+            self.devil_sneak(min(near, key=lambda o: abs(o.x - self.x)))
+            return True
+        if roll < 0.65:
+            self.devil_revolt()
+            return True
+        return False
+
+    def devil_revolt(self):
+        """The one below wobbles and wobbles, the top one slips off, a sigh of relief, and back on it hops."""
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 215)
+        self.set_local("revolt", 44 * 0.14)
+        later = self.root.after
+        later(600, lambda: self.say(random.choice(["끄응…", "무, 무거워…", "끙차…"]), 1.2, force=True))
+        later(2000, lambda: self.say(random.choice(["휴~ 살았다", "아이고 허리야", "드디어 자유다!"]), 1.4, force=True))
+        later(3500, lambda: self.say(random.choice(["히히, 다시 탄다~", "어딜 도망가~", "내 자리야!"]), 1.4, force=True))
+
+    def devil_sneak(self, o):
+        """Low and sly, tiptoeing up to a friend…"""
+        self.sneak = {"o": o, "t0": time.time()}
+        self.pause = 0
+        self.dir = 1 if o.x > self.x else -1
+        self.say(random.choice(["쉿…", "살금… 살금…", "히히… 조용히…"]), 1.4, force=True)
+
+    def run_sneak(self, now, l, r):
+        sn = self.sneak
+        o = sn["o"]
+        gap = (o.x - self.x - self.W) if self.dir > 0 else (self.x - o.x - o.W)
+        if (not getattr(o, "alive", True) or o.state not in ("walk", "rest") or now - sn["t0"] > 9
+                or (o.x > self.x) != (self.dir > 0)):
+            self.sneak = None  # gone, or it went past: never mind
+            return
+        if gap > 4 * self.skin["zoom"]:
+            self.x += self.dir * 1.1
+            if self.tick % 9 == 0:
+                self.step += 1
+            self.walk_edges(l, r)
+            return
+        self.sneak = None  # 왁!
+        self.act_t0 = now
+        self.pause = max(self.pause, 60)
+        self.set_local("boo", 12 * 0.14)
+        self.say(random.choice(["왁!!", "워!!", "왁! 놀랐지?"]), 1.4, force=True)
+        o.dir = -self.dir
+        later = self.root.after
+        if o.bunny_cover(note=False):  # the bunny hides behind its ears
+            later(450, lambda: o.say(random.choice(["히이익!", "안 보여, 안 보여…"]), 1.6, force=True))
+        else:
+            o.set_local("oops", 2)
+            o.hop(-10)
+            later(450, lambda: o.say(random.choice(["히익!", "으악! 깜짝이야!", "엄마야!"]), 1.6, force=True))
+        later(1900, lambda: self.say(random.choice(["히히히, 놀랐지?", "히히, 성공~"]), 1.4, force=True))
+
+    def put_tail_away(self):
+        win = getattr(self, "tail_win", None)
+        self.tail_win = None
+        if win:
+            try:
+                win[0].destroy()
+            except tk.TclError:
+                pass
 
     def fold_wings(self):
         wings = getattr(self, "wings", None)
@@ -7309,6 +7799,15 @@ class Pet:
             return
         self.say("친밀도\n" + "\n".join(rows[:8]), 4 + 0.6 * min(8, len(rows)), True)
 
+    def knead(self):
+        """The cat, happy, pressing its front paws up and down. False for anyone else."""
+        if not (self.skin and "knead" in self.skin.get("acts", ())) or self.state not in ("walk", "rest"):
+            return False
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 90)
+        self.set_local("knead", 2.8)
+        return True
+
     def pat(self):
         self.mission("pat")
         self.play_done("pat")
@@ -7325,11 +7824,15 @@ class Pet:
         level = heart_level(self.hearts())
         if self.skin_name == "고양이.png" and level < 3 and random.random() < 0.35:  # not in the mood… or is it
             self.set_local("meh", 2, "흥, 그만해…")
-            self.root.after(2200, lambda: self.set_local("love", 2, "…조금만 더 해도 돼"))
+            self.root.after(2200, lambda: (self.knead() or self.set_local("love", 2), self.say("…조금만 더 해도 돼")))
         elif self.trait("pat") and random.random() < 0.5:
             self.set_local("love", 2.5, random.choice(self.trait("pat")))
         else:
             self.set_local("love", 2.5, random.choice(PAT_WORDS[level]))
+        if self.skin_name == "고양이.png" and self.local_mood == "love" and random.random() < 0.7:
+            self.knead()  # happy: kneading
+        if self.skin_name == "펭귄.png" and self.local_mood == "love":
+            self.penguin_happy()  # happy: flippers going
         if level >= 3 or self.outfit == "러블리":
             self.hop(-5)
         if self.outfit == "러블리" and time.time() - self.last_bond > 8:
@@ -7674,6 +8177,13 @@ class Pet:
                 self.say("호호… 뜨끈뜨끈해~", 2.5)
                 self.bond(3)
                 self.root.after(5600, lambda: self.set_local("sleepy", 4, "배부르다… 꾸벅"))
+            elif item.kind == "honey" and self.bear_can("honey"):  # the bear's honey pot: paw in, lick lick
+                self.act_t0 = now
+                self.state_until = now + 3.4
+                self.set_local("honey", 3.7)  # a touch past the meal, so the chewing face never shows
+                self.say(random.choice(["꿀이다! 꿀단지 냠냠~", "꿀! 내가 제일 좋아하는 거!"]), 1.6)
+                self.root.after(1500, lambda: getattr(self, "alive", True) and self.state == "eat"
+                                and self.say(random.choice(["츄릅~ 달다 달아", "쪽쪽… 꿀맛이야!"]), 1.6))
             elif item.kind == "strawcake":  # sweet: a dance, and the friends come for a bite
                 self.say("딸기 케이크다~! 냠!", 2)
                 self.earn("snack")
@@ -8219,6 +8729,9 @@ class Pet:
         """A skin's own habit, the weather, a close friend's nuzzle. True if it was one."""
         now = time.time()
         z = SKIN_ZOOM
+        if kind == "slide" and self.skin_name == "펭귄.png" and random.random() < 0.5:
+            self.penguin_fish()
+            return True
         if kind in ("slide", "roll"):
             self.pause = 0
             self.slide_until = now + 1.3
@@ -8228,6 +8741,9 @@ class Pet:
                 self.act_t0 = now
             self.set_local(move if own else "star" if kind == "slide" else "happy", 1.4 if own else 1.6,
                            random.choice(["슈우웅~", "배로 미끄럼!"] if kind == "slide" else ["데굴데굴~", "굴러간다~"]))
+        elif kind == "poke" and self.devil_move([o for o in self.others() if o.state in ("walk", "rest")
+                                                 and 30 < abs(o.x - self.x) < 260]):
+            pass
         elif kind == "poke":
             near = [o for o in self.others() if o.state in ("walk", "rest") and abs(o.x - self.x) < 260]
             jab = bool(self.skin) and "poke" in self.skin.get("acts", ())
@@ -8249,9 +8765,18 @@ class Pet:
                 if jab:
                     self.root.after(1100, lambda: self.set_local("mischief", 1.4))
         elif kind == "leap":
-            self.state, self.platform = "fall", None
-            self.vy, self.vx = -14, self.dir * 4
-            self.say(random.choice(["개굴!", "폴짝~!", "개굴개굴!"]), 1.2)
+            frog = self.skin_name == "개구리.png" and self.skin and "tongue" in self.skin.get("acts", ())
+            roll = random.random()
+            if frog and roll < 0.35:
+                self.frog_tongue()
+            elif frog and roll < 0.65:
+                self.frog_croak()
+            elif frog:
+                self.frog_leap()
+            else:
+                self.state, self.platform = "fall", None
+                self.vy, self.vx = -14, self.dir * 4
+                self.say(random.choice(["개굴!", "폴짝~!", "개굴개굴!"]), 1.2)
         elif kind == "waddle":
             self.pause = 0
             self.bob = (now + 3.5, 5, -z)
@@ -8262,7 +8787,15 @@ class Pet:
             self.set_local("mischief", 2, random.choice(["콕콕콕", "모이 어디 있지?"]))
         elif kind == "loaf":
             self.pause = max(self.pause, 160)
-            self.set_local("sleepy", 5, random.choice(["냐아~ 식빵 굽는 중", "골골골…"]))
+            if self.skin and "loaf" in self.skin.get("acts", ()):  # paws tucked in, sitting low, eyes shut
+                self.act_t0 = now
+                self.set_local("loaf", 5, random.choice(["냐아~ 식빵 굽는 중", "골골골…", "앞발 쏙~ 식빵 완성"]))
+            else:
+                self.set_local("sleepy", 5, random.choice(["냐아~ 식빵 굽는 중", "골골골…"]))
+        elif kind == "sniff" and self.bear_can("yawn") and random.random() < 0.5:  # a big stretch-and-yawn
+            self.act_t0 = now
+            self.pause = max(self.pause, 50)
+            self.set_local("yawn", 3.6, random.choice(["하아아암~", "으아암… 기지개 쭉~", "하암… 졸리다"]))
         elif kind == "sniff":
             self.pause = max(self.pause, 90)
             self.set_local("star", 2.5, random.choice(["킁킁… 꿀 냄새?", "어디서 달콤한 냄새가…"]))
@@ -8270,6 +8803,18 @@ class Pet:
             self.hop(-6)
             self.root.after(450, lambda: self.hop(-6))
             self.set_local("happy", 2, random.choice(["꿀꿀!", "꿀꿀꿀~"]))
+        elif kind == "bunny_hop" and self.bunny_can("groom") and random.random() < 0.3:  # paws over the face, ears
+            self.act_t0 = now
+            self.pause = max(self.pause, 50)
+            self.set_local("groom", 18 * 0.14 + 0.2, random.choice(["세수 슥슥~", "귀도 깨끗하게 할짝할짝", "단장 중이에요"]))
+        elif kind == "bunny_hop" and self.bunny_can("carrot") and random.random() < 0.35:  # its own carrot
+            self.act_t0 = now
+            self.pause = max(self.pause, 50)
+            self.set_local("carrot", 18 * 0.14 + 0.2, random.choice(["숨겨 둔 당근 냠냠~", "당근 오물오물…", "(오물오물)"]))
+            self.root.after(2300, lambda: getattr(self, "alive", True) and self.local_mood == "carrot"
+                            and self.say(random.choice(["다 먹었다! 헤헤", "당근 최고~"]), 1.4))
+        elif kind == "bunny_hop" and random.random() < 0.25 and self.bunny_cover(note=False):  # a sound! hide
+            self.say(random.choice(["방금 무슨 소리 났어?!", "히익! 뭐야 뭐야"]), 1.5, force=True)
         elif kind == "bunny_hop":
             for i in range(3):
                 self.root.after(i * 420, lambda: self.state in ("walk", "rest") and (
@@ -8446,7 +8991,7 @@ class Pet:
             s = load_settings()
             self.lan_next_hello = now + LAN_HELLO_EVERY
             self.lan.shout({"m": LAN_MAGIC, "t": "hi", "id": s["lan_id"], "name": s.get("lan_name"),
-                            "skin": (self.skin_name or "곰돌이.png")[:-4], "port": self.lan.port})
+                            "skin": (self.skin_name or DEFAULT_SKIN)[:-4], "port": self.lan.port})
             self.lan_near = {k: v for k, v in self.lan_near.items() if now - v["seen"] < LAN_GONE}
             for who, pend in list(self.lan_pending.items()):
                 if now > pend["until"]:
@@ -8495,7 +9040,7 @@ class Pet:
             if isinstance(port, int) and 1024 <= port <= 65535:
                 skin = lan_clean(msg.get("skin"))
                 self.lan_near[who] = {"name": lan_clean(msg.get("name")), "addr": (addr[0], port), "seen": now,
-                                      "skin": skin if skin + ".png" in skin_files() else "곰돌이"}
+                                      "skin": skin if skin + ".png" in skin_files() else DEFAULT_SKIN[:-4]}
             return
         near = self.lan_near.get(who)
         if near is None or near["addr"][0] != addr[0]:  # only from where its hello came from
@@ -8530,7 +9075,7 @@ class Pet:
                 if not why:
                     self.lan_got.append((who, now))
                     skin = lan_clean(msg.get("skin"))
-                    self.lan_welcome(name, skin + ".png" if skin + ".png" in skin_files() else "곰돌이.png", who)
+                    self.lan_welcome(name, skin + ".png" if skin + ".png" in skin_files() else DEFAULT_SKIN, who)
             elif t in ("visit-ok", "visit-no"):
                 tr = self.trip
                 if tr and tr.get("visit") == who and tr.get("n") == msg.get("re") and "result" not in tr:
@@ -8728,7 +9273,7 @@ class Pet:
 
     def lan_go(self, tr):
         f = load_settings().get("lan_friends", {}).get(tr["visit"])
-        tr["n"] = self.lan_send(tr["visit"], "visit", f["key"], skin=(self.skin_name or "곰돌이.png")[:-4], act="bonk") if f else None
+        tr["n"] = self.lan_send(tr["visit"], "visit", f["key"], skin=(self.skin_name or DEFAULT_SKIN)[:-4], act="bonk") if f else None
         if tr["n"] is None:
             tr["result"] = "none"
             self.root.after(2500, self.trip_back)
@@ -9053,7 +9598,9 @@ class Pet:
                     fl, fr = max(free, key=lambda f: f[1] - f[0])
                     if fr - fl >= max(80, self.W):
                         plats.append((hwnd, (fl, wt_, fr, wb)))
-            above.append(rect)
+            ex = user32.GetWindowLongW(hwnd, -20)
+            if not ex & 0xA0:  # tool windows and click-through overlays (a monitor app's see-through layer) hide nothing
+                above.append(rect)
         self.platforms = plats
 
     def loop(self):
@@ -9223,6 +9770,10 @@ class Pet:
                 if self.trait("sleepy_after_meal"):
                     self.set_local("sleepy", 6, random.choice(["배부르니까 졸려…", "꿀꿀… 음냐…"]))
                     self.pause = max(self.pause, 200)
+                elif self.bear_can("pat"):  # full up: the bear pats its belly, 통통
+                    self.act_t0 = now
+                    self.pause = max(self.pause, 40)
+                    self.set_local("pat", 2.4, random.choice(["배부르다~ 통통", "통통! 배가 빵빵해", "잘 먹었다~ 통통"]))
                 else:
                     self.set_local("happy", 2.5, random.choice(self.trait("ate") or ["꿀맛!", "배부르다~", "또 줘!", "맛있었어요!"]))
         elif self.state == "walk":
@@ -9256,7 +9807,9 @@ class Pet:
                 main = self.friend_of or self
                 if main.weather and main.weather[0] == "hot":
                     pace *= 0.7  # too hot to hurry
-                if now < self.slide_until:
+                if getattr(self, "sneak", None) is not None:
+                    self.run_sneak(now, l, r)
+                elif now < self.slide_until:
                     self.x += self.dir * 6.5
                     self.walk_edges(l, r)
                 elif self.pause > 0:
@@ -9329,6 +9882,10 @@ class Pet:
             else:
                 self.bob = (time.time() + 0.35, 4, SKIN_ZOOM)
                 self.set_local("happy", 2, self.line("softland", ["사뿐~"]))
+        if self.local_mood == "stretch" and self.skin_name == "개구리.png":  # its own jump: squash on landing, no bounce
+            self.vy = min(self.vy, 8)
+            self.act_t0 = time.time()
+            self.set_local("land", 0.3)
         cross = self.local_mood == "angry" and time.time() < self.local_until
         name = self.skin_name[:-4] if self.skin_name else ""
         if name == "토끼" and self.vy > 7:  # boing, boing, boing
@@ -9350,6 +9907,7 @@ class Pet:
             elif not cross:
                 self.set_local("dizzy", 2.5, self.line("dizzy", ["어지러워…", "아야야…", "별이 보여…"]))
             return
+        grumpy = self.grumpy
         if self.grumpy:
             if not cross:
                 self.set_local("angry", 3.5, self.grumpy)
@@ -9358,6 +9916,11 @@ class Pet:
         self.state = "rest"
         self.state_until = time.time() + 0.5
         self.platform = hwnd
+        thrown = self.throws[-1] if self.throws else None
+        if (name == "토끼" and not cross and not grumpy and thrown and time.time() - thrown < 8
+                and getattr(self, "covered_throw", None) != thrown):  # that was scary: ears over the eyes
+            self.covered_throw = thrown
+            self.bunny_cover()
         if hwnd and random.random() < 0.3:
             self.say(random.choice(["여기 올라왔다!", "창문 위 산책~", "높은 데 좋아"]), 2)
 
@@ -9397,7 +9960,11 @@ class Pet:
                 self.dir = -self.dir
 
     def draw(self):
-        if self.state != "fall" and getattr(self, "wings", None):  # caught mid-air, or anything else: wings away
+        penguin_flap = self.skin_name == "펭귄.png" and self.skin and (
+            self.state == "held" or (time.time() < getattr(self, "flippers_until", 0) and self.state in ("walk", "rest")))
+        if penguin_flap:
+            self.flap_wings(dict(PENGUIN_FLIPPERS, beat=1 if self.state == "held" else 2))
+        elif getattr(self, "wings", None) and (self.state != "fall" or self.skin_name not in FLAPPERS):  # wings away
             self.fold_wings()
         mood = self.mood()
         arms_up = self.state in ("held", "climb", "hang", "follow") or mood == "party"
@@ -9412,11 +9979,22 @@ class Pet:
         if self.skin:
             look = "held" if self.state == "held" and "held" in self.skin["moods"] else mood
             straining = bool(getattr(self, "wings", None)) and self.skin_name == "닭.png"
+            if self.skin_name == "펭귄.png" and self.state == "held" and "happy" in self.skin["moods"]:
+                look = "happy"  # up in the sky: so happy
             if straining:
                 look = "idle"  # its own face goes on top: squeezed eyes, sweat
             pic = self.skin["moods"].get(look)
             frames = (pic or self.skin)["left" if flip else "right"]
-            walking = self.state == "walk" and (self.goal is not None or self.tag_target is not None
+            devil = self.skin_name == "데빌.png"
+            sneaking = devil and getattr(self, "sneak", None) is not None and self.state == "walk"
+            if sneaking and (self.goal or self.play or self.dress or self.sulk or self.tag_target or self.exit_dir
+                             or self.visitor is not None or self.trip is not None or self.home is not None):
+                self.sneak, sneaking = None, False  # something else came up
+            if devil and pic is None and self.state in ("walk", "rest"):
+                alt = "sneak" if sneaking else self.devil_glance()
+                if alt in self.skin.get("alts", {}):
+                    frames = self.skin["alts"][alt]["left" if flip else "right"]
+            walking = sneaking or self.state == "walk" and (self.goal is not None or self.tag_target is not None
                                                 or (self.play is not None and self.play["phase"] == "go")
                                                 or (self.sulk is not None and getattr(self, "sulk_walking", False))
                                                 or (self.dress is not None and getattr(self, "dress_walking", False))
@@ -9441,9 +10019,11 @@ class Pet:
             if straining:
                 frame = self.strain_face(frame, flip, (self.tick // 3) % 2)
             chewing = look == "eat" and pic is not None  # its own pictures, not walking steps: nothing to follow
-            lift = [] if acting or posing or chewing else (self.skin.get("lift") or [])
+            if devil and self.outfit:
+                frame = self.forkless(frame, flip)  # it holds its outfit's own tool (in the fitted clothes)
+            lift = [] if acting or posing or chewing or sneaking else (self.skin.get("lift") or [])
             lift = lift[fi] * self.skin["zoom"] if fi < len(lift) else 0
-            shift = [] if acting or posing or chewing else (self.skin.get("shift") or [])
+            shift = [] if acting or posing or chewing or sneaking else (self.skin.get("shift") or [])
             shift = shift[fi] * self.skin["zoom"] if fi < len(shift) else 0
             bounce = 0
             if len(frames) == 1 and self.state == "walk" and PACE.get(mood, 0):
@@ -9473,21 +10053,64 @@ class Pet:
                 hat = (main.event_cap, hx, hy, (self.tick // 14) % 2 if main.event_cap == "party" else 0, self.hat)
             # most frames look exactly like the last one (resting, breathing between beats):
             # then leave the canvas alone instead of clearing and drawing it again
+            swish = (self.skin_name == "고양이.png" and self.state in ("walk", "rest") and not acting and not posing
+                     and not chewing and look != "held" and self.visitor is None and self.trip is None
+                     and self.home is None and not self.exit_dir and self.has_tail(frame, flip))
+            if swish:
+                frame = self.tailless(frame, flip)
+                self.swish_tail(flip, SKIN_TOP + bounce, (self.tick // 10) % 4)
+            elif getattr(self, "tail_win", None):
+                self.put_tail_away()
+            if acting and look == "tongue" and self.skin_name == "개구리.png":
+                self.frog_reach(flip, SKIN_TOP + bounce, fi)
+            elif getattr(self, "reach_win", None):
+                self.put_reach_away()
+            side = None  # the devil: what is beside its frame (its tail, a wing, the top one fallen off)
+            if devil and acting and look in self.skin.get("sides", {}):
+                side = ("act", look, fi)
+            elif (devil and self.state in ("walk", "rest") and not acting and not posing and look not in ("held", "sleepy")
+                  and self.visitor is None and self.trip is None and self.home is None and not self.exit_dir):
+                side = ("tail", (self.tick // 9) % 4, lift // self.skin["zoom"] + (-1 if sneaking else 0))
+            if side:
+                self.devil_side(side, flip, SKIN_TOP + bounce, frame)
+            elif getattr(self, "side_win", None):
+                self.put_side_away()
             steam = (self.tick // 4) % 3 if straining else None
-            look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit, lift, shift, posing, steam)
+            fish_t = time.time() - getattr(self, "fish_t0", -99)
+            fish = int(fish_t / 0.11) if 0 <= fish_t < 0.11 * len(FISH_HIGH) and self.state in ("walk", "rest") else None
+            if fish is not None:
+                steam = (steam, fish)
+            look_now = (id(frame), bounce, marks, hat, self.W, self.H, self.outfit, lift, shift, posing, steam, side)
             if look_now == getattr(self, "last_drawn", None):
                 return
             self.last_drawn = look_now
             self.canvas.delete("all")
             self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
+            if side and side[0] == "tail":  # the wing on the near side, behind the body and what it holds
+                z = self.skin["zoom"]
+                for (x, y), colour in self.devil_cells(side, frame, flip)[1].items():
+                    xx = (self.skin["w"] // z - 1 - x) if flip else x
+                    self.canvas.create_rectangle(xx * z, SKIN_TOP + bounce + y * z, (xx + 1) * z,
+                                                 SKIN_TOP + bounce + (y + 1) * z, fill=colour, width=0)
+            if fish is not None:
+                steam = steam[0]
+                self.draw_fish(fish, flip, SKIN_TOP + bounce)
             if steam is not None:  # steam puffing off its hot head
                 self.draw_steam(steam, flip, SKIN_TOP + bounce)
             if self.outfit and not posing and not (acting and look in self.skin.get("bare", ())):
                 # curled up or rolling: the clothes would float where the head was
                 z = self.skin["zoom"]
-                for layer, pair in enumerate(outfit_images(self.skin, self.outfit)):
-                    if pair and (layer or not hat or hat[0] not in ("party", "umbrella")):
-                        self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z - (shift if layer else lift),
+                # clothes drawn for this friend frame by frame follow its body themselves; else the shared ones
+                col = 0 if (acting or posing or chewing or sneaking) else fi
+                if acting and look in self.skin.get("fit_acts", {}):  # the devil's jab, its tool jabbing
+                    col = self.skin["fit_acts"][look] + fi
+                fitted = fitted_outfit(self.skin, self.outfit, col)
+                # a move that covers the neck (the frog's puffed-up throat when it croaks): the neckwear waits
+                covered = acting and look in self.skin.get("bare_body", ())
+                for layer, pair in enumerate(fitted or outfit_images(self.skin, self.outfit)):
+                    if pair and (layer or not hat or hat[0] not in ("party", "umbrella")) and not (layer and covered):
+                        self.canvas.create_image(-OUTFIT_PAD * z, SKIN_TOP + bounce - OUTFIT_PAD * z
+                                                 - (0 if fitted else (shift if layer else lift)) + (z if sneaking else 0),
                                                  anchor="nw",
                                                  image=pair[1 if flip else 0])
             for x, y, w, h, color in marks:
