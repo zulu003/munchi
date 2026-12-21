@@ -1,5 +1,5 @@
 """펭귄 전용 옷을 펭귄의 모든 그림에 입혀요: 펭귄@<옷>.png 와 펭귄@<옷>_<표정·동작>.png.
-지금은 왕관(2026-12-21 사용자가 고름, 시안 penguin_crown_sian.py). 펭귄 그림을 다시 만들면 이것도 다시 돌려요.
+왕관(시안 penguin_crown_sian.py), 산타(penguin_santa_sian.py, 그림이 위로 3줄 더 커요: 펫의 skin["rise"]). 2026-12-21 사용자가 고름. 펭귄 그림을 다시 만들면 이것도 다시 돌려요.
     python make_penguin_outfits.py [skins 폴더] [옷 이름 ...]   (기본: 펫의 skins 폴더, 모든 옷)"""
 import os, runpy, sys
 from PIL import Image
@@ -8,6 +8,7 @@ SK = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/.claude/pixel-p
 ONLY = sys.argv[2:]
 saved, sys.argv = sys.argv, [sys.argv[0], os.path.join(HERE, "옷-시안")]
 C = runpy.run_path(os.path.join(HERE, "penguin_crown_sian.py"), run_name="lib")
+SANTA = runpy.run_path(os.path.join(HERE, "penguin_santa_sian.py"), run_name="lib")
 sys.argv = saved
 N = C["N"]
 
@@ -29,11 +30,17 @@ def crown_frame(name, i, img):
     return g
 
 
-OUTFITS = {"왕관": crown_frame}
+def santa_frame(name, i, img):
+    """3 rows taller than the penguin (the hat's tip): the pet draws it with its bottom on the ground (skin["rise"])"""
+    kind = {"_held": "held", "_sleepy": "sleepy", "_slide": "slide", "": "walk"}.get(name, "mood")
+    return SANTA["dress"](img, kind, i)
+
+
+OUTFITS = {"왕관": crown_frame, "산타": santa_frame}
 
 
 def frame(g):
-    return C["render"](g, pad=0).crop((0, 0, N, N))
+    return C["render"](g, pad=0).crop((0, 0, N, len(g))) if len(g) == N else SANTA["render"](g, pad=0).crop((0, 0, N, len(g)))
 
 
 def make(key):
@@ -44,7 +51,7 @@ def make(key):
         name = f[len("펭귄"):-4]
         s = Image.open(os.path.join(SK, f)).convert("RGBA")
         frames = [frame(draw(name, i, s.crop((i * N, 0, i * N + N, N)))) for i in range(s.width // N)]
-        out = Image.new("RGBA", s.size, (0, 0, 0, 0))
+        out = Image.new("RGBA", (s.width, frames[0].height), (0, 0, 0, 0))
         for i, fr in enumerate(frames):
             out.alpha_composite(fr, (i * N, 0))
         out.save(os.path.join(SK, f"펭귄@{key}{name}.png"))

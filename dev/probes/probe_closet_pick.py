@@ -15,18 +15,21 @@ def check(n, c, extra=""): ok.append(bool(c)); print("ok  " if c else "FAIL", n,
 def by(n): return next(q for q in p.group() if q.skin_name == n + ".png")
 def go():
     BEAR = ["멜빵바지", "꿀벌", "빨간티", "봉제인형", "점프슈트", "볼빨간곰", "반반곰"]
-    check("no shared clothes left", set(g["OUTFITS"]) == set(BEAR) | {"왕관", "디바"}, list(g["OUTFITS"]))
+    check("no shared clothes left", set(g["OUTFITS"]) == set(BEAR) | {"왕관", "산타", "디바"}, list(g["OUTFITS"]))
     check("the bear has its own seven", p.closet_choices() == BEAR, p.closet_choices())
     import os
     for k in BEAR:  # every one is drawn into the bear's pictures, for every face and move
         missing = [f for f in os.listdir(g["SKIN_DIR"]) if f.startswith("곰돌이") and "@" not in f and f.endswith(".png")
                    and not os.path.exists(os.path.join(g["SKIN_DIR"], f"곰돌이@{k}" + f[len("곰돌이"):]))]
         check(f"{k}: all pictures", g["dressed_look"]("곰돌이.png", k) and not missing, missing)
-    pen = [f for f in os.listdir(g["SKIN_DIR"]) if f.startswith("펭귄") and "@" not in f and f.endswith(".png")
-           and not os.path.exists(os.path.join(g["SKIN_DIR"], "펭귄@왕관" + f[len("펭귄"):]))]
-    check("penguin's crown: all pictures", g["dressed_look"]("펭귄.png", "왕관") and not pen, pen)
+    for k in ("왕관", "산타"):
+        pen = [f for f in os.listdir(g["SKIN_DIR"]) if f.startswith("펭귄") and "@" not in f and f.endswith(".png")
+               and not os.path.exists(os.path.join(g["SKIN_DIR"], f"펭귄@{k}" + f[len("펭귄"):]))]
+        check(f"penguin's {k}: all pictures", g["dressed_look"]("펭귄.png", k) and not pen, pen)
+    s = g["load_skin_set"]("펭귄@산타.png")
+    check("the santa hat stands up off the frame (rise), the frame stays penguin-wide", s["rise"] == 3 * s["zoom"] and s["w"] == s["h"], (s["rise"], s["w"], s["h"]))
     check("the crown is the penguin's", g["outfit_owner"]("왕관") == "펭귄")
-    for t, want in [("왕관 써", "왕관"), ("꿀벌 옷 입어", "꿀벌"), ("빨간 티 입어", "빨간티"), ("봉제인형 옷 입혀 줘", "봉제인형"),
+    for t, want in [("왕관 써", "왕관"), ("산타 모자 써", "산타"), ("꿀벌 옷 입어", "꿀벌"), ("빨간 티 입어", "빨간티"), ("봉제인형 옷 입혀 줘", "봉제인형"),
                     ("점프슈트 입어", "점프슈트"), ("볼빨간곰 옷 입어", "볼빨간곰"), ("반반곰 옷 입어", "반반곰")]:
         got = g["parse_command"](t)
         check(f"'{t}'", got == ("closet", want), got)
