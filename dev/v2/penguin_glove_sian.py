@@ -12,10 +12,22 @@ saved, sys.argv = sys.argv, [sys.argv[0], OUT]
 C = runpy.run_path(os.path.join(HERE, "penguin_crown_sian.py"), run_name="lib")
 sys.argv = saved
 N, PAL = C["N"], C["PAL"]
-PAL.update({"g": (226, 40, 48), "G": (150, 16, 30), "h": (255, 128, 118), "c": (178, 24, 36)})
+PAL.update({"g": (226, 40, 48), "G": (150, 16, 30), "h": (255, 128, 118), "c": (178, 24, 36), "w": (255, 214, 210)})
 OUTLINE = C["OUTLINE"]
 HAND = 6  # the first rows are the hand (they sway); the rest sits on the head
-SIZES = {  # the user said the tall one (8 rows up) was too big: a small and a middle one to choose from
+SIZES = {
+    # 2026-12-21 사용자: "닭벼슬 느낌" -> a real glove: a narrow wrist standing up out of a rolled cuff on top of the head,
+    # the palm, four long fingers with round tips, the thumb out to the side, a white shine down it (rubber)
+    "장갑": (5, ["hg..hg.hg..hg..",
+                ".hg.hg.hg.hg...",
+                "..hgwgggggG....",
+                "..hgwggggggG.hG",
+                "...hwgggggggGG.",
+                "....hwggggG....",
+                ".....hwggG.....",
+                "....hgwgggG....",
+                "...hhhhhhhhG...",
+                "...cGcGcGcGc..."]),  # the user said the tall one (8 rows up) was too big: a small and a middle one to choose from
     "작게": (3, ["hg..hg.hg..hg..",
                 ".hg.hg.hg.hg...",
                 ".hgggggggggG.hG",
@@ -36,12 +48,17 @@ SIZES = {  # the user said the tall one (8 rows up) was too big: a small and a m
                 "..hgggggggggG..",
                 "..cGcGcGcGcGcG."]),
 }
-T, GLOVE = SIZES["중간"]
+T, GLOVE = SIZES["장갑"]
+CUFF_DOWN = {"장갑": 2}  # how far below the head's top outline the cuff's bottom sits (it sits on top, eyes free)
+
+
+SIZE = ["장갑"]
 
 
 def use(size):
     global T, GLOVE
     T, GLOVE = SIZES[size]
+    SIZE[0] = size
 
 
 DARK = {(84, 110, 122): (44, 44, 54), (58, 79, 90): (28, 28, 36), (122, 150, 163): (84, 84, 98)}
@@ -101,7 +118,8 @@ def glove_rows(sway=0, wiggle=None, droop=0):
             rows[0][f] = rows[0][f + 1] = "."
     rows = ["".join(r) for r in rows]
     if droop:  # the fingers fold over: their tips gone, the hand leans right over
-        rows = ["...............", ".....hhhh......", "...hggggggG....", "...hggggggggG.."] + rows[4:]
+        rows = ["...............", ".....hhhh......", "...hggggggG....", "...hggggggggG.."] + rows[4:] if SIZE[0] != "장갑" else \
+            ["...............", "...............", "......hhhhg....", "....hgggggggG..", "...hwgggggG.hG.", "....hwggggG...."] + rows[5:]
     out = []
     for j, r in enumerate(rows):
         k = len(rows) - len(GLOVE)
@@ -137,7 +155,7 @@ def dress(img, kind, i):
         y0 = ys[0] if ys else T + 5
         xs = [x for x in range(10, N) if g[y0][x] == OUTLINE]
         rows = glove_rows(sway=-3 - (i % 2), wiggle=i)
-        put(g, (min(xs) if xs else 11) - 4, y0 - len(rows) + 4, rows)
+        put(g, (min(xs) if xs else 11) - 4, y0 - len(rows) + 1 + CUFF_DOWN.get(SIZE[0], 3), rows)
     else:
         y0, cx = head(g)
         if kind == "held":
@@ -146,7 +164,7 @@ def dress(img, kind, i):
             rows = glove_rows(sway=2, droop=3)
         else:
             rows = glove_rows(sway=(0, 1, 0, -1, 0)[i % 5] if kind == "walk" else 0, wiggle=i if kind == "walk" else None)
-        put(g, int(round(cx - 7)), y0 + 4 - len(rows) + 1, rows)
+        put(g, int(round(cx - 7)) + (1 if SIZE[0] == "장갑" else 0), y0 + CUFF_DOWN.get(SIZE[0], 4) - len(rows) + 1, rows)
     mosaic(g, i)
     return g
 
@@ -185,17 +203,17 @@ if __name__ == "__main__":
     for t in range(20):
         i = (t // 2) % 5
         im = Image.new("RGB", (W, H), (255, 248, 236)); d = ImageDraw.Draw(im)
-        d.text((18, 12), "펭귄 옷 시안 2: 고무장갑 변장, 크기 두 가지 (눈엔 모자이크)", font=F, fill=(40, 60, 80))
+        d.text((18, 12), "펭귄 옷 시안 2: 고무장갑 변장 (눈엔 모자이크)", font=F, fill=(40, 60, 80))
         for k, (a, b) in enumerate(COLS):
             if k:
                 d.line((CW * k, 56, CW * k, H), fill=(220, 225, 235), width=2)
             d.text((CW * k + 14, 60), a, font=FM, fill=(40, 60, 80))
             d.text((CW * k + 14, 88), b, font=FS, fill=(100, 120, 140))
-        for r, size in enumerate(("작게", "중간")):
+        for r, size in enumerate(("장갑", "중간")):
             use(size)
             y0 = 118 + r * ROWH
             d.rectangle((0, y0, W, y0 + 28), fill=(232, 238, 248))
-            d.text((14, y0 + 4), f"{'가' if r == 0 else '나'}. {size} (머리 위로 {T}줄)", font=FS, fill=(40, 60, 80))
+            d.text((14, y0 + 4), f"{'새 장갑' if r == 0 else '아까 것(중간)'}: 머리 위로 {T}줄", font=FS, fill=(40, 60, 80))
             pics = [dress(cell(sheet(""), i), "walk", i), dress(cell(sheet("_happy"), i), "mood", i),
                     dress(cell(sheet("_held"), i), "held", i), dress(cell(sheet("_slide"), i % 4), "slide", i),
                     dress(cell(sheet("_sleepy"), i), "sleepy", i)]
