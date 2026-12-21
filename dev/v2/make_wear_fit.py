@@ -112,7 +112,8 @@ def frog_ermine(f):
 
 HAT_DROP = {"개구리": 1}
 NECK_DROP = {"데빌": 1, "토끼": 2}  # the bunny's neck is the narrow row under its round face (row 17), not under the cheeks
-NECK_ROW_W = {"토끼"}  # its neckwear as wide as that row  # the devil's neckwear goes round the top one's bottom edge, below its mouth and fang
+NECK_ROW_W = {"토끼"}
+NECK_DX = {"토끼": int(os.environ.get("NECK_DX", 3))}  # the bunny's face is turned to the right: its neckwear goes with it  # its neckwear as wide as that row  # the devil's neckwear goes round the top one's bottom edge, below its mouth and fang
 HORNS = {"데빌": 3}
 # a hat's own width on this friend: the devil's soft hats fit between its horns, brimmed ones stay wide
 # and the horns poke out through the brim
@@ -221,7 +222,7 @@ def spots(f, spec, sit):
     a, z = f.row(f.eye + 2 + (NECK_DROP.get(FRIEND, 0) if FRIEND in NECK_ROW_W else 0))
     return {"head": (w["head"][0] + dx, w["head"][1] + dy + HAT_DROP.get(FRIEND, 0)), "head_w": int(w["head_w"]),
             "eyes": [(e[0] + dx + EYE_DX.get(FRIEND, 0), e[1] + dy) for e in w["eyes"]],
-            "neck": (round(f.cx) - 1, f.eye + 2 + NECK_DROP.get(FRIEND, 0)), "neck_w": max(6, z - a - 2),
+            "neck": (round(f.cx) - 1 + NECK_DX.get(FRIEND, 0), f.eye + 2 + NECK_DROP.get(FRIEND, 0)), "neck_w": max(6, z - a - 2),
             **{k: w[k] for k in ("tie", "rain") if k in w}}
 
 def layer_px(f, spec, sit, key, layer):
