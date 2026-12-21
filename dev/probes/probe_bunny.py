@@ -7,6 +7,7 @@ PET = os.path.expanduser(r"~/.claude/pixel-pet/desktop_pet.pyw")
 src = open(PET, encoding="utf-8-sig").read()
 src = src.replace('kernel32.CreateMutexW(None, False, "pixel-pet-munchi")', 'None').replace("    sys.exit(0)", "    pass", 1).replace('if __name__ == "__main__":', 'if False:')
 g = {"__name__": "probe", "__file__": PET}; exec(compile(src, "pet", "exec"), g)
+g["season_today"] = lambda *a, **k: None  # no Christmas/New Year party in the middle of the test
 g["SETTINGS_FILE"] = "probe-bunny.json"; g["STATE_FILE"] = "probe-bunny-state.json"
 json.dump({"skin": "토끼.png", "surprises": False, "guide_seen": True, "guide_done": True}, open("probe-bunny.json", "w", encoding="utf-8"))
 p = g["Pet"](); p.pranks_on.set(False); p.next_tag = 1e18; p.next_surprise = 1e18
