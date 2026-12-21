@@ -14,7 +14,8 @@ S["PAL"].update({
     "k": (58, 40, 30), "w": (232, 244, 255), "W": (150, 184, 226),              # bee: dark stripe, wings
     "r": (222, 56, 56), "R": (150, 28, 40), "M": (70, 70, 78), "m2": (0, 0, 0),  # red tee; mosaic greys below
     "O": (240, 128, 40), "Q": (190, 86, 24), "q": (255, 176, 96), "Z": (250, 232, 200), "N": (110, 50, 20),
-    "X": (255, 255, 250), "J": (80, 44, 22), "u": (236, 120, 150), "U": (170, 70, 100), "p": (120, 160, 220), "P": (80, 110, 180), "G1": (110, 110, 120), "G2": (150, 150, 160),
+    "X": (255, 255, 250), "J": (80, 44, 22), "u": (236, 120, 150), "U": (170, 70, 100), "p": (120, 160, 220), "P": (80, 110, 180), "wB": (84, 92, 116), "wD": (246, 246, 250), "wE": (204, 210, 226), "wF": (255, 255, 255), "wI": (232, 236, 246), "wJ": (52, 52, 64),
+    "K1": (22, 22, 28), "K2": (48, 48, 56), "K3": (78, 78, 88), "b": (52, 62, 120), "c": (104, 124, 196), "h": (236, 232, 220), "f": (196, 90, 120), "F2": (240, 150, 175),
 })
 FUR = ["....aBEEDDDDDDIIIIDDBa...", "....aBEDDDDDDDDDDDDDBa...", "...aBEEDDEDDIIIIDDEDDBa..",
        ".aaBEEDDDEDIIIIIIDEDDBa..", ".aBFBEDDDDDDIIIIDDDDDBa..", ".aBDBEEDDDDDDDDDDDDDEBa..",
@@ -67,35 +68,54 @@ def head_bits(name, i, R):
         out.update({(x, R + y): c for (x, y), c in wing.items()})
         out[(2, R - 3)] = "k"; out[(1, R - 3)] = "k"  # a tiny stinger where the tail was
     elif name == "빨간 티셔츠":
-        tones = ("M", "G1", "G2", "M", "G2", "G1")
-        for x in range(10, 23):  # a mosaic bar over the eyes, blocky greys
-            for y in (11, 12):
-                out[(x, y + d)] = tones[(x // 2 * 2 + (x // 2) % 3 + y) % 6]
+        tones = ("K1", "K2", "K1", "K3", "K2", "K1", "K3")
+        for x in range(9, 24):  # a thick mosaic bar over the eyes: three rows of dark 2-pixel blocks
+            for y in (10, 11, 12):
+                out[(x, y + d)] = tones[(x // 2 + (y - 10) * 3) % 7]
     elif name == "봉제인형":
-        for (x, y), c in {(13, -5): "U", (14, -5): "u", (15, -5): "u", (16, -5): "U",  # a big round button on the tummy
-                          (13, -4): "u", (14, -4): "J", (15, -4): "J", (16, -4): "u",
-                          (13, -3): "U", (14, -3): "u", (15, -3): "u", (16, -3): "U"}.items():
-            out[(x, R + y)] = c
-        for (x, y), c in {(6, -3): "J", (7, -3): "p", (8, -3): "P", (9, -3): "J",  # a cloth patch sewn on the side
-                          (6, -2): "p", (7, -2): "P", (8, -2): "p", (9, -2): "P"}.items():
-            out[(x, R + y)] = c
-        for y in (-7, -6):  # stitches on the shoulder seam
-            out[(19, R + y)] = "J"
+        eyes = sorted({x for y in range(9 + d, 14 + d) for x in range(N) if g_now[0][y][x] in ("m2", "G")})
+        BTN = [".bb.", "bhcb", "bchb", ".bb."]  # a sewn-on button: rim, two holes with thread
+        for x0 in (eyes[0] - 1, eyes[-1] - 2) if eyes else ():
+            for yy, row in enumerate(BTN):
+                for xx, c in enumerate(row):
+                    if c != ".":
+                        out[(x0 + xx, 10 + d + yy)] = c
+        BIG = [".UU.", "UhfU", "UfhU", ".UU."]  # a big pink button on the tummy
+        for yy, row in enumerate(BIG):
+            for xx, c in enumerate(row):
+                if c != ".":
+                    out[(13 + xx, R - 6 + yy)] = c
+        for yy, row in enumerate(["pPpP", "PpPp", "pPpP"]):  # a checked cloth patch on the side
+            for xx, c in enumerate(row):
+                out[(6 + xx, R - 4 + yy)] = c
+        for (x, y) in ((6, -5), (8, -5), (10, -4), (10, -2), (7, -1), (9, -1)):  # big stitches round the patch
+            out[(x, R + y)] = "J"
         for (x, y) in ((6, 5), (7, 6), (7, 5), (6, 6)):  # a cross stitch on one ear
             out[(x, y + d)] = "J" if (x + y) % 2 == 0 else "U"
+        out[(17, 3 + d)] = "J"; out[(18, 2 + d)] = "J"  # a loose thread on the other ear
     return out
 
 
 def walk(name, frame):
     S["BODY"][:] = OUTFITS[name]
     g, R = S["dressed"](frame)
+    g_now[0] = g
     for (x, y), c in head_bits(name, frame_i[0], R).items():
         if 0 <= y < len(g) and 0 <= x < N:
             g[y][x] = c
+    if name == "주황 점프슈트":  # a white bear wears this one
+        for row in g:
+            for x, c in enumerate(row):
+                if isinstance(c, str) and c in WHITE:
+                    row[x] = WHITE[c]
     return g
 
 
+WHITE = {"B": "wB", "D": "wD", "E": "wE", "F": "wF", "I": "wI", "J": "wJ"}
+
+
 frame_i = [0]
+g_now = [None]
 if __name__ == "__main__":
     def font(size, bold=False):
         for f in (("C:/Windows/Fonts/malgunbd.ttf" if bold else "C:/Windows/Fonts/malgun.ttf"),
@@ -107,9 +127,9 @@ if __name__ == "__main__":
     keep = list(S["BODY"])
     names = list(OUTFITS)
     notes = {"꿀벌": "줄무늬 몸통, 더듬이,\n붕붕 날개, 꼬리 대신 작은 침",
-             "빨간 티셔츠": "짧은 빨간 티, 배는 쏙,\n눈엔 모자이크 바",
-             "봉제인형": "배에 큰 단추, 덧댄 천,\n귀·어깨 바느질, 팔 단추",
-             "주황 점프슈트": "지퍼, 빈 이름표, 벨트,\n발목까지 오는 바지"}
+             "빨간 티셔츠": "짧은 빨간 티, 배는 쏙,\n눈엔 진한 모자이크",
+             "봉제인형": "단추 눈, 배에 큰 단추,\n바느질 자국, 덧댄 천, 삐져나온 실",
+             "주황 점프슈트": "흰 곰, 지퍼, 빈 이름표,\n벨트, 발목까지 오는 바지"}
     Z, CW = 7, 300
     W, H = CW * len(names), 140 + (N + 14) * Z + 20
     walkimg = S["WALK"]
