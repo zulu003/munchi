@@ -1,6 +1,7 @@
 # Each friend's own clothes (2026-12-21): 곰돌이's 멜빵바지 is drawn into its pictures (곰돌이@멜빵바지*.png);
 # a friend with no clothes of its own yet gets no wardrobe; food still changes flavour.
-import json, traceback
+import json, sys, traceback
+sys.stdout.reconfigure(encoding="utf-8")  # the menu has ✓, which the Korean console can't print
 src = open(__import__("os").path.expanduser(r"~/.claude/pixel-pet/desktop_pet.pyw"), encoding="utf-8-sig").read()
 src = src.replace('kernel32.CreateMutexW(None, False, "pixel-pet-munchi")', 'None').replace("    sys.exit(0)", "    pass", 1).replace('if __name__ == "__main__":', 'if False:')
 g = {"__name__": "probe", "__file__": __import__("os").path.expanduser(r"~/.claude/pixel-pet/desktop_pet.pyw")}; exec(compile(src, "pet", "exec"), g)
