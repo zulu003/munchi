@@ -240,55 +240,90 @@ BRIM_UP = "......................."
 
 # ---------------------------------------------------------------- 4. 닌자
 def ninja(g, kind, i):
-    """a grey ninja cat in a long black cloak with a high collar and red clouds edged in white,
-    and a headband whose silver plate has a scratch across it"""
-    CLOAK = {LIGHT: (62, 62, 78), FUR: (36, 36, 48), DARK: (22, 22, 30)}
-    cloud = ["..WW...", ".WrrWW.", "WrrrrrW", ".WWWWW."]  # a puffy red cloud edged in white
-    if kind == "curl":  # curled up asleep wrapped in the cloak, a cloud on its back
+    """구름 망토, drawn the bear way: the cloaked body below the chin is drawn row by row (not recoloured fur).
+    A high collar stands up beside the cheeks with its red lining, the cloak flares a dot at the hem so the
+    silhouette changes, the front seam and two folds run down it, it is shaded dark at the back and lit at the
+    front edge, the red clouds are printed on the cloth (cut by its edges, darker on the shaded side), the feet
+    peek out under the hem and the tail out behind. The hem swings a step behind on a walk."""
+    O, K, k, L = (14, 12, 22), (22, 22, 30), (38, 38, 50), (70, 70, 88)
+    red, red_dk, white, white_dk = (214, 36, 44), (150, 22, 30), (246, 246, 250), (176, 176, 186)
+    CLOTH = (K, k, L)
+    if kind == "curl":
         for y in range(9, N):
             for x in range(N):
-                if g[y][x] in CLOAK:
-                    g[y][x] = CLOAK[g[y][x]]
-        put(g, 4, 15, cloud)
+                if g[y][x] in FURS:
+                    g[y][x] = {LIGHT: L, FUR: k, DARK: K}[g[y][x]]
+                elif g[y][x] == OUTLINE and y > 9:
+                    g[y][x] = O
+        cloud_on(g, 4, 15, CLOTH, red, red_dk, white, white_dk)
         return g
+    # where the body sits in this frame (some walk frames are a dot higher)
+    dy = next((y for y in range(12, 18) if g[y][2] == OUTLINE and g[y][3] == OUTLINE), 15) - 15
+    sway = (0, 1, 0, -1, 0)[i % 5] if kind == "walk" else (i % 2 if kind == "held" else 0)
+    edges = {15: (4, 20), 16: (4, 20), 17: (4, 20), 18: (4, 20), 19: (3, 21), 20: (3 + min(0, sway), 21 + max(0, sway))}
+    for y, (l, r) in edges.items():
+        yy = y + dy
+        for x in range(l, r + 1):
+            if x in (l, r):
+                c = O
+            elif x == l + 1 or (x < 8 and y >= 18):
+                c = K
+            elif x == r - 1:
+                c = L
+            else:
+                c = k
+            if x == 11 and y >= 15 or x in (9,) and y >= 19:  # the front seam, a fold
+                c = K
+            g[yy][x] = c
+    hem = 20 + dy
+    for x in range(edges[20][0], edges[20][1] + 1):  # the hem's bottom edge, a dot of zigzag
+        g[hem][x] = O if (x + i) % 4 else K
+    if hem + 1 < N:
+        for x in range(N):  # under the hem: only the feet
+            if g[hem + 1][x] in FURS + (OUTLINE,) and not (5 <= x <= 9 or 14 <= x <= 18):
+                g[hem + 1][x] = None
+    # the high collar beside the cheeks, red lining inside
+    for y, cells in ((13, {2: O, 3: K, 19: K, 20: O}), (14, {1: O, 2: K, 3: red_dk, 4: O, 18: O, 19: red_dk, 20: K, 21: O})):
+        for x, c in cells.items():
+            g[y + dy][x] = c
+    cloud_on(g, 12, 16 + dy, CLOTH, red, red_dk, white, white_dk)   # the big cloud on the front
+    cloud_on(g, 1 + (sway if kind == "walk" else 0), 17 + dy, CLOTH, red, red_dk, white, white_dk)  # one wrapping round the back
+    # the headband with the scratched plate, its ends out behind
     eyes = eyes_of(g)
     ys = [y for _, y in eyes] or [10, 11]
     top = min(ys) - 2
-    for y in (top, top + 1):  # the headband, two rows thick
+    for y in (top, top + 1):
         for x in range(N):
             if g[y][x] in FURS:
                 g[y][x] = PAL["N"] if y == top + 1 else PAL["n"]
-    for y in (top, top + 1):  # its silver plate
         for x in range(12, 17):
             if g[y][x] in (PAL["n"], PAL["N"]):
                 g[y][x] = (236, 238, 246) if y == top else (176, 180, 196)
-    g[top][13], g[top + 1][15] = PAL["N"], PAL["N"]  # a scratch across the plate
-    g[top][14] = PAL["N"]
+    g[top][13], g[top][14], g[top + 1][15] = PAL["N"], PAL["N"], PAL["N"]
     flutter = (i % 2) if kind in ("walk", "knead") else 0
-    if kind == "held":
-        put(g, 0, top, ["nn", "n.", "N."], over=False)
-    else:
-        put(g, 0, top - 1 + flutter, ["nnn", "..N"], over=False)
-    collar = 13  # the high collar comes up round the chin
-    for y in range(collar, N):
-        for x in range(N):
-            c = g[y][x]
-            if c in CLOAK:
-                g[y][x] = CLOAK[c]
-            elif c in (MUZZLE, NOSE) and y >= collar:
-                g[y][x] = CLOAK[FUR]
-    xs = [x for x in range(N) if g[collar][x] in CLOAK.values()]
-    if xs:  # the collar's red lining
-        for x in (min(xs), max(xs)):
-            g[collar][x] = PAL["R"]
-    # red clouds on the cloak, swinging with the step
-    sway = (0, 0, 1, 0, -1)[i % 5] if kind == "walk" else 0
-    put(g, 3 + sway, 15, cloud)
-    put(g, 12 + sway, 16, cloud)
-    if kind == "happy":  # poof! a puff of smoke
-        for px, py in ((1, 19 - i % 2), (19, 19 - (i + 1) % 2)):
+    put(g, 0, top - 1 + flutter, ["nnn", "..N"], over=False)
+    if kind == "knead":  # paws come out from under the cloak's front to knead
+        px = 9 if i % 2 == 0 else 13
+        for x in (px, px + 1):
+            g[hem][x] = LIGHT
+            g[hem + 1][x] = OUTLINE
+    if kind == "happy":
+        for px, py in ((0, 19 - i % 2), (20, 19 - (i + 1) % 2)):
             put(g, px, py, [".s.", "sSs"], over=False)
     return g
+
+
+def cloud_on(g, x0, y0, cloth, red, red_dk, white, white_dk):
+    """a red cloud edged in white printed on the cloak: cut off where the cloth ends, darker on its dark side"""
+    shape = ["..WW...", ".WrrWW.", "WrrrrrW", ".WWWWW."]
+    K = cloth[0]
+    for j, row in enumerate(shape):
+        for i, c in enumerate(row):
+            x, y = x0 + i, y0 + j
+            if c == "." or not (0 <= x < N and 0 <= y < N) or g[y][x] not in cloth:
+                continue
+            dark = g[y][x] == K
+            g[y][x] = (red_dk if dark else red) if c == "r" else (white_dk if dark else white)
 
 
 OUTFITS = [("상자", "상자 속에 쏙", box), ("마네키네코", "얼룩무늬, 빨간 목줄, 금방울", maneki),
