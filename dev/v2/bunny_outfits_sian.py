@@ -88,33 +88,57 @@ def middle(g, y):
     return (min(xs) + max(xs)) // 2 if xs else 13
 
 
-# ---------------------------------------------------------------- 1. 달토끼 (한복 조끼)
+# ---------------------------------------------------------------- 1. 달토끼 (우주비행사)
 def moon(g, kind, i):
+    """a moon-walking astronaut: white spacesuit, the ears in suit sleeves, a glass helmet round the head,
+    a moon patch on the chest and an air pack on the back"""
+    suit, suit_d, metal, metal_d = (232, 234, 242), (178, 184, 204), (150, 156, 172), (100, 106, 124)
+    glass, shine, gold = (150, 200, 236), (236, 248, 255), (250, 206, 80)
     rows = list(body_rows(g, kind))
-    vest, vest_d, gold = (122, 156, 220), (86, 116, 180), (250, 206, 90)
-    shirt, ribbon = (255, 244, 228), (226, 70, 90)
-    dress_body(g, kind, vest, vest_d)
-    if kind != "sleep" and rows:
+    dress_body(g, kind, suit, suit_d)
+    if kind == "sleep":
+        return g
+    top = head_top(g)
+    for y in range(0, top):  # the ears go into suit sleeves: no pink inside, a grey band at the base
+        for x in range(N):
+            if g[y][x] in (PINK, FUR):
+                g[y][x] = suit
+            elif g[y][x] == FUR_D:
+                g[y][x] = suit_d
+    for x in range(N):
+        if g[top - 1][x] in (suit, suit_d):
+            g[top - 1][x] = metal
+    # the glass helmet: a pale blue ring just outside the head, a shine on the glass
+    head = range(top, rows[0] if rows else top + 9)
+    for y in head:
+        xs = [x for x in range(N) if g[y][x] == OUTLINE]
+        if len(xs) >= 2:
+            for x in (min(xs), max(xs)):
+                g[y][x] = glass
+            for x in (min(xs) - 1, max(xs) + 1):
+                if 0 <= x < N and not solid(g[y][x]):
+                    g[y][x] = OUTLINE
+    for x in range(N):
+        if g[top][x] == OUTLINE:
+            g[top][x] = glass
+    for x, y in ((6, top + 2), (7, top + 1), (5, top + 3)):
+        if g[y][x] in (FUR, FUR_D):
+            g[y][x] = shine
+    if rows:
         y0 = rows[0]
-        mx = middle(g, y0 + 1) + 1
-        for y in rows[:-1]:  # the jeogori's white front under the vest, trimmed in gold
-            for x in (mx - 1, mx, mx + 1):
-                if g[y][x] in (vest, vest_d):
-                    g[y][x] = shirt if x != mx + 1 else gold
-        for y in rows[:2]:  # the round collar
-            for x in range(N):
-                if g[y][x] == vest and abs(x - mx) <= 3:
-                    g[y][x] = shirt
-        if y0 + 1 < len(g):  # the long red ribbon (goreum)
-            put(g, mx + 1, y0 + 1, ["rr", ".r", ".r"], {"r": ribbon})
-        for y in rows[1:3]:  # colour-striped sleeves on the paws (saekdong)
-            for x in range(N):
-                if g[y][x] in (vest, vest_d) and (x < mx - 4 or x > mx + 4):
-                    g[y][x] = ((236, 90, 100), (250, 206, 90), (110, 190, 120))[(y - rows[1]) % 3]
-    if kind == "happy":  # rice cakes pop out of the mortar like sparkles
-        for k, (x, y) in enumerate(((2, 4), (21, 3), (3, 9))):
-            if (i + k) % 2 == 0:
-                put(g, x, y, ["ww", "ww"], {"w": (255, 252, 246)}, over=False)
+        for x in range(N):  # the metal neck ring holding the helmet
+            if g[y0][x] in (suit, suit_d):
+                g[y0][x] = metal if x % 3 else metal_d
+        mx = middle(g, y0 + 1)
+        put(g, mx + 2, y0 + 1, ["yy", "y."], {"y": gold})  # a moon patch
+        put(g, mx - 2, y0 + 2, ["rb"], {"r": (230, 80, 80), "b": (80, 140, 230)})  # buttons on the chest box
+        # the air pack on the back (left)
+        bx = min(x for x in range(N) if g[y0 + 1][x] not in EMPTY)
+        put(g, bx - 2, y0, ["OOO", "OmO", "OmO", "OOO"], {"O": OUTLINE, "m": metal})
+    if kind == "happy":  # stars twinkle around
+        for k, (x, y) in enumerate(((1, 3), (22, 2), (2, 10), (23, 8))):
+            if (i + k) % 2 == 0 and not solid(g[y][x]):
+                g[y][x] = gold
     return g
 
 
@@ -238,7 +262,7 @@ def police(g, kind, i):
     return g
 
 
-OUTFITS = [("달토끼", "한복 조끼, 색동 소매, 고름", moon), ("마술 모자", "까만 마술 모자에 쏙", magic),
+OUTFITS = [("달토끼", "우주복, 유리 헬멧, 달 배지, 산소통", moon), ("마술 모자", "까만 마술 모자에 쏙", magic),
            ("당근", "주황 당근 옷, 귀 사이 잎", carrot), ("시계 토끼", "빨간 조끼, 나비넥타이, 회중시계", clock),
            ("경찰", "남색 제복, 배지, 모자", police)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("세수", "_groom", "groom"),
