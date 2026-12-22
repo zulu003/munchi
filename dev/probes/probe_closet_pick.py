@@ -15,7 +15,7 @@ def check(n, c, extra=""): ok.append(bool(c)); print("ok  " if c else "FAIL", n,
 def by(n): return next(q for q in p.group() if q.skin_name == n + ".png")
 def go():
     BEAR = ["멜빵바지", "꿀벌", "빨간티", "봉제인형", "점프슈트", "볼빨간곰", "반반곰"]
-    check("no shared clothes left", set(g["OUTFITS"]) == set(BEAR) | {"왕관", "산타", "헬창", "잠수부", "하와이안", "우주비행사", "상자", "마네키네코", "마녀", "구름망토", "하치와레", "디바"}, list(g["OUTFITS"]))
+    check("no shared clothes left", set(g["OUTFITS"]) == set(BEAR) | {"왕관", "산타", "헬창", "잠수부", "하와이안", "우주비행사", "상자", "마네키네코", "마녀", "구름망토", "하치와레", "디바"} | {"웰시코기", "비글", "푸들", "리트리버", "바둑이"}, list(g["OUTFITS"]))
     check("the bear has its own seven", p.closet_choices() == BEAR, p.closet_choices())
     import os
     for k in BEAR:  # every one is drawn into the bear's pictures, for every face and move
