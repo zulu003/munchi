@@ -191,28 +191,47 @@ def piglin(g, kind, i):
 
 
 # ---------------------------------------------------------------- 5. 리본 돼지
-BOW = ["RR.RR", "RrKrR", "RR.RR"]
+# a grumpy pig with a red sash wrapped round its middle and knotted on its back (no character copied: only the feel)
+KNOT = ["RR..RR", "RrRRrR", ".RKKR."]
 
 
 def ribbon(g, kind, i):
+    skin, skin_d, skin_l = (250, 202, 190), (226, 156, 150), (255, 226, 216)
+    lid, red, red_d, hoof = (136, 106, 94), (220, 36, 44), (164, 20, 32), (96, 62, 48)
     top = top_row(g) if kind != "sleep" else 7
-    pal = {"R": (226, 46, 90), "r": (250, 110, 150), "K": (170, 20, 60)}
-    if kind != "sleep":
-        put(g, 8, top - 2, BOW, pal)  # a big bow tied on top, between the ears
-        # a little bow on the curly tail too
-        tail = [(x, y) for y in range(len(g)) for x in range(3) if g[y][x] == OUTLINE]
-        if tail:
-            x, y = min(tail, key=lambda p: (p[1], p[0]))
-            put(g, max(0, x - 1), y - 1, ["R.R", ".K."], pal, over=False)
-    else:
-        put(g, 7, 3, BOW, pal)
+    bot = max(y for y in range(len(g)) for x in range(N) if g[y][x] in (PINK, SHADE, LIGHT))
+    recolour(g, {PINK: skin, LIGHT: skin_l, SNOUT: (246, 150, 150)})
+    # dark hooves: the feet's shaded bits on the bottom rows
+    for y in range(bot - 1, len(g)):
+        for x in range(N):
+            if g[y][x] == SHADE:
+                g[y][x] = hoof
+    recolour(g, {SHADE: skin_d})
+    # bored, half-shut eyes: grey-brown lids over the top of each open eye
+    eyes = find(g, EYE)
+    for x, y in eyes:
+        if (x, y + 1) in eyes and (x, y - 1) not in eyes:
+            g[y][x] = lid
+            if g[y - 1][x] in (skin, skin_l, skin_d):
+                g[y - 1][x] = lid
+    for x, y in find(g, RING):  # the eyes' little white glints go too (sleepy look)
+        if 0 < y < len(g) - 1 and 0 < x < N - 1 and (x, y + 1) not in eyes and any(g[yy][xx] == EYE for xx, yy in ((x - 1, y), (x, y - 1))):
+            if all(solid(g[yy][xx]) for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))):
+                g[y][x] = lid
+    # the red sash round its middle, knotted on its back with the ends sticking up
+    sx = 8 if kind != "sleep" else 7
+    for y in range(top, bot + 1):
+        for x in (sx, sx + 1, sx + 2):
+            if g[y][x] in (skin, skin_d, skin_l):
+                g[y][x] = red if x < sx + 2 else red_d
+    put(g, sx - 2, top - 2, KNOT, {"R": red, "r": (250, 90, 96), "K": red_d})
     return g
 
 
 OUTFITS = [("돼지 저금통", "반들반들 도자기, 등에 동전 구멍, 꽃 그림", bank), ("멧돼지", "갈색 털, 등 갈기, 작은 엄니", boar),
            ("황금 돼지", "온몸 금빛, 반짝반짝", gold),
            ("피글린 느낌", "얼룩 피부, 금귀걸이, 엄니, 가죽 옷", piglin),
-           ("리본 돼지", "머리에 큰 리본, 꼬리에 작은 리본", ribbon)]
+           ("리본 돼지", "몸에 두른 빨간 띠, 등 위 매듭, 심드렁한 눈", ribbon)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("놀람", "_oops", "mood"),
         ("잠", "_sleep", "sleep")]
 
