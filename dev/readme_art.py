@@ -1,15 +1,21 @@
-import json, os
+import ast, json, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-SK = __import__("os").path.expanduser(r"~/.claude/pixel-pet/skins")
+SK = os.path.expanduser("~/.claude/pixel-pet/skins")
+if not os.path.isdir(SK):  # no pet installed here: the pictures of the last release
+    SK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "desktop", "skins")
 OUT = "out"
 CREAM, BROWN, PINK, SAND, PEACH = (255,246,229), (74,42,23), (255,199,190), (227,200,147), (247,201,160)
 FB = r"C:/Windows/Fonts/malgunbd.ttf"
+if not os.path.exists(FB):  # a name label looks nearly the same in Noto; pixel_text is meant for Malgun
+    FB = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 ORDER = ["곰돌이","고양이","토끼","강아지","돼지","펭귄","닭","오리"]
 
 def frames(name, file=None):
     im = Image.open(os.path.join(SK, (file or name) + ".png")).convert("RGBA")
-    h = im.height
-    return [im.crop((i*h, 0, i*h+h, h)) for i in range(im.width // h)]
+    w = h = im.height
+    if file and "@" in file:  # clothes may be taller than the friend (a hat); the cells stay as wide as the friend's
+        w = Image.open(os.path.join(SK, name + ".png")).height
+    return [im.crop((i*w, 0, i*w+w, h)) for i in range(im.width // w)]
 
 def zoom(name):
     return json.load(open(os.path.join(SK, name + ".json"), encoding="utf-8")).get("zoom", 3)
@@ -159,7 +165,55 @@ def skins():
             tw = d.textlength(n, font=f); d.text((cx - tw / 2, base + 12), n, font=f, fill=BROWN)
     im.save(f"{OUT}/skins.png")
 
-import sys
-for job in (sys.argv[1:] or ["banner", "parade", "button", "icons", "badges", "skins"]):
-    globals()[job]()
-for f in sorted(os.listdir(OUT)): print(f, os.path.getsize(os.path.join(OUT, f)) // 1024, "KB")
+# 6. the friends in their own clothes: one each for the README, and all of them for the fold-out
+WEAR = [("곰돌이", "멜빵바지"), ("고양이", "상자"), ("토끼", "당근"), ("펭귄", "우주비행사"),
+        ("오리", "목욕오리"), ("닭", "티라노"), ("강아지", "비글"), ("돼지", "저금통")]
+LABELS = {"멍한수탉": "멍한 수탉", "구름망토": "구름 망토", "빨간티": "빨간 티"}
+
+def own_clothes():
+    """{friend: [clothes]} as the wardrobe menu lists them"""
+    pet = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "desktop", "desktop_pet.pyw")
+    for node in ast.parse(open(pet, encoding="utf-8-sig").read()).body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "OUTFIT_RULES":
+            out = {}
+            for key, (kind, who) in ast.literal_eval(node.value).items():
+                if kind == "own": out.setdefault(who, []).append(key)
+            return out
+
+def dressed(name, key, k):
+    return ring(up(trim(frames(name, f"{name}@{key}")[0]), zoom(name) * k), 2 * k, name)
+
+def outfits():
+    W, H, cw = 920, 460, 200
+    im = Image.new("RGBA", (W, H), CREAM + (255,)); d = ImageDraw.Draw(im)
+    f = ImageFont.truetype(FB, 22)
+    for i, (n, key) in enumerate(WEAR):
+        cx = (W - 4 * cw) // 2 + i % 4 * cw + cw // 2; base = 178 + i // 4 * 215
+        p = dressed(n, key, 2)
+        im.alpha_composite(p, (cx - p.width // 2, base - p.height))
+        t = LABELS.get(key, key); d.text((cx - d.textlength(t, font=f) / 2, base + 8), t, font=f, fill=BROWN)
+    im.save(f"{OUT}/outfits.png")
+
+def wardrobe():
+    clothes = own_clothes()
+    left, cw, rh = 110, 118, 142
+    W, H = left + cw * max(map(len, clothes.values())) + 20, rh * len(ORDER) + 20
+    im = Image.new("RGBA", (W, H), CREAM + (255,)); d = ImageDraw.Draw(im)
+    big, small = ImageFont.truetype(FB, 24), ImageFont.truetype(FB, 18)
+    for r, n in enumerate(ORDER):
+        base = 10 + r * rh + 104
+        if r: d.line((20, 10 + r * rh, W - 20, 10 + r * rh), fill=SAND, width=2)
+        d.text((24, base - 60), n, font=big, fill=BROWN)
+        for c, key in enumerate(clothes[n]):
+            p = dressed(n, key, 1)
+            cx = left + c * cw + cw // 2
+            im.alpha_composite(p, (cx - p.width // 2, base - p.height))
+            t = LABELS.get(key, key); d.text((cx - d.textlength(t, font=small) / 2, base + 4), t, font=small, fill=BROWN)
+    im.save(f"{OUT}/outfits-all.png")
+
+if __name__ == "__main__":
+    import sys
+    os.makedirs(OUT, exist_ok=True)
+    for job in (sys.argv[1:] or ["banner", "parade", "button", "icons", "badges", "skins", "outfits", "wardrobe"]):
+        globals()[job]()
+    for f in sorted(os.listdir(OUT)): print(f, os.path.getsize(os.path.join(OUT, f)) // 1024, "KB")

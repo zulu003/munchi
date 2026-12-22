@@ -76,7 +76,9 @@ python setup/release.py                                    # 사용자가 업데
 | --- | --- |
 | `make_mod_skins.py` | 스킨 폴더를 모드 그림 파일로 바꿔요. `python make_mod_skins.py <skins 폴더> <skins.ts>` |
 | `retire_friend.py` | 친구를 빼되 그림은 `dev/archive/`에 남겨요. 되돌리기는 `--back`. 순서는 `dev/archive/README.md` |
-| `readme_art.py` | README 그림을 다시 만들어요(배너, 행진 움짤, 친구 8마리, 버튼, 아이콘). `python readme_art.py banner parade skins` 처럼 골라서 만들 수 있고, `out/`에 저장돼요. 만든 그림은 `docs/`, `docs/readme/`로 복사해요. |
+| `readme_art.py` | README 그림을 다시 만들어요(배너, 행진 움짤, 친구 8마리, 버튼, 아이콘, 옷 그림 `outfits`·`wardrobe`). `python readme_art.py banner parade skins` 처럼 골라서 만들 수 있고, `out/`에 저장돼요. 만든 그림은 `docs/`, `docs/readme/`로 복사해요. |
+| `readme_social.py` | 링크 미리보기 그림을 다시 만들어요. `python readme_social.py ../docs/readme/social-preview.png`. 바꾸면 사용자가 GitHub 설정에 직접 올려야 해요. |
+| `readme_help.py` | 사용법 카드 그림(`docs/help.png`)을 펫 코드로 그려요. 바탕화면이 찍히지 않아요. 리눅스에서 `xvfb-run`으로 돌려요(순서는 파일 맨 위). |
 | `v2/` | v2.0.0 계획(`계획.md`: 정한 것, 기능 목록, 만드는 순서), 시안 그림 1~10, 시안을 다시 그리는 `*_sian.py`. 저장소 안 파일만 읽어서 새 컴퓨터에서도 돌아가요. |
 | `probes/*.py` | 실제 펫 코드를 불러와 시험해요. 각자 `probe-*.json` 설정 파일을 써요. 지금까지 모두 통과했어요(말 알아듣기 89/89, 옷장 6/6, 심부름, 벽 말풍선 4/4, 레벨 17/17, 응징 하소연 15/15, 메뉴·설정 창 21/21, 첫 실행 안내 15/15, 오늘의 놀이 13/13, 레벨 보상 35/35, 새 낙하 7/7, 가려진 창 5/5, 안 겹치기 3/3, 고양이 10/10, 펭귄 8/8, 개구리 8/8, 곰 11/11, 토끼 14/14). 12월 20~26일 같은 날에는 펫이 계절 파티를 열어 동작 시험이 흔들릴 수 있어요: 시험에서 `g["season_today"] = lambda *a, **k: None`로 꺼요(`probe_bunny.py`처럼). 동물 하나를 작업할 때는 그 동물 시험과 건드린 공통 부분에 닿는 시험만 돌리고, 전체 시험은 업데이트 직전에 한 번 돌려요(사용자가 정한 방식, 2026-12-16). 시험 설정 파일이 남지 않게 임시 폴더에서 실행해요. 옷장 시험은 2분쯤 걸려요. |
 
