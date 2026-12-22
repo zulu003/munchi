@@ -636,7 +636,7 @@ def talk_topic(text):
     t2 = re.sub(TALK_ALL + r"\s*", "", t)
     name = None
     m = re.match(r"^(\S+?)(?:야|아|이|님)?[,\s]+", t2)
-    if m and m.group(1) in PERSONA:
+    if m and m.group(1) in PERSONA and m.group(1) + ".png" in skin_files():
         name, t2 = m.group(1), t2[m.end():]
     for topic, pat in TALK_TOPICS:
         if re.search(pat, t2):
@@ -5323,7 +5323,7 @@ class Pet:
 
     def show_pairs(self, text):
         pairs = load_settings().get("pairs", {})
-        names = [n for n in PERSONA if n in text]
+        names = [n for n in PERSONA if n in text and n + ".png" in skin_files()]
         if len(names) >= 2:
             a, b = names[:2]
             fun, fight = pairs.get(pair_key(a, b), [0, 0])

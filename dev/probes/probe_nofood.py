@@ -11,14 +11,15 @@ WAS = sys.argv[2] if len(sys.argv) > 2 else "데빌"  # the friend they had pick
 json.dump({"skin": WAS + ".png", "surprises": False, "guide_seen": True, "guide_done": True, "flavours": {"도넛": "초코"},
            "affinity": {"도넛": 99, "데빌": 99, "토끼": 99}, "pairs": {"도넛|토끼": [30, 0], "데빌|토끼": [0, 30], "고양이|토끼": [30, 0]}},
           open("probe-nofood.json", "w", encoding="utf-8"))
-GONE = ("도넛", "버거", "식빵", "데빌")
+GONE = {"도넛", "버거", "식빵", "데빌", WAS}
 p = g["Pet"](); p.pranks_on.set(False); p.next_tag = 1e18
 errs, ok, said = [], [], []
 p.root.report_callback_exception = lambda *a: errs.append("".join(traceback.format_exception(*a)))
 def check(n, c, extra=""): ok.append(bool(c)); print("ok  " if c else "FAIL", n, extra)
 def go():
     files = g["skin_files"]()
-    check("eight friends", len(files) == 8 and not any(f[:-4] in GONE for f in files), files)
+    check("none of the gone ones; everyone has a nature and a habit", not any(f[:-4] in GONE for f in files) and all(
+        f[:-4] in g["PERSONA"] and f[:-4] in g["QUIRKS"] for f in files), files)
     saved = json.load(open("probe-nofood.json", encoding="utf-8")).get("skin")
     check(f"whoever had {WAS} has the penguin", p.skin_name == "펭귄.png" == saved, (p.skin_name, saved))
     say, p.say = p.say, lambda text, *a, **k: said.append(text)
