@@ -79,55 +79,71 @@ def render(g, pad=6):
 
 
 # ---------------------------------------------------------------- 1. 상자
-BOX = ["T.................T",
-       ".Tt.............tT.",
-       "..TTTTTTTTTTTTTTTT.",
-       "..TttttttttttttttT.",
-       "..TttttttttttttttT.",
-       "..TtttttkkttttttT..",
-       "..TttttktktttttT...",
-       "..TtttttttttttT....",
-       "..TTTTTTTTTTTT....."]
-BOX = ["TT.................TT",
-       ".TuT.............TuT.",
-       "..TTTTTTTTTTTTTTTTT..",
-       "..TtttttttttttttttT..",
-       "..TtttttttttttttttT..",
-       "..TtttttkkkttttttuT..",
-       "..TtttttkttttttttuT..",
-       "..TtttttttttttttttT..",
-       "..TTTTTTTTTTTTTTTTT.."]
+# a closed parcel box walking about with a cat inside: only the ear tips poke out of the top,
+# two eyes shine in the dark handle hole, and the cat's feet patter along underneath
+BOX_TOP, BOX_X = 7, 1
+PAL.update({"e": (236, 214, 160), "E": (196, 170, 116), "h": (40, 28, 20), "l": (252, 250, 244), "L": (150, 150, 160)})
+
+
+def parcel(h, slot="eyes", flap=0):
+    w = 21
+    rows = []
+    for j in range(h):
+        if j == 0:
+            r = "." + "T" * (w - 2) + "."
+        elif j == 1 + flap:
+            r = "T" + "u" * 9 + "E" + "u" * 9 + "T"   # the top flaps, the seam taped down the middle
+        elif j == h - 1:
+            r = "T" * w
+        else:
+            r = "T" + "t" * (w - 2) + "T"
+        rows.append(list(r))
+    for j in range(2 + flap, min(5, h - 1)):  # the tape runs a little way down the front
+        rows[j][10] = "e"
+    if h >= 9:
+        for k in range(6, 15):  # the handle hole
+            rows[4][k] = "h"
+            rows[5][k] = "h" if k not in (6, 14) else "t"
+        if slot == "eyes":
+            rows[4][8], rows[4][12] = "g", "g"
+        elif slot == "happy":
+            rows[4][7], rows[4][9], rows[4][11], rows[4][13] = "g", "g", "g", "g"
+        for k, row in enumerate(["llll", "lLLl", "llll"]):  # the shipping label
+            for m, c in enumerate(row):
+                if 7 + k < h - 1:
+                    rows[7 + k][14 + m] = c
+    return ["".join(r) for r in rows]
 
 
 def box(g, kind, i):
-    top = 14
-    lift = 0
-    if kind == "happy":  # the head pops up out of the box
-        lift = 1
-        for y in range(0, top):
-            g[y] = g[y + 1][:]
-    if kind == "curl":  # curled up inside: only the ears and a bit of head peek over
-        for y in range(N):
-            for x in range(N):
-                if y >= 13:
-                    g[y][x] = None
-        top = 12
-    if kind == "held":
-        top = 15 + i % 2  # the box slipping down off the hips
+    if kind == "curl":
+        feet = N - 1
+    else:
+        feet = max(y for y in range(N) if any(g[y][x] == OUTLINE for x in range(N))) - 1
+    top = BOX_TOP + (1 if kind == "curl" else 0)
+    bob = (i % 2) if kind == "walk" else 0
     dx = (0, 0, 1, 0, -1)[i % 5] if kind == "walk" else 0
-    for y in range(top, N):
+    ears = {(x, y): g[y][x] for y in range(N) for x in range(N) if y < top and solid(g[y][x])}
+    keep = {} if kind == "curl" else {(x, y): g[y][x] for y in range(feet, N) for x in range(N) if solid(g[y][x])}
+    for y in range(N):
         for x in range(N):
             g[y][x] = None
-    put(g, dx, top, BOX)
+    wig = (i % 2) if kind in ("happy", "knead") else 0
+    for (x, y), c in ears.items():  # ear tips: a twitch when happy, flattened when asleep
+        yy = y + bob + (2 if kind == "curl" else 0) + (wig if x > 11 else 0)
+        if 0 <= yy < top + bob and 0 <= x + dx < N:
+            g[yy][x + dx] = c
+    for (x, y), c in keep.items():
+        g[y][x] = c
+    h = (feet - top - bob + 1) if kind != "curl" else N - top
+    slot = {"happy": "happy", "curl": "shut"}.get(kind, "eyes")
     if kind == "held":
-        for x in (7, 8, 14, 15):  # paws dangling under the box
-            if top + 9 < N:
-                g[min(N - 1, top + 9)][x] = FUR
-    if kind == "knead":  # little paws over the rim, kneading the edge
-        px = (7, 8) if i % 2 == 0 else (13, 14)
-        for x in px:
-            g[top + 2][x] = LIGHT
-            g[top + 1][x] = LIGHT
+        slot = "eyes" if i % 2 else "happy"
+    put(g, BOX_X + dx, top + bob, parcel(h, slot, flap=(i % 2) if kind == "knead" else 0))
+    if kind == "curl":
+        put(g, 19, 2, ["k.", ".k"], over=False)
+    if kind == "happy":
+        put(g, 20, 2 + i % 2, ["y"], over=False)
     return g
 
 
@@ -155,21 +171,25 @@ def maneki(g, kind, i):
     for x in range(min(xs), max(xs) + 1):  # red collar
         if g[neck][x] != OUTLINE:
             g[neck][x] = PAL["r"]
-    bell_x = 13
+    bell_x = 12
     swing = (i % 2) if kind in ("walk", "held") else 0
-    put(g, bell_x - 1 + swing, neck + 1, [".y.", "ywy", ".Y."])
+    put(g, bell_x - 1 + swing, neck + 1, ["ywy", ".Y."])
     if kind == "loaf":
         return g
-    # the raised paw beside the right cheek, on an arm from the shoulder: up, then folded down (beckoning)
-    up = (i % 2 == 0) if kind in ("walk", "knead") else True
+    # no raised arm (it can't fit beside the head at this size): a gold koban coin held to the tummy instead,
+    # two little white paws on its edges; walking makes it bob, happy makes it shine
+    bob = (i % 2) if kind == "walk" else 0
+    cy = 17 - bob
     W_ = (255, 255, 252)
-    arm = ([".BBB", "BwwwB", "BwpwB", "BwwwB", ".BwwB", ".BwwB", ".BwwB", ".BwwB", ".BwwB"] if up else
-           ["", "", ".BBB", "BwwwB", "BwpwB", "BwwwB", ".BwwB", ".BwwB", ".BwwB"])
-    for j, row in enumerate(arm):
+    coin = [".YYYYY.", "YwykyyY", "YyykyyY", ".YYYYY."]
+    for j, row in enumerate(coin):
         for k, c in enumerate(row):
-            x, y = 18 + k, 3 + j
-            if c != "." and 0 <= x < N:
-                g[y][x] = OUTLINE if c == "B" else W_ if c == "w" else EAR_IN
+            x, y = 8 + k, cy + j
+            if c != "." and 0 <= y < N:
+                g[y][x] = PAL[c] if c != "k" else (200, 140, 20)
+    for x, y in ((7, cy + 2), (15, cy + 2)):  # paws holding it
+        g[y][x] = W_
+        g[y + 1][x] = OUTLINE
     if kind == "happy":
         put(g, 1, 2 + i % 2, [".y.", "yYy", ".y."])
         put(g, 20, 1 + (i + 1) % 2, ["w"])
@@ -178,27 +198,15 @@ def maneki(g, kind, i):
 
 # ---------------------------------------------------------------- 3. 마녀 (검은 고양이)
 BLACK = {LIGHT: (92, 88, 112), FUR: (52, 50, 66), DARK: (34, 32, 46), OUTLINE: (14, 12, 22), MUZZLE: (70, 66, 88)}
-HAT = {"up": ["......pP.....",
-              ".....ppP.....",
-              "....pppP.....",
-              "....ppppP....",
-              "...ppppppP...",
-              "...yyygyyy...",
-              "pppppppppppPP"],
-       "tilt": [".........pP..",
-                "........ppP..",
-                ".......pppP..",
-                "......ppppP..",
-                "....ppppppP..",
-                "...yyyyygyy..",
-                ".ppppppppppPP"],
-       "bend": [".........pP..",
-                "........pP...",
-                ".......ppP...",
-                "....ppppP....",
-                "...ppppppP...",
-                "...yyygyyy...",
-                "pppppppppppPP"]}
+HAT = ["........pP...",
+       ".......pP....",
+       "......ppP....",
+       ".....pppP....",
+       "....ppppP....",
+       "....pppppP...",
+       "...yyygyyyy..",
+       ".ppppppppppP."]
+HAT_TIP = ["..........pP.", ".......pP...."]  # the soft tip flops over on a step
 
 
 def witch(g, kind, i):
@@ -214,8 +222,11 @@ def witch(g, kind, i):
         return g
     y0, x0, x1 = head_top(g)
     c = (x0 + x1) // 2
-    shape = "tilt" if kind == "held" else ("bend" if kind == "walk" and i % 2 else "up")
-    put(g, c - 6, y0 - 6, HAT[shape])
+    hat = HAT[:]
+    if kind == "walk" and i % 2:
+        hat[0], hat[1] = "." * 13, HAT_TIP[0]
+    lift = (1 if i % 2 else 0) if kind == "held" else 0  # the hat bobs up off the head while held
+    put(g, c - 6, y0 - 7 - lift, hat)
     if kind == "happy":  # sparkles off the tip of the hat
         for k, (sx, sy) in enumerate(((c + 3, 0), (c - 5, 1), (c + 6, 3))):
             if (i + k) % 2 == 0:
@@ -225,30 +236,23 @@ def witch(g, kind, i):
 
 # ---------------------------------------------------------------- 4. 닌자
 def ninja(g, kind, i):
+    """a grey cat in a navy hood (ears and all) and a navy face mask, only the eyes showing between them;
+    a navy scarf round the neck and the hood's red knot tails streaming out behind"""
     eyes = eyes_of(g)
-    if kind == "curl":
-        band = None
-    else:
-        ys = [y for _, y in eyes] or [10, 11]
-        band = (min(ys) - 1, max(ys))
-    hood_top, hood_bot = 0, N - 1
-    for y in range(hood_top, hood_bot + 1):
+    ys = [y for _, y in eyes] or [10, 11]
+    band = (min(ys) - 1, max(ys)) if kind != "curl" else (9, 10)
+    hood = {LIGHT: PAL["m"], FUR: PAL["n"], DARK: PAL["N"], MUZZLE: PAL["n"], NOSE: PAL["n"], EAR_IN: PAL["m"]}
+    neck = 14 if kind != "curl" else 99
+    for y in range(N):
         for x in range(N):
             c = g[y][x]
-            if band and band[0] <= y <= band[1]:
-                continue
-            if c in FURS + (MUZZLE, NOSE):
-                g[y][x] = PAL["m"] if c == LIGHT else PAL["N"] if c == DARK else PAL["n"]
-    if kind == "curl":  # curled up: a hooded ball, the knot tails droop
-        for y in range(8, N):
-            for x in range(N):
-                if g[y][x] in FURS:
-                    g[y][x] = PAL["N"] if g[y][x] == DARK else PAL["n"]
-        put(g, 0, 15, ["rr", ".r"], over=False)
+            if c in hood and (y < band[0] or band[1] < y <= neck):
+                g[y][x] = hood[c]
+    if kind == "curl":  # curled up: the hood over the head, the knot tails droop on the floor
+        put(g, 2, 19, ["rr"], over=False)
         return g
-    # the red knot at the back of the head and its two tails, streaming out behind
-    ky = band[0] - 1 if band else 8
     flutter = (i % 2) if kind in ("walk", "knead") else 0
+    ky = band[0] - 1
     put(g, 2, ky, ["R"])
     if kind == "held":
         put(g, 0, ky + 1, ["r.", "rr", ".r"], over=False)
@@ -256,12 +260,12 @@ def ninja(g, kind, i):
         put(g, 0, ky - 1 + flutter, ["rr.", "..r"], over=False)
         put(g, 0, ky + 1 - flutter, ["r..", ".r."], over=False)
     if kind == "happy":  # poof! a puff of smoke
-        for sx, sy in ((1, 18 - i % 2), (19, 19 - (i + 1) % 2), (0, 13), (20, 14)):
+        for sx, sy in ((1, 18 - i % 2), (19, 19 - (i + 1) % 2)):
             put(g, sx, sy, [".s.", "sSs"], over=False)
     return g
 
 
-OUTFITS = [("상자", "상자 속에 쏙", box), ("마네키네코", "방울 딸랑, 손짓 까딱", maneki),
+OUTFITS = [("상자", "상자 속에 쏙", box), ("마네키네코", "방울 딸랑, 금화 꼭", maneki),
            ("마녀", "검은 털, 노란 눈, 보라 고깔모자", witch), ("닌자", "복면, 빨간 매듭 휘날림", ninja)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"),
         ("꾹꾹이", "_knead", "knead"), ("잠", "_curl", "curl")]
