@@ -38,11 +38,12 @@ def put(g, x0, y0, rows, pal, over=True):
 
 
 def head_top(g):
-    """the row where the ears meet the head: the first row with a long run of outline"""
-    for y in range(len(g)):
-        if sum(1 for x in range(N) if g[y][x] == OUTLINE) >= 7:
-            return y
-    return 8
+    """the row where the ears meet the head: 14 rows above the feet (the ears can hang over the face, so not
+    the first long outline row)"""
+    try:
+        return bottom(g) - 14
+    except ValueError:
+        return 8
 
 
 def bottom(g):
@@ -53,7 +54,7 @@ def body_rows(g, kind):
     """the rows of the body under the chin, down to the feet"""
     if kind == "sleep":
         return range(17, bottom(g) + 1)
-    top = head_top(g) + 10
+    top = min(head_top(g) + 10, bottom(g) - 3)
     return range(top, bottom(g) + 1)
 
 
@@ -98,7 +99,7 @@ def moon(g, kind, i):
     dress_body(g, kind, suit, suit_d)
     if kind == "sleep":
         return g
-    top = head_top(g)
+    top = rows[0] - 10 if rows else head_top(g)
     for y in range(0, top):  # the ears go into suit sleeves: no pink inside, a grey band at the base
         for x in range(N):
             if g[y][x] in (PINK, FUR):
@@ -109,7 +110,7 @@ def moon(g, kind, i):
         if g[top - 1][x] in (suit, suit_d):
             g[top - 1][x] = metal
     # the glass helmet: a pale blue ring just outside the head, a shine on the glass
-    head = range(top, rows[0] if rows else top + 9)
+    head = range(top, min(len(g), rows[0] if rows else top + 9))
     for y in head:
         xs = [x for x in range(N) if g[y][x] == OUTLINE]
         if len(xs) >= 2:
@@ -278,7 +279,7 @@ def police(g, kind, i):
                 g[by][x] = belt
         g[by][mx] = gold
         # the cap on the forehead, its peak to the front (right); the ears come up through it
-        top = head_top(g)
+        top = rows[0] - 10
         for y in range(top - 1, top + 2):
             xs = [x for x in range(N) if g[y][x] not in EMPTY]
             if not xs:
