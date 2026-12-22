@@ -959,7 +959,7 @@ OUTFITS = {"멜빵바지": ((), ()),  # 곰돌이's own: drawn into its pictures
            "달토끼": ((), ()), "마술모자": ((), ()), "당근": ((), ()), "시계토끼": ((), ()), "경찰": ((), ()),  # 토끼's own
            "저금통": ((), ()), "멧돼지": ((), ()), "황금돼지": ((), ()), "얼룩돼지": ((), ()), "리본돼지": ((), ()), "갑옷돼지": ((), ()),  # 돼지's own
            "웰시코기": ((), ()), "비글": ((), ()), "푸들": ((), ()), "리트리버": ((), ()), "바둑이": ((), ()),  # 강아지: other breeds (its own is 시바)
-           "디바": ((wear_diva_hair,), (wear_diva_outfit,))}
+           "디바": ((), ())}
 # each friend has clothes of its own, designed for its body (2026-12-21: the shared clothes went).
 #   ("own", friend): that friend's, always there; ("egg", friend): only ever found by chance, never asked for or listed
 OUTFIT_RULES = {"멜빵바지": ("own", "곰돌이"), "꿀벌": ("own", "곰돌이"), "빨간티": ("own", "곰돌이"), "봉제인형": ("own", "곰돌이"),
