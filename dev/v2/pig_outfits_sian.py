@@ -147,8 +147,52 @@ def gold(g, kind, i):
     return g
 
 
+# ---------------------------------------------------------------- 4. 피글린 느낌 (금을 좋아하는 지하 돼지)
+def piglin(g, kind, i):
+    skin, skin_d, skin_l, line = (228, 150, 136), (184, 104, 98), (242, 182, 166), (84, 40, 44)
+    spot, leather, leather_d, au, au_d = (200, 118, 110), (128, 84, 52), (96, 60, 36), (255, 208, 60), (210, 150, 30)
+    box = snout_box(g)
+    recolour(g, {PINK: skin, SHADE: skin_d, LIGHT: skin_l, EAR_IN: (200, 112, 110), SNOUT: (246, 178, 160), OUTLINE: line})
+    top = top_row(g) if kind != "sleep" else 7
+    bot = max(y for y in range(len(g)) for x in range(N) if g[y][x] in (skin, skin_d, skin_l))
+    for x, y in ((7, top + 2), (8, top + 2), (15, top + 1), (6, top + 6), (11, top + 4)):  # mottled skin
+        if 0 <= y < len(g) and g[y][x] == skin:
+            g[y][x] = spot
+    if kind != "sleep":
+        # gold rings in the ears
+        for x, y in ((5, top - 1), (14, top - 1)):
+            if 0 <= y < len(g) and g[y][x] in (line, skin, skin_d, (200, 112, 110)):
+                g[y][x] = au
+        # two little tusks beside the snout
+        if box:
+            x0, y0, x1, y1 = box
+            for x in (x0, x1):
+                if g[y1 + 1][x] in (skin, skin_d, skin_l, line):
+                    g[y1 + 1][x] = (250, 244, 224)
+    # a brown leather tunic on the lower body with a gold-buckled belt
+    for y in range(bot - 3, bot + 1):
+        for x in range(N):
+            if g[y][x] in (skin, skin_l, spot):
+                g[y][x] = leather
+            elif g[y][x] == skin_d:
+                g[y][x] = leather_d
+    by = bot - 3
+    for x in range(N):
+        if g[by][x] in (leather, leather_d):
+            g[by][x] = (60, 36, 24)
+    xs = [x for x in range(N) if g[by][x] == (60, 36, 24)]
+    if xs:
+        mid = (xs[0] + xs[-1]) // 2 + 2
+        g[by][mid] = au
+        g[by][mid + 1] = au_d
+    if kind == "happy":  # it found gold! a nugget sparkles above
+        put(g, 2, 2 + (i % 2), [".y.", "yYy", ".y."], {"y": au_d, "Y": au}, over=False)
+    return g
+
+
 OUTFITS = [("돼지 저금통", "반들반들 도자기, 등에 동전 구멍, 꽃 그림", bank), ("멧돼지", "갈색 털, 등 갈기, 작은 엄니", boar),
-           ("황금 돼지", "온몸 금빛, 반짝반짝", gold)]
+           ("황금 돼지", "온몸 금빛, 반짝반짝", gold),
+           ("피글린 느낌", "얼룩 피부, 금귀걸이, 엄니, 가죽 옷", piglin)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("놀람", "_oops", "mood"),
         ("잠", "_sleep", "sleep")]
 
@@ -174,7 +218,7 @@ if __name__ == "__main__":
     for t in range(10):
         i = t % 5
         im = Image.new("RGB", (W, H), (255, 248, 236)); d = ImageDraw.Draw(im)
-        d.text((18, 12), "돼지 옷 시안: 돼지 저금통, 멧돼지, 황금 돼지", font=F, fill=(40, 60, 80))
+        d.text((18, 12), "돼지 옷 시안: 돼지 저금통, 멧돼지, 황금 돼지, 피글린 느낌", font=F, fill=(40, 60, 80))
         for k, (a, _, _) in enumerate(COLS):
             d.text((LW + CW * k + 14, 60), a, font=FM, fill=(40, 60, 80))
         for r, (title, note, fn) in enumerate(OUTFITS):
