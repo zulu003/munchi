@@ -15,7 +15,7 @@ def check(n, c, extra=""): ok.append(bool(c)); print("ok  " if c else "FAIL", n,
 def by(n): return next(q for q in p.group() if q.skin_name == n + ".png")
 def go():
     BEAR = ["멜빵바지", "꿀벌", "빨간티", "봉제인형", "점프슈트", "볼빨간곰", "반반곰"]
-    check("no shared clothes left", set(g["OUTFITS"]) == set(BEAR) | {"왕관", "산타", "헬창", "잠수부", "하와이안", "우주비행사", "상자", "마네키네코", "마녀", "구름망토", "하치와레", "디바"}, list(g["OUTFITS"]))
+    check("no shared clothes left", set(g["OUTFITS"]) == set(BEAR) | {"왕관", "산타", "헬창", "잠수부", "하와이안", "우주비행사", "상자", "마네키네코", "마녀", "구름망토", "하치와레", "디바"} | {"웰시코기", "비글", "푸들", "리트리버", "바둑이"}, list(g["OUTFITS"]))
     check("the bear has its own seven", p.closet_choices() == BEAR, p.closet_choices())
     import os
     for k in BEAR:  # every one is drawn into the bear's pictures, for every face and move
@@ -42,11 +42,11 @@ def go():
                     ("점프슈트 입어", "점프슈트"), ("볼빨간곰 옷 입어", "볼빨간곰"), ("반반곰 옷 입어", "반반곰")]:
         got = g["parse_command"](t)
         check(f"'{t}'", got == ("closet", want), got)
-    for n in ("고양이", "도넛"): p.call_friend(n + ".png")
+    for n in ("개구리", "도넛"): p.call_friend(n + ".png")
     p.root.after(6000, step1)
 def step1():
-    cat = by("고양이")
-    check("the cat has none yet", cat.closet_choices() == [])
+    cat = by("개구리")
+    check("the frog has none yet (the cat has its own now)", cat.closet_choices() == [])
     p.fill_closet_menu(); m = p.closet_menu
     labels = []
     for i in range(m.index("end") + 1):
@@ -54,7 +54,7 @@ def step1():
             sub = m.nametowidget(m.entrycget(i, "menu"))
             labels.append((m.entrycget(i, "label"), [sub.entrycget(j, "label") for j in range(sub.index("end") + 1) if sub.type(j) != "separator"]))
     print("   menu:", labels)
-    check("cat's menu: none yet", any("고양이" in a and any("아직 내 옷이 없어요" in x for x in b) for a, b in labels))
+    check("frog's menu: none yet", any("개구리" in a and any("아직 내 옷이 없어요" in x for x in b) for a, b in labels))
     check("no 'everyone the same' (nothing in common)", not any("똑같이" in a for a, _ in labels))
     cat.say = lambda text, *a, **k: said.append(text)
     p.summon_closet("멜빵바지", only=[cat])
