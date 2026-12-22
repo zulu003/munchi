@@ -1,4 +1,4 @@
-"""오리 옷 시안 (2026-12-22, 사용자가 고른 네 벌): 흰오리, 오리너구리, 목욕 오리(고무 오리), 북경오리(구운 오리, 쪽파, 접시째).
+"""오리 옷 시안 (2026-12-22, 사용자가 고른 네 벌): 흰오리, 오리너구리, 목욕 오리(고무 오리), 북경오리(구운 오리, 쪽파, 김).
 옷은 몸에 붙어 같이 움직여요(고양이 때 사용자가 정함). 오리 칸은 19칸이고 몸은 닭과 같아요.
 원래 오리도 날개를 선으로만 그려서, 옷을 입히면 날개 안쪽을 옷 색으로 채워요(닭 옷 때 사용자 지적).
     python duck_outfits_sian.py [out folder]"""
@@ -193,15 +193,6 @@ def peking(g, kind, i):
         rows = wisp[(i + k) % 2]
         h = 4 if k == 1 else 3
         put(g, x, top - h, rows[:h], {"s": (176, 182, 198) if k % 2 else (198, 204, 218)}, over=False)
-    # it walks on its plate: the feet stand on a white plate with a blue rim
-    if kind != "held":
-        base = len(g) - 2
-        for y in range(base, len(g)):
-            for x in range(N):
-                if g[y][x] == RING:
-                    g[y][x] = None
-        put(g, 0, base, ["BPpPPPPPPPPPPPPPpPB", ".BBBBBBBBBBBBBBBBB."],
-            {"P": (250, 250, 252), "p": (220, 226, 236), "B": (90, 130, 200)})
     return g
 
 
@@ -209,7 +200,7 @@ WINGS["peking"] = (180, 92, 32)
 
 
 OUTFITS = [("흰오리", "하얀 깃털, 주황 부리", white), ("오리너구리", "갈색 털, 넓적한 부리, 비버 꼬리", platypus),
-           ("목욕 오리", "반들반들 고무 오리, 머리에 거품", bath), ("북경오리", "노릇노릇 김 모락모락, 쪽파, 접시째", peking)]
+           ("목욕 오리", "반들반들 고무 오리, 머리에 거품", bath), ("북경오리", "노릇노릇 김 모락모락, 목에 쪽파", peking)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("놀람", "_oops", "mood"),
         ("잠", "_sleep", "sleep")]
 
