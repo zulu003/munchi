@@ -1,5 +1,5 @@
 # The bunny's own moves: its quirk is sometimes 세수 (paws over the face, the ear licked), sometimes its own carrot
-# (오물오물), sometimes a sound that makes it hide its eyes behind its ears; thrown, or 왁! from the devil, it hides
+# (오물오물), sometimes a sound that makes it hide its eyes behind its ears; thrown, it hides
 # behind its ears too (once per throw). Other friends: none of it.
 import json, os, sys, time, traceback
 sys.stdout.reconfigure(encoding="utf-8")
@@ -66,21 +66,6 @@ def step6():
     calm(); p.throws = [time.time()]; p.grumpy = "흥!"; p.state = "fall"; p.vy = 5
     p.land(None)
     check("too many throws: cross, not hiding", p.local_mood == "angry", p.local_mood)
-    calm(); p.throws = []; p.call_friend("데빌.png")
-    p.root.after(4000, step7)
-def step7():
-    o = [q for q in p.group() if q is not p][0]
-    for q in (p, o):
-        q.platforms = []; q.next_tag = 1e18; q.meet_at = 1e18; q.state = "rest"; q.goal = None; q.play = None
-    o.x = p.x + 160; o.pause = 0; o.state = "walk"; p.pause = 10 ** 6
-    seen.clear(); said.clear()
-    real_o = o.say
-    o.say = lambda text, *a, **k: (said.append(text), real_o(text, *a, **k))[1]
-    o.devil_sneak(p)
-    p.root.after(8000, step8)
-def step8():
-    check("왁! the devil got it", any(w in t for t in said for w in ("왁", "워")), said)
-    check("왁!: the bunny hid behind its ears", "cover" in seen, seen)
     calm(); p.set_skin("펭귄.png", quiet=True)
     check("another friend: no bunny moves", not p.bunny_can("groom") and not p.bunny_cover())
     print("errors:", errs or "none", "| passed", sum(results), "/", len(results)); p.quit()

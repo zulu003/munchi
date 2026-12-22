@@ -4,7 +4,7 @@ SK = __import__("os").path.expanduser(r"~/.claude/pixel-pet/skins")
 OUT = "out"
 CREAM, BROWN, PINK, SAND, PEACH = (255,246,229), (74,42,23), (255,199,190), (227,200,147), (247,201,160)
 FB = r"C:/Windows/Fonts/malgunbd.ttf"
-ORDER = ["곰돌이","고양이","토끼","개구리","돼지","펭귄","닭","오리","데빌"]
+ORDER = ["곰돌이","고양이","토끼","개구리","돼지","펭귄","닭","오리"]
 
 def frames(name, file=None):
     im = Image.open(os.path.join(SK, (file or name) + ".png")).convert("RGBA")
@@ -79,7 +79,7 @@ def banner():
 # 2. a parade: friends walking left to right on a loop (the penguin slides)
 def parade():
     W, H, k = 760, 104, 1
-    cast = [("곰돌이", None), ("고양이", None), ("펭귄", "펭귄_slide"), ("토끼", None), ("오리", None), ("돼지", None), ("닭", None), ("데빌", None)]
+    cast = [("곰돌이", None), ("고양이", None), ("펭귄", "펭귄_slide"), ("토끼", None), ("오리", None), ("돼지", None), ("닭", None), ("개구리", None)]
     sprites = []
     for n, special in cast:
         z = zoom(n)
@@ -119,7 +119,7 @@ def button():
 
 # 4. small round icons for headings: a face of each friend
 def icons():
-    for n, tag in [("고양이","friends"),("토끼","talk"),("곰돌이_love","wardrobe"),("펭귄","helper"),("닭","play"),("오리","install"),("데빌","secret")]:
+    for n, tag in [("고양이","friends"),("토끼","talk"),("곰돌이_love","wardrobe"),("펭귄","helper"),("닭","play"),("오리","install"),("개구리","secret")]:
         base = n.split("_")[0]
         f = trim(frames(base, n)[0])
         p = ring(up(f, 3), 2)
@@ -134,7 +134,7 @@ def icons():
 # 5. badges in the same colours (static ones; the version badge comes from shields.io)
 def badges():
     for tag, left, right, color in [("windows", "Windows", "10 · 11", (255,199,190)), ("free", "가격", "무료", (201,232,192)),
-                                    ("friends", "친구", "9마리", (255,227,168)), ("ai", "AI", "Claude · ChatGPT · Gemini", (217,204,242))]:
+                                    ("friends", "친구", "8마리", (255,227,168)), ("ai", "AI", "Claude · ChatGPT · Gemini", (217,204,242))]:
         L = pixel_text(left, 11, (255,246,229), 2); R = pixel_text(right, 11, BROWN, 2)
         h = 44; lw = L.width + 30; rw = R.width + 36
         im = Image.new("RGBA", (lw + rw + 4, h + 4), (0,0,0,0)); d = ImageDraw.Draw(im)
@@ -144,9 +144,9 @@ def badges():
         im.alpha_composite(L, (14, (h - L.height)//2)); im.alpha_composite(R, (lw + 14, (h - R.height)//2))
         im.save(f"{OUT}/badge-{tag}.png")
 
-# 4. the 9 friends in two rows with their names
+# 4. the 8 friends in two rows with their names
 def skins():
-    rows = [["곰돌이","고양이","토끼","펭귄","오리"], ["닭","개구리","돼지","데빌"]]
+    rows = [["곰돌이","고양이","토끼","펭귄"], ["오리","닭","개구리","돼지"]]
     W, H, cw = 920, 440, 150
     im = Image.new("RGBA", (W, H), CREAM + (255,)); d = ImageDraw.Draw(im)
     f = ImageFont.truetype(FB, 22)

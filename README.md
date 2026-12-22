@@ -3,7 +3,7 @@
 <p align="center">
   <img src="docs/readme/badge-windows.png" alt="Windows 10 · 11" height="26">
   <img src="docs/readme/badge-free.png" alt="무료" height="26">
-  <img src="docs/readme/badge-friends.png" alt="친구 9마리" height="26">
+  <img src="docs/readme/badge-friends.png" alt="친구 8마리" height="26">
   <img src="docs/readme/badge-ai.png" alt="AI: Claude · ChatGPT · Gemini" height="26">
 </p>
 
@@ -52,11 +52,11 @@
 
 ## <img src="docs/readme/icon-friends.png" width="34" align="absmiddle"> 살아 있는 친구들
 
-<p align="center"><img src="docs/skins.png" alt="뭉치 스킨 9종" width="760"></p>
+<p align="center"><img src="docs/skins.png" alt="뭉치 스킨 8종" width="760"></p>
 
 - **친구 부르기**: 다른 스킨 친구를 3마리까지 불러서 같이 지낼 수 있어요
 - **알아서 놀아요**: 술래잡기, 수다, 춤, 낮잠, 티격태격... 가끔 삐져서 집에 갔다가 사과하러 오기도 해요
-- **성격**: 스킨마다 성격이 달라요. 새침한 고양이, 느긋한 펭귄, 장난꾸러기 데빌, 수다쟁이 닭...
+- **성격**: 스킨마다 성격이 달라요. 새침한 고양이, 느긋한 펭귄, 폴짝폴짝 활발한 개구리, 수다쟁이 닭...
 - **단짝과 라이벌**: 자주 같이 놀면 단짝, 자주 싸우면 라이벌이 돼요
 - **친밀도**: 쓰다듬고 같이 놀아 주면 하트가 쌓여요
 - **산책 선물**: 가끔 산책을 다녀와서 도토리나 네잎클로버를 선물해 줘요. "선물 상자"에 모여요
@@ -97,6 +97,6 @@
 
 ## 그림 출처
 
-- 곰돌이·개구리, 토끼·고양이·돼지·닭·오리·펭귄·데빌, 옷, 옷장, 뭉치 집: CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요
+- 곰돌이·개구리, 토끼·고양이·돼지·닭·오리·펭귄, 옷, 옷장, 뭉치 집: CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요
 
 <p align="center"><img src="docs/readme/icon-secret.png" width="28"> &nbsp; <sub>뭉치랑 즐거운 하루 보내요!</sub></p>
