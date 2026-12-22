@@ -262,9 +262,56 @@ def spicy(g, kind, i):
     return g
 
 
+# ---------------------------------------------------------------- 6. 티라노 잠옷
+HOOD = ["....LLLLLLL.......",
+        "...LGGGGGGGLLLL...",
+        "..LGGGGGGGGWKGGLL.",
+        "..LGGGGGGGGKKGGGGL",
+        "..LDDDDDDDDDDDDDDL",
+        "..LDTDDTDDTDDTDDTL"]
+def trex(g, kind, i):
+    green, green_dk, belly, line = (112, 186, 92), (74, 140, 66), (236, 232, 170), (38, 78, 44)
+    tooth, spike = (255, 255, 250), (246, 150, 60)
+    by = beak_row(g)
+    no_comb(g)
+    top = min(y for y in range(N) for x in range(N) if g[y][x] == OUTLINE)
+    for y in range(N):
+        for x in range(N):
+            c = g[y][x]
+            if c == OUTLINE:
+                g[y][x] = line
+            elif c == BODY:
+                g[y][x] = belly if (y >= by + 2 and 8 <= x <= 14) else green
+            elif c == SHADE:
+                g[y][x] = green_dk
+    # the hood: a big dino head on top, its snout poking out forward, teeth over the face
+    y0 = top - 4
+    for y in range(max(0, y0), top + 2):
+        for x in range(N):
+            g[y][x] = None if y < top + 1 else g[y][x]
+    put(g, 1, y0, HOOD, {"L": line, "G": green, "D": green_dk, "K": (20, 20, 20), "T": tooth, "W": (255, 255, 255)})
+    # spikes down the back (left side) and a stubby tail
+    for y in (top + 3, top + 6, top + 9):
+        xs = [x for x in range(N) if g[y][x] == line]
+        if xs and xs[0] > 0:
+            g[y][xs[0] - 1] = spike
+            g[y - 1][xs[0] - 1] = line if not solid(g[y - 1][xs[0] - 1]) else g[y - 1][xs[0] - 1]
+            g[y + 1][xs[0] - 1] = line if not solid(g[y + 1][xs[0] - 1]) else g[y + 1][xs[0] - 1]
+    ty = by + 4
+    put(g, 0, ty, ["ll", "gl"], {"l": line, "g": green}, over=False)
+    # two tiny arms on the belly
+    ax = 13
+    for dy in (0,):
+        if g[by + 2][ax] in (belly, green):
+            g[by + 2][ax] = green_dk
+            g[by + 2][ax + 1] = green_dk
+    return g
+
+
 OUTFITS = [("비둘기", "회색 깃털, 초록·보라 목, 날개 줄무늬", pigeon), ("치킨버켓", "빨간 줄무늬 통에 쏙", bucket),
            ("헤이헤이 느낌", "멍한 눈의 수탉", derp), ("칠색조 느낌", "빨강·금색·초록 무지개 새", rainbow),
-           ("불닭 느낌", "검은 닭, 땀 삐질, 기쁘면 볏에 불", spicy)]
+           ("불닭 느낌", "검은 닭, 땀 삐질, 기쁘면 볏에 불", spicy),
+           ("티라노 잠옷", "초록 공룡 후드, 이빨, 등 가시, 꼬리", trex)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("놀람", "_oops", "mood"),
         ("잠", "_sleep", "sleep")]
 
@@ -290,7 +337,7 @@ if __name__ == "__main__":
     for t in range(10):
         i = t % 5
         im = Image.new("RGB", (W, H), (255, 248, 236)); d = ImageDraw.Draw(im)
-        d.text((18, 12), "닭 옷 시안: 비둘기, 치킨버켓, 헤이헤이 느낌, 칠색조 느낌, 불닭 느낌", font=F, fill=(40, 60, 80))
+        d.text((18, 12), "닭 옷 시안: 비둘기, 치킨버켓, 헤이헤이 느낌, 칠색조 느낌, 불닭 느낌, 티라노", font=F, fill=(40, 60, 80))
         for k, (a, _, _) in enumerate(COLS):
             d.text((LW + CW * k + 14, 60), a, font=FM, fill=(40, 60, 80))
         for r, (title, note, fn) in enumerate(OUTFITS):
