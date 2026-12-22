@@ -187,6 +187,12 @@ def peking(g, kind, i):
         if g[y][x] in (skin, skin_dk, skin_lt):
             g[y][x] = (120, 196, 80) if x % 3 else (210, 240, 170)
     put(g, 0, by, ["gg", ".g"], {"g": (90, 170, 60)}, over=False)
+    # fresh out of the oven: steam curls up off its back, the wisps wave a little each frame
+    wisp = [["s.", ".s", "s.", ".s"], [".s", "s.", ".s", "s."]]
+    for k, x in enumerate((5, 9, 13)):
+        rows = wisp[(i + k) % 2]
+        h = 4 if k == 1 else 3
+        put(g, x, top - h, rows[:h], {"s": (176, 182, 198) if k % 2 else (198, 204, 218)}, over=False)
     # it walks on its plate: the feet stand on a white plate with a blue rim
     if kind != "held":
         base = len(g) - 2
@@ -203,7 +209,7 @@ WINGS["peking"] = (180, 92, 32)
 
 
 OUTFITS = [("흰오리", "하얀 깃털, 주황 부리", white), ("오리너구리", "갈색 털, 넓적한 부리, 비버 꼬리", platypus),
-           ("목욕 오리", "반들반들 고무 오리, 머리에 거품", bath), ("북경오리", "노릇노릇, 쪽파 두르고 접시째", peking)]
+           ("목욕 오리", "반들반들 고무 오리, 머리에 거품", bath), ("북경오리", "노릇노릇 김 모락모락, 쪽파, 접시째", peking)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("놀람", "_oops", "mood"),
         ("잠", "_sleep", "sleep")]
 
