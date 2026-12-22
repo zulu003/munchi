@@ -190,9 +190,29 @@ def piglin(g, kind, i):
     return g
 
 
+# ---------------------------------------------------------------- 5. 리본 돼지
+BOW = ["RR.RR", "RrKrR", "RR.RR"]
+
+
+def ribbon(g, kind, i):
+    top = top_row(g) if kind != "sleep" else 7
+    pal = {"R": (226, 46, 90), "r": (250, 110, 150), "K": (170, 20, 60)}
+    if kind != "sleep":
+        put(g, 8, top - 2, BOW, pal)  # a big bow tied on top, between the ears
+        # a little bow on the curly tail too
+        tail = [(x, y) for y in range(len(g)) for x in range(3) if g[y][x] == OUTLINE]
+        if tail:
+            x, y = min(tail, key=lambda p: (p[1], p[0]))
+            put(g, max(0, x - 1), y - 1, ["R.R", ".K."], pal, over=False)
+    else:
+        put(g, 7, 3, BOW, pal)
+    return g
+
+
 OUTFITS = [("돼지 저금통", "반들반들 도자기, 등에 동전 구멍, 꽃 그림", bank), ("멧돼지", "갈색 털, 등 갈기, 작은 엄니", boar),
            ("황금 돼지", "온몸 금빛, 반짝반짝", gold),
-           ("피글린 느낌", "얼룩 피부, 금귀걸이, 엄니, 가죽 옷", piglin)]
+           ("피글린 느낌", "얼룩 피부, 금귀걸이, 엄니, 가죽 옷", piglin),
+           ("리본 돼지", "머리에 큰 리본, 꼬리에 작은 리본", ribbon)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("놀람", "_oops", "mood"),
         ("잠", "_sleep", "sleep")]
 
@@ -218,7 +238,7 @@ if __name__ == "__main__":
     for t in range(10):
         i = t % 5
         im = Image.new("RGB", (W, H), (255, 248, 236)); d = ImageDraw.Draw(im)
-        d.text((18, 12), "돼지 옷 시안: 돼지 저금통, 멧돼지, 황금 돼지, 피글린 느낌", font=F, fill=(40, 60, 80))
+        d.text((18, 12), "돼지 옷 시안: 돼지 저금통, 멧돼지, 황금 돼지, 피글린 느낌, 리본 돼지", font=F, fill=(40, 60, 80))
         for k, (a, _, _) in enumerate(COLS):
             d.text((LW + CW * k + 14, 60), a, font=FM, fill=(40, 60, 80))
         for r, (title, note, fn) in enumerate(OUTFITS):
