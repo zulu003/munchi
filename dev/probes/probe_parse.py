@@ -16,7 +16,7 @@ cases = {
  "타이머 꺼": ("timer_off", None), "타이머 그만": ("timer_off", None),
  "방해금지 1시간": ("dnd", 60), "방해 금지 30분": ("dnd", 30), "방해금지": ("dnd", 60), "방해금지 꺼": ("dnd", 0),
  "조용히 해": ("dnd", 60), "방해금지 계속": ("dnd", None),
- "스킨 식빵": ("skin", "식빵.png"), "고양이로 변신": ("skin", "고양이.png"),
+ "스킨 오리": ("skin", "오리.png"), "고양이로 변신": ("skin", "고양이.png"),
  "창 돌려놔": ("give_back", None), "장난쳐": ("prank", None), "숨바꼭질": ("prank", "hide"),
  "클로드 열어": ("claude", None), "귀여워": ("pat", None), "안녕": ("chat_hello", None), "고마워": ("chat_thanks", None),
  "지금 몇 시야": ("chat_time", None), "너 이름이 뭐야": ("chat_name", None), "뭐해?": ("chat_doing", None),

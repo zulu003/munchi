@@ -157,7 +157,7 @@ namespace Munchi
             {"bear_walk","곰돌이.png|1"},{"bear_walk2","곰돌이.png|2"},{"mascot","펭귄.png|0"},{"mascot_happy","펭귄_happy.png|0"},{"mascot_love","펭귄_love.png|0"},
             {"mascot_walk","펭귄.png|1"},{"mascot_walk2","펭귄.png|2"},{"cat_sleep","고양이_curl.png|0"},
             {"cat","고양이.png|0"},{"rabbit","토끼.png|0"},{"frog","개구리.png|0"},{"pig","돼지.png|0"},{"penguin","펭귄.png|0"},
-            {"chick","닭.png|0"},{"duck","오리.png|0"},{"donut","도넛.png|0"},{"burger","버거.png|0"},{"toast","식빵.png|0"},{"devil","데빌.png|0"} };
+            {"chick","닭.png|0"},{"duck","오리.png|0"},{"devil","데빌.png|0"} };
         public static BitmapSource Bitmap(string key)
         {
             BitmapSource bmp;
@@ -252,7 +252,7 @@ namespace Munchi
 
         static readonly string[,] Pets = {
             {"펭귄","penguin"},{"곰돌이","bear"},{"고양이","cat"},{"토끼","rabbit"},{"개구리","frog"},{"돼지","pig"},
-            {"닭","chick"},{"오리","duck"},{"도넛","donut"},{"버거","burger"},{"식빵","toast"},{"데빌","devil"} };
+            {"닭","chick"},{"오리","duck"},{"데빌","devil"} };
         static readonly string[,] Ais = {
             {"claude","Claude","C","#F7C9A0","앱 또는 웹으로"},{"chatgpt","ChatGPT","G","#C9E8C0","웹으로 열기"},
             {"gemini","Gemini","G","#C9D8F5","웹으로 열기"},{"copilot","Copilot","C","#D9CCF2","웹으로 열기"},
@@ -464,7 +464,7 @@ namespace Munchi
         void PageFriend()
         {
             SetTitleRight(false, true);
-            var grid = new UniformGrid { Columns = 6, Rows = 2, Margin = new Thickness(0, 12, 0, 0) };
+            var grid = new UniformGrid { Columns = 5, Rows = 2, Margin = new Thickness(0, 12, 0, 0) };
             for (int i = 0; i < Pets.GetLength(0); i++)
             {
                 string name = Pets[i, 0], key = Pets[i, 1];
@@ -562,7 +562,7 @@ namespace Munchi
         TextBlock pct, status;
         StackPanel steps;
 
-        static readonly string[] StepNames = { "짐 풀기", "친구들 12마리 데려오기", "집 꾸미기 (자동 실행 · 아이콘)", "Claude 입력창에 자리 만들기" };
+        static readonly string[] StepNames = { "짐 풀기", "친구들 9마리 데려오기", "집 꾸미기 (자동 실행 · 아이콘)", "Claude 입력창에 자리 만들기" };
 
         void PageInstalling()
         {

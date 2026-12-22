@@ -4,7 +4,7 @@ SK = __import__("os").path.expanduser(r"~/.claude/pixel-pet/skins")
 OUT = "out"
 CREAM, BROWN, PINK, SAND, PEACH = (255,246,229), (74,42,23), (255,199,190), (227,200,147), (247,201,160)
 FB = r"C:/Windows/Fonts/malgunbd.ttf"
-ORDER = ["곰돌이","고양이","토끼","개구리","돼지","펭귄","닭","오리","도넛","버거","식빵","데빌"]
+ORDER = ["곰돌이","고양이","토끼","개구리","돼지","펭귄","닭","오리","데빌"]
 
 def frames(name, file=None):
     im = Image.open(os.path.join(SK, (file or name) + ".png")).convert("RGBA")
@@ -14,12 +14,8 @@ def frames(name, file=None):
 def zoom(name):
     return json.load(open(os.path.join(SK, name + ".json"), encoding="utf-8")).get("zoom", 3)
 
-FOOD = {"도넛", "식빵", "버거"}   # their pictures already carry the white ring
-
 def ring(im, px, name=None):
     """white outline around the pet like on the desktop"""
-    if name in FOOD:
-        return im
     a = im.split()[3].point(lambda v: 255 if v else 0)
     big = Image.new("RGBA", (im.width + 2*px, im.height + 2*px), (0,0,0,0))
     mask = Image.new("L", big.size, 0); mask.paste(a, (px, px))
@@ -48,7 +44,7 @@ def card(w, h, r=36, border=8, shadow=10, bg=CREAM):
     d.rounded_rectangle((0, 0, w - 1, h - 1), r, fill=bg, outline=BROWN, width=border)
     return im
 
-# 1. banner: big pixel title, the 12 friends in a row standing on a dashed ground line
+# 1. banner: big pixel title, the friends in a row standing on a dashed ground line
 def banner():
     W, H = 1600, 600
     im = card(W, H)
@@ -80,10 +76,10 @@ def banner():
         s = pixel_text("★", 12, c, 4); im.alpha_composite(s, (sx, sy))
     im.save(f"{OUT}/banner.png")
 
-# 2. a parade: friends walking left to right on a loop (penguin slides, donut rolls)
+# 2. a parade: friends walking left to right on a loop (the penguin slides)
 def parade():
     W, H, k = 760, 104, 1
-    cast = [("곰돌이", None), ("고양이", None), ("펭귄", "펭귄_slide"), ("토끼", None), ("도넛", "도넛_roll"), ("오리", None), ("식빵", None), ("버거", None)]
+    cast = [("곰돌이", None), ("고양이", None), ("펭귄", "펭귄_slide"), ("토끼", None), ("오리", None), ("돼지", None), ("닭", None), ("데빌", None)]
     sprites = []
     for n, special in cast:
         z = zoom(n)
@@ -126,8 +122,7 @@ def icons():
     for n, tag in [("고양이","friends"),("토끼","talk"),("곰돌이_love","wardrobe"),("펭귄","helper"),("닭","play"),("오리","install"),("데빌","secret")]:
         base = n.split("_")[0]
         f = trim(frames(base, n)[0])
-        k = 2 if base == "도넛" else 3
-        p = ring(up(f, k), 2)
+        p = ring(up(f, 3), 2)
         size = 96
         im = Image.new("RGBA", (size, size), (0,0,0,0))
         d = ImageDraw.Draw(im); d.ellipse((2, 2, size - 3, size - 3), fill=PEACH, outline=BROWN, width=5)
@@ -139,7 +134,7 @@ def icons():
 # 5. badges in the same colours (static ones; the version badge comes from shields.io)
 def badges():
     for tag, left, right, color in [("windows", "Windows", "10 · 11", (255,199,190)), ("free", "가격", "무료", (201,232,192)),
-                                    ("friends", "친구", "12마리", (255,227,168)), ("ai", "AI", "Claude · ChatGPT · Gemini", (217,204,242))]:
+                                    ("friends", "친구", "9마리", (255,227,168)), ("ai", "AI", "Claude · ChatGPT · Gemini", (217,204,242))]:
         L = pixel_text(left, 11, (255,246,229), 2); R = pixel_text(right, 11, BROWN, 2)
         h = 44; lw = L.width + 30; rw = R.width + 36
         im = Image.new("RGBA", (lw + rw + 4, h + 4), (0,0,0,0)); d = ImageDraw.Draw(im)
@@ -149,9 +144,9 @@ def badges():
         im.alpha_composite(L, (14, (h - L.height)//2)); im.alpha_composite(R, (lw + 14, (h - R.height)//2))
         im.save(f"{OUT}/badge-{tag}.png")
 
-# 4. the 12 friends in two rows with their names
+# 4. the 9 friends in two rows with their names
 def skins():
-    rows = [["곰돌이","고양이","토끼","펭귄","오리","닭"], ["개구리","돼지","데빌","도넛","버거","식빵"]]
+    rows = [["곰돌이","고양이","토끼","펭귄","오리"], ["닭","개구리","돼지","데빌"]]
     W, H, cw = 920, 440, 150
     im = Image.new("RGBA", (W, H), CREAM + (255,)); d = ImageDraw.Draw(im)
     f = ImageFont.truetype(FB, 22)
@@ -159,7 +154,7 @@ def skins():
         base = 165 + r * 210
         for c, n in enumerate(row):
             p = ring(up(trim(frames(n)[0]), zoom(n) * 2), 4, n)
-            cx = 10 + c * cw + cw // 2
+            cx = (W - len(row) * cw) // 2 + c * cw + cw // 2
             im.alpha_composite(p, (cx - p.width // 2, base - p.height))
             tw = d.textlength(n, font=f); d.text((cx - tw / 2, base + 12), n, font=f, fill=BROWN)
     im.save(f"{OUT}/skins.png")

@@ -3,7 +3,7 @@
 <p align="center">
   <img src="docs/readme/badge-windows.png" alt="Windows 10 · 11" height="26">
   <img src="docs/readme/badge-free.png" alt="무료" height="26">
-  <img src="docs/readme/badge-friends.png" alt="친구 12마리" height="26">
+  <img src="docs/readme/badge-friends.png" alt="친구 9마리" height="26">
   <img src="docs/readme/badge-ai.png" alt="AI: Claude · ChatGPT · Gemini" height="26">
 </p>
 
@@ -52,7 +52,7 @@
 
 ## <img src="docs/readme/icon-friends.png" width="34" align="absmiddle"> 살아 있는 친구들
 
-<p align="center"><img src="docs/skins.png" alt="뭉치 스킨 12종" width="760"></p>
+<p align="center"><img src="docs/skins.png" alt="뭉치 스킨 9종" width="760"></p>
 
 - **친구 부르기**: 다른 스킨 친구를 3마리까지 불러서 같이 지낼 수 있어요
 - **알아서 놀아요**: 술래잡기, 수다, 춤, 낮잠, 티격태격... 가끔 삐져서 집에 갔다가 사과하러 오기도 해요
@@ -76,7 +76,7 @@
 
 <p align="center"><img src="docs/wardrobe-house.png" alt="옷장과 뭉치 집" width="700"></p>
 
-- **옷장**: 뭉치마다 자기 몸에 맞게 그린 자기만의 옷이 있어요. 옷장을 부르면 들어가서 갈아입고 나오고, 옷을 입은 채로 걷고 먹고 하품해요. 지금은 곰돌이의 멜빵바지가 있고, 다른 친구들 옷도 하나씩 생길 거예요. 도넛·식빵·버거는 옷 대신 맛이 바뀌어요 (맛 6가지씩, "초코 맛으로 바꿔"). "곰돌이한테 멜빵바지 입혀"처럼 말하거나, 우클릭 → 옷장에서 친구별로 고를 수도 있어요
+- **옷장**: 뭉치마다 자기 몸에 맞게 그린 자기만의 옷이 있어요. 옷장을 부르면 들어가서 갈아입고 나오고, 옷을 입은 채로 걷고 먹고 하품해요. 지금은 곰돌이의 멜빵바지가 있고, 다른 친구들 옷도 하나씩 생길 거예요. "곰돌이한테 멜빵바지 입혀"처럼 말하거나, 우클릭 → 옷장에서 친구별로 고를 수도 있어요
 - **뭉치 집**: "뭉치 집"이라고 하면 다 같이 들어가서 자요. 밤에 오래 자리를 비우면 알아서 들어가 자고, 돌아오면 깨서 나와요
 
 ## <img src="docs/readme/icon-helper.png" width="34" align="absmiddle"> 생활 도우미
@@ -97,6 +97,6 @@
 
 ## 그림 출처
 
-- 곰돌이·개구리, 도넛·식빵·버거(모든 맛), 토끼·고양이·돼지·닭·오리·펭귄·데빌, 옷, 옷장, 뭉치 집: CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요
+- 곰돌이·개구리, 토끼·고양이·돼지·닭·오리·펭귄·데빌, 옷, 옷장, 뭉치 집: CazBee 작가님 그림체에 맞춰 뭉치용으로 새로 그렸어요
 
 <p align="center"><img src="docs/readme/icon-secret.png" width="28"> &nbsp; <sub>뭉치랑 즐거운 하루 보내요!</sub></p>
