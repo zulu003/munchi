@@ -4,7 +4,7 @@ SK = __import__("os").path.expanduser(r"~/.claude/pixel-pet/skins")
 OUT = "out"
 CREAM, BROWN, PINK, SAND, PEACH = (255,246,229), (74,42,23), (255,199,190), (227,200,147), (247,201,160)
 FB = r"C:/Windows/Fonts/malgunbd.ttf"
-ORDER = ["곰돌이","고양이","토끼","개구리","돼지","펭귄","닭","오리"]
+ORDER = ["곰돌이","고양이","토끼","강아지","돼지","펭귄","닭","오리"]
 
 def frames(name, file=None):
     im = Image.open(os.path.join(SK, (file or name) + ".png")).convert("RGBA")
@@ -79,7 +79,7 @@ def banner():
 # 2. a parade: friends walking left to right on a loop (the penguin slides)
 def parade():
     W, H, k = 760, 104, 1
-    cast = [("곰돌이", None), ("고양이", None), ("펭귄", "펭귄_slide"), ("토끼", None), ("오리", None), ("돼지", None), ("닭", None), ("개구리", None)]
+    cast = [("곰돌이", None), ("고양이", None), ("펭귄", "펭귄_slide"), ("토끼", None), ("오리", None), ("돼지", None), ("닭", None), ("강아지", None)]
     sprites = []
     for n, special in cast:
         z = zoom(n)
@@ -119,7 +119,7 @@ def button():
 
 # 4. small round icons for headings: a face of each friend
 def icons():
-    for n, tag in [("고양이","friends"),("토끼","talk"),("곰돌이_love","wardrobe"),("펭귄","helper"),("닭","play"),("오리","install"),("개구리","secret")]:
+    for n, tag in [("고양이","friends"),("토끼","talk"),("곰돌이_love","wardrobe"),("펭귄","helper"),("닭","play"),("오리","install"),("강아지","secret")]:
         base = n.split("_")[0]
         f = trim(frames(base, n)[0])
         p = ring(up(f, 3), 2)
@@ -146,7 +146,7 @@ def badges():
 
 # 4. the 8 friends in two rows with their names
 def skins():
-    rows = [["곰돌이","고양이","토끼","펭귄"], ["오리","닭","개구리","돼지"]]
+    rows = [["곰돌이","고양이","토끼","펭귄"], ["오리","닭","강아지","돼지"]]
     W, H, cw = 920, 440, 150
     im = Image.new("RGBA", (W, H), CREAM + (255,)); d = ImageDraw.Draw(im)
     f = ImageFont.truetype(FB, 22)

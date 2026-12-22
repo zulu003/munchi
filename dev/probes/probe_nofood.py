@@ -11,7 +11,7 @@ WAS = sys.argv[2] if len(sys.argv) > 2 else "데빌"  # the friend they had pick
 json.dump({"skin": WAS + ".png", "surprises": False, "guide_seen": True, "guide_done": True, "flavours": {"도넛": "초코"},
            "affinity": {"도넛": 99, "데빌": 99, "토끼": 99}, "pairs": {"도넛|토끼": [30, 0], "데빌|토끼": [0, 30], "고양이|토끼": [30, 0]}},
           open("probe-nofood.json", "w", encoding="utf-8"))
-GONE = {"도넛", "버거", "식빵", "데빌", WAS}
+GONE = {"도넛", "버거", "식빵", "데빌", "개구리", WAS}
 p = g["Pet"](); p.pranks_on.set(False); p.next_tag = 1e18
 errs, ok, said = [], [], []
 p.root.report_callback_exception = lambda *a: errs.append("".join(traceback.format_exception(*a)))

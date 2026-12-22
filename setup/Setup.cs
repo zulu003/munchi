@@ -156,7 +156,7 @@ namespace Munchi
             {"bear","곰돌이.png|0"},{"bear_happy","곰돌이_happy.png|0"},{"bear_love","곰돌이_love.png|0"},
             {"bear_walk","곰돌이.png|1"},{"bear_walk2","곰돌이.png|2"},{"mascot","펭귄.png|0"},{"mascot_happy","펭귄_happy.png|0"},{"mascot_love","펭귄_love.png|0"},
             {"mascot_walk","펭귄.png|1"},{"mascot_walk2","펭귄.png|2"},{"cat_sleep","고양이_curl.png|0"},
-            {"cat","고양이.png|0"},{"rabbit","토끼.png|0"},{"frog","개구리.png|0"},{"pig","돼지.png|0"},{"penguin","펭귄.png|0"},
+            {"cat","고양이.png|0"},{"rabbit","토끼.png|0"},{"dog","강아지.png|0"},{"pig","돼지.png|0"},{"penguin","펭귄.png|0"},
             {"chick","닭.png|0"},{"duck","오리.png|0"} };
         public static BitmapSource Bitmap(string key)
         {
@@ -251,7 +251,7 @@ namespace Munchi
         StackPanel titleRight;
 
         static readonly string[,] Pets = {
-            {"펭귄","penguin"},{"곰돌이","bear"},{"고양이","cat"},{"토끼","rabbit"},{"개구리","frog"},{"돼지","pig"},
+            {"펭귄","penguin"},{"곰돌이","bear"},{"고양이","cat"},{"토끼","rabbit"},{"강아지","dog"},{"돼지","pig"},
             {"닭","chick"},{"오리","duck"} };
         static readonly string[,] Ais = {
             {"claude","Claude","C","#F7C9A0","앱 또는 웹으로"},{"chatgpt","ChatGPT","G","#C9E8C0","웹으로 열기"},
@@ -827,7 +827,7 @@ namespace Munchi
             var friends = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Height = 108 };
             // the chosen friend big in the middle, four others around it (never the same one twice)
             var others = new List<string>();
-            foreach (var o in new[] { "rabbit", "cat", "bear", "donut", "duck", "penguin" }) if (o != mine && others.Count < 4) others.Add(o);
+            foreach (var o in new[] { "rabbit", "cat", "bear", "dog", "duck", "penguin" }) if (o != mine && others.Count < 4) others.Add(o);
             var row = new List<string> { others[0], others[1], mine == "bear" ? "bear_happy" : mine, others[2], others[3] };
             foreach (var k in row)
             {

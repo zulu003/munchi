@@ -55,11 +55,11 @@ def go():
                     ("점프슈트 입어", "점프슈트"), ("볼빨간곰 옷 입어", "볼빨간곰"), ("반반곰 옷 입어", "반반곰")]:
         got = g["parse_command"](t)
         check(f"'{t}'", got == ("closet", want), got)
-    p.call_friend("개구리.png")
+    p.call_friend("돼지.png")
     p.root.after(6000, step1)
 def step1():
-    cat = by("개구리")
-    check("the frog has none yet (the cat has its own now)", cat.closet_choices() == [])
+    cat = by("돼지")
+    check("the pig has none yet", cat.closet_choices() == [])
     p.fill_closet_menu(); m = p.closet_menu
     labels = []
     for i in range(m.index("end") + 1):
@@ -67,7 +67,7 @@ def step1():
             sub = m.nametowidget(m.entrycget(i, "menu"))
             labels.append((m.entrycget(i, "label"), [sub.entrycget(j, "label") for j in range(sub.index("end") + 1) if sub.type(j) != "separator"]))
     print("   menu:", labels)
-    check("frog's menu: none yet", any("개구리" in a and any("아직 내 옷이 없어요" in x for x in b) for a, b in labels))
+    check("pig's menu: none yet", any("돼지" in a and any("아직 내 옷이 없어요" in x for x in b) for a, b in labels))
     check("no 'everyone the same' (nothing in common)", not any("똑같이" in a for a, _ in labels))
     cat.say = lambda text, *a, **k: said.append(text)
     p.summon_closet("멜빵바지", only=[cat])

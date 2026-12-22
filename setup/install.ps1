@@ -118,7 +118,7 @@ if ($FromSetup) { Write-Output "PYTHONW $pythonw" }
 Step 2 '친구들 데려오기'
 New-Item -ItemType Directory -Force $petDir | Out-Null
 Copy-Item (Join-Path $src 'desktop\*') $petDir -Recurse -Force
-Get-ChildItem (Join-Path $petDir 'skins') -File | Where-Object { $_.Name -match '^(도넛|버거|식빵|데빌)([@_].*)?\.(png|json)$' } |
+Get-ChildItem (Join-Path $petDir 'skins') -File | Where-Object { $_.Name -match '^(도넛|버거|식빵|데빌|개구리)([@_].*)?\.(png|json)$' } |
     Remove-Item -Force  # 이제 없는 친구들의 그림: 예전 뭉치 위에 다시 설치해도 목록에 남지 않게
 Copy-Item (Join-Path $here 'uninstall.ps1') $petDir -Force  # 앱 목록의 "제거"가 이걸 실행해요
 Say "바탕화면 뭉치: $petDir"
