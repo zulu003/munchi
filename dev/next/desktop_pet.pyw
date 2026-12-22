@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.2.0"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.2.1"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -3125,9 +3125,10 @@ def skin_files():
     # a mood picture (name_happy.png) belongs to its skin, not a skin of its own
     # a time-of-day look (name@아침.png) is worn by its skin, not picked on its own
     # and so is any other picture of a skin's own (name_curl.png asleep, name_poke.png, ...): moves, not skins
+    # (nor its fitted clothes: 개구리_옷_겨울.png belongs to 개구리, though there is no 개구리_옷.png)
     own = {f[:-4] for f in names}
     return sorted(f for f in names if "@" not in f and not any(f[:-4].endswith("_" + m) for m in MOODS)
-                  and not ("_" in f and f[:-4].rsplit("_", 1)[0] in own))
+                  and not any(f[:i] in own for i, ch in enumerate(f[:-4]) if ch == "_"))
 
 
 # ---------- the pet ----------
@@ -3427,6 +3428,8 @@ class Pet:
             had_settings = True
         except (OSError, ValueError):
             saved, had_settings = None, False
+        if saved and "_" in saved and saved not in skin_files() and saved.split("_")[0] + ".png" in skin_files():
+            saved = saved.split("_")[0] + ".png"  # its clothes were picked as if a friend: back to that friend
         if saved and saved in skin_files():  # (a move picture picked by mistake once: back to the default)
             self.set_skin(saved, quiet=True)
         elif had_settings and not self.fresh and not saved and OLD_DEFAULT_SKIN in skin_files():
