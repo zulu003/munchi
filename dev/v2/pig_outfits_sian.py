@@ -270,7 +270,8 @@ def armour(g, kind, i):
         for x in range(10, 20):
             if orig[Y(wy)][x] in (PINK, LIGHT, SHADE, EYE, RING):
                 g[Y(wy)][x] = skin if orig[Y(wy)][x] != EYE else EYE
-    if up and kind != "happy":  # big round eyes with whites, the pupil looking ahead
+    plain = all(orig[y][x] == EYE for x in (11, 17) for y in (10, 11))
+    if up and kind != "happy" and plain:  # plain open eyes get whites, the pupil looking ahead
         for ex in (11, 17):
             for wy in (10, 11):
                 g[wy][ex - 1] = RING_EYE
