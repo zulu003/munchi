@@ -336,10 +336,43 @@ COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리�
         ("잠", "_sleep", "sleep")]
 
 
+def wing_parts(g):
+    """the folded wing on the side: its inside (drawn in body colour on the white hen, so on a coloured
+    outfit it looked empty) and the white sticker gaps tucked between the wing and the back"""
+    by = beak_row(g)
+    edge = [(x, y) for y in range(by + 1, by + 6) for x in range(5, 13) if g[y][x] == SHADE]
+    inner = []
+    for y in {y for _, y in edge}:
+        xs = sorted(x for x, yy in edge if yy == y)
+        if len(xs) >= 2 and xs[-1] - xs[0] > 1 and all(g[y][x] == BODY for x in range(xs[0] + 1, xs[-1])):
+            inner += [(x, y) for x in range(xs[0] + 1, xs[-1])]
+    gaps = [(x, y) for y in range(by, by + 6) for x in range(1, N - 1)
+            if g[y][x] == RING and solid(g[y][x - 1]) and solid(g[y][x + 1])
+            and solid(g[y - 1][x]) | solid(g[y + 1][x])]
+    return inner, gaps
+
+
+# the wing's inside and the colour that fills a gap behind it, per outfit
+WING = {"pigeon": ((130, 136, 152), (86, 92, 108)), "derp": ((168, 84, 46), (146, 70, 40)),
+        "rainbow": ((80, 182, 112), (186, 52, 40)), "spicy": ((46, 44, 54), (46, 44, 54)),
+        "trex": ((74, 140, 66), (74, 140, 66))}
+
+
 def frame(fn, name, kind, i):
     s = sheet(name)
     n = s.width // N
-    return fn(grid_of(cell(s, i % n)), kind, i)
+    g = grid_of(cell(s, i % n))
+    inner, gaps = wing_parts(g)
+    g = fn(g, kind, i)
+    if fn.__name__ in WING:
+        fill, gap = WING[fn.__name__]
+        for x, y in inner:
+            if solid(g[y][x]):
+                g[y][x] = fill
+        for x, y in gaps:
+            if g[y][x] == RING:
+                g[y][x] = gap
+    return g
 
 
 if __name__ == "__main__":
