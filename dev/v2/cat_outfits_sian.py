@@ -171,7 +171,10 @@ def maneki(g, kind, i):
     for x in range(min(xs), max(xs) + 1):  # red collar
         if g[neck][x] != OUTLINE:
             g[neck][x] = PAL["r"]
-    swing = (i % 2) if kind in ("walk", "held") else 0
+    swing = 0  # the bell stays put on the collar (2026-12-22 사용자: 들썩이기보다 붙어 있게)
+    for x in (min(xs), max(xs)):  # the collar wraps round: darker at its ends
+        if g[neck][x] == PAL["r"]:
+            g[neck][x] = PAL["R"]
     bell = [".OYO.", "OwyyO", "OyyyO", ".OkO."]  # a round gold bell with a shine and the slit at the bottom
     if kind == "loaf":
         put(g, 11 + swing, neck + 1, bell)
@@ -202,15 +205,11 @@ def witch(g, kind, i):
         return g
     y0, x0, x1 = head_top(g)
     hat = [r for r in BIG_HAT]
-    if kind == "walk":  # the floppy tip sways and the brim ends bounce a step behind
-        if i % 2:
-            hat[0], hat[1] = TIP_SWAY
-        if i % 4 in (1, 2):
-            hat[11] = BRIM_UP
-    if kind == "held":  # lifted: the hat bobs up off the head and the brim flaps
-        hat[11] = BRIM_UP if i % 2 else hat[11]
-    lift = (1 if i % 2 else 0) if kind == "held" else 0
-    put(g, 0, y0 - 10 - lift, hat)
+    put(g, 0, y0 - 10, hat)  # it sits on the head and goes with it (no bobbing of its own)
+    for x in range(N):  # the brim's shadow on the forehead just under it
+        y = y0 + 2
+        if g[y][x] in BLACK.values() and g[y][x] != BLACK[OUTLINE]:
+            g[y][x] = BLACK[DARK]
     if kind == "happy":  # sparkles off the hat
         for k, (sx, sy) in enumerate(((19, 1), (5, 3), (21, 6))):
             if (i + k) % 2 == 0:
@@ -259,7 +258,7 @@ def ninja(g, kind, i):
         return g
     # where the body sits in this frame (some walk frames are a dot higher)
     dy = next((y for y in range(12, 18) if g[y][2] == OUTLINE and g[y][3] == OUTLINE), 15) - 15
-    sway = (0, 1, 0, -1, 0)[i % 5] if kind == "walk" else (i % 2 if kind == "held" else 0)
+    sway = 0  # the cloak goes with the body, no swinging of its own
     edges = {15: (4, 20), 16: (4, 20), 17: (4, 20), 18: (4, 20), 19: (3, 21), 20: (3 + min(0, sway), 21 + max(0, sway))}
     for y, (l, r) in edges.items():
         yy = y + dy
@@ -300,8 +299,7 @@ def ninja(g, kind, i):
             if g[y][x] in (PAL["n"], PAL["N"]):
                 g[y][x] = (236, 238, 246) if y == top else (176, 180, 196)
     g[top][13], g[top][14], g[top + 1][15] = PAL["N"], PAL["N"], PAL["N"]
-    flutter = (i % 2) if kind in ("walk", "knead") else 0
-    put(g, 0, top - 1 + flutter, ["nnn", "..N"], over=False)
+    put(g, 0, top, ["nn"], over=False)  # the knot's short ends, close to the head
     if kind == "knead":  # paws come out from under the cloak's front to knead
         px = 9 if i % 2 == 0 else 13
         for x in (px, px + 1):
@@ -327,7 +325,7 @@ def cloud_on(g, x0, y0, cloth, red, red_dk, white, white_dk):
 
 
 OUTFITS = [("상자", "상자 속에 쏙", box), ("마네키네코", "얼룩무늬, 빨간 목줄, 금방울", maneki),
-           ("마녀", "검은 털, 노란 눈, 커다란 마녀 모자", witch), ("닌자", "구름 망토, 머리띠", ninja)]
+           ("마녀", "검은 털, 노란 눈, 큰 마녀 모자", witch), ("닌자", "구름 망토, 머리띠", ninja)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"),
         ("꾹꾹이", "_knead", "knead"), ("잠", "_curl", "curl")]
 
