@@ -263,48 +263,68 @@ def spicy(g, kind, i):
 
 
 # ---------------------------------------------------------------- 6. 티라노 잠옷
-HOOD = ["....LLLLLLL.......",
-        "...LGGGGGGGLLLL...",
-        "..LGGGGGGGGWKGGLL.",
-        "..LGGGGGGGGKKGGGGL",
-        "..LDDDDDDDDDDDDDDL",
-        "..LDTDDTDDTDDTDDTL"]
+# the onesie's dino head, on top of the chicken's head; its snout pokes forward (right) over the face
+HOOD = ["......LLLLLL.......",
+        "....LLGGGGGGLL.....",
+        "...LGGGGGGWKGGLLL..",
+        "..LGGGGGGGGKGGGGGL.",
+        "..LDDDDDDDDDDDDDDL."]
+
+
 def trex(g, kind, i):
     green, green_dk, belly, line = (112, 186, 92), (74, 140, 66), (236, 232, 170), (38, 78, 44)
     tooth, spike = (255, 255, 250), (246, 150, 60)
     by = beak_row(g)
     no_comb(g)
     top = min(y for y in range(N) for x in range(N) if g[y][x] == OUTLINE)
+    eyes = find(g, EYE)
+    ey = min(y for _, y in eyes) if eyes else by - 2
+    # the face shows through the dino's open mouth: from the teeth row to the wattle
+    f_top, f_bot = ey - 1, by + 1
     for y in range(N):
         for x in range(N):
             c = g[y][x]
+            face = f_top <= y <= f_bot and 5 <= x <= 16
             if c == OUTLINE:
                 g[y][x] = line
-            elif c == BODY:
-                g[y][x] = belly if (y >= by + 2 and 8 <= x <= 14) else green
-            elif c == SHADE:
+            elif c == BODY and not face:
+                g[y][x] = belly if (y >= by + 3 and 8 <= x <= 14) else green
+            elif c == SHADE and not face:
                 g[y][x] = green_dk
-    # the hood: a big dino head on top, its snout poking out forward, teeth over the face
-    y0 = top - 4
-    for y in range(max(0, y0), top + 2):
+            elif c == SHADE and face:
+                g[y][x] = BODY
+    for x in range(5, 17):  # upper teeth hang down, lower teeth point up
+        if g[f_top][x] in (BODY, SHADE) and x % 2 == 0:
+            g[f_top][x] = tooth
+        if g[f_top][x] == BODY:
+            g[f_top][x] = green_dk  # the hood's shadow between the teeth
+        if g[f_bot + 1][x] in (green, green_dk, belly):
+            g[f_bot + 1][x] = green_dk
+        if g[f_bot][x] == BODY and x % 2 == 1 and not (10 <= x <= 12):
+            g[f_bot][x] = tooth
+    for y in (f_top, f_bot):  # the mouth's corners: green cheeks of the hood
+        for x in (5, 16):
+            if g[y][x] not in EMPTY and g[y][x] != line:
+                g[y][x] = green
+    # the hood
+    for y in range(0, top + 1):
         for x in range(N):
-            g[y][x] = None if y < top + 1 else g[y][x]
-    put(g, 1, y0, HOOD, {"L": line, "G": green, "D": green_dk, "K": (20, 20, 20), "T": tooth, "W": (255, 255, 255)})
-    # spikes down the back (left side) and a stubby tail
-    for y in (top + 3, top + 6, top + 9):
-        xs = [x for x in range(N) if g[y][x] == line]
-        if xs and xs[0] > 0:
-            g[y][xs[0] - 1] = spike
-            g[y - 1][xs[0] - 1] = line if not solid(g[y - 1][xs[0] - 1]) else g[y - 1][xs[0] - 1]
-            g[y + 1][xs[0] - 1] = line if not solid(g[y + 1][xs[0] - 1]) else g[y + 1][xs[0] - 1]
-    ty = by + 4
-    put(g, 0, ty, ["ll", "gl"], {"l": line, "g": green}, over=False)
-    # two tiny arms on the belly
-    ax = 13
-    for dy in (0,):
-        if g[by + 2][ax] in (belly, green):
-            g[by + 2][ax] = green_dk
-            g[by + 2][ax + 1] = green_dk
+            g[y][x] = None
+    put(g, 0, top - 4, HOOD, {"L": line, "G": green, "D": green_dk, "K": (20, 20, 20), "W": (255, 255, 255)})
+    # orange spikes down the back (left side)
+    for y in (top - 2, top + 1, top + 4, top + 7):
+        xs = [x for x in range(N) if 0 <= y < N and g[y][x] == line]
+        if xs and xs[0] >= 2:
+            x = xs[0]
+            g[y][x - 1] = spike
+            g[y][x - 2] = line
+            if not solid(g[y - 1][x - 1]):
+                g[y - 1][x - 1] = line
+            if y + 1 < N and not solid(g[y + 1][x - 1]):
+                g[y + 1][x - 1] = line
+    # a thick tail out the back
+    ty = by + 3
+    put(g, 0, ty, ["L..", "GLL", "LGG"], {"L": line, "G": green}, over=False)
     return g
 
 
