@@ -1,0 +1,196 @@
+"""돼지 옷 시안 (2026-12-22, 사용자가 고른 세 벌): 돼지 저금통, 멧돼지, 황금 돼지.
+옷은 몸에 붙어 같이 움직여요(고양이 때 사용자가 정함). 돼지 칸은 23칸, 몸 하나가 통째로 둥근 모양이에요.
+    python pig_outfits_sian.py [out folder]"""
+import os, sys
+from PIL import Image, ImageDraw, ImageFont
+HERE = os.path.dirname(os.path.abspath(__file__))
+SK = os.path.normpath(os.path.join(HERE, "..", "next", "skins"))
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "옷-시안")
+N = 23
+RING = (255, 255, 255)
+OUTLINE, LIGHT, PINK, EAR_IN, SHADE, EYE, SNOUT = (90, 43, 68), (255, 208, 222), (244, 166, 192), (231, 132, 159), (210, 115, 150), (0, 0, 0), (251, 195, 212)
+EMPTY = (None, RING)
+
+
+def sheet(name):
+    return Image.open(os.path.join(SK, f"돼지{name}.png")).convert("RGBA")
+
+
+def cell(s, i):
+    return s.crop((i * N, 0, i * N + N, N))
+
+
+def grid_of(img):
+    return [[img.getpixel((x, y))[:3] if img.getpixel((x, y))[3] else None for x in range(N)] for y in range(N)]
+
+
+def solid(c):
+    return c not in EMPTY
+
+
+def put(g, x0, y0, rows, pal, over=True):
+    for j, row in enumerate(rows):
+        for i, c in enumerate(row):
+            x, y = x0 + i, y0 + j
+            if c != "." and 0 <= y < len(g) and 0 <= x < N and (over or not solid(g[y][x])):
+                g[y][x] = pal[c]
+
+
+def find(g, colour):
+    return [(x, y) for y in range(len(g)) for x in range(N) if g[y][x] == colour]
+
+
+def recolour(g, pal):
+    for y in range(len(g)):
+        for x in range(N):
+            if g[y][x] in pal:
+                g[y][x] = pal[g[y][x]]
+
+
+def top_row(g):
+    """the back's top outline row (between the ears)"""
+    for y in range(len(g)):
+        if sum(1 for x in range(N) if g[y][x] == OUTLINE) >= 4 and any(g[y + 1][x] == PINK for x in range(N)):
+            return y
+    return 7
+
+
+def snout_box(g):
+    s = find(g, SNOUT)
+    if not s:
+        return None
+    return min(x for x, _ in s), min(y for _, y in s), max(x for x, _ in s), max(y for _, y in s)
+
+
+def render(g, pad=6):
+    img = Image.new("RGBA", (N + 2 * pad, len(g) + 2 * pad), (0, 0, 0, 0))
+    for y in range(len(g)):
+        for x in range(N):
+            if g[y][x] and g[y][x] != RING:
+                img.putpixel((x + pad, y + pad), g[y][x] + (255,))
+    out = img.copy()
+    for y in range(img.height):
+        for x in range(img.width):
+            if img.getpixel((x, y))[3] == 0 and any(0 <= x + a < img.width and 0 <= y + b < img.height
+                                                     and img.getpixel((x + a, y + b))[3] for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                out.putpixel((x, y), (255, 255, 255, 255))
+    return out
+
+
+# ---------------------------------------------------------------- 1. 돼지 저금통
+def bank(g, kind, i):
+    body, body_d, body_l, shine = (248, 140, 172), (214, 96, 136), (255, 196, 214), (255, 250, 252)
+    snout = box = snout_box(g)
+    recolour(g, {PINK: body, SHADE: body_d, LIGHT: body_l, EAR_IN: (236, 100, 140), SNOUT: (255, 186, 206)})
+    top = top_row(g)
+    if kind != "sleep":
+        # the coin slot on its back
+        for x in range(8, 12):
+            if g[top + 1][x] in (body, body_d, body_l):
+                g[top + 1][x] = (70, 30, 50)
+        # glaze shine on the round back
+        for x, y in ((5, top + 3), (5, top + 4), (6, top + 3), (5, top + 6)):
+            if g[y][x] in (body, body_d, body_l):
+                g[y][x] = shine
+        # a little painted flower on the side
+        fy = top + 9
+        put(g, 6, fy, [".w.", "wyw", ".w."], {"w": (255, 252, 240), "y": (255, 204, 60)})
+        if kind == "happy":  # a coin drops into the slot
+            cy = top - 3 + (i % 3)
+            put(g, 8, cy, ["oOOo"], {"o": (200, 150, 30), "O": (255, 214, 70)}, over=False)
+    else:
+        for x, y in ((5, 9), (6, 9), (5, 10)):
+            if g[y][x] in (body, body_d, body_l):
+                g[y][x] = shine
+        for x in range(8, 12):
+            if g[8][x] in (body, body_d, body_l):
+                g[8][x] = (70, 30, 50)
+    return g
+
+
+# ---------------------------------------------------------------- 2. 멧돼지
+def boar(g, kind, i):
+    fur, fur_d, fur_l, line = (150, 98, 62), (112, 70, 44), (178, 126, 84), (60, 36, 24)
+    snout_c = (196, 140, 116)
+    box = snout_box(g)
+    recolour(g, {PINK: fur, SHADE: fur_d, LIGHT: fur_l, EAR_IN: (120, 76, 50), SNOUT: snout_c, OUTLINE: line})
+    top = top_row(g) if kind != "sleep" else 7
+    # a bristly dark mane down the back: spikes along the top outline
+    for x in range(4, 14):
+        if g[top][x] == line and x % 2 == 0 and top - 1 >= 0 and not solid(g[top - 1][x]):
+            g[top - 1][x] = line
+        if g[top + 1][x] in (fur, fur_l):
+            g[top + 1][x] = fur_d
+    # tusks: two little white ones curling up beside the snout
+    if box and kind != "sleep":
+        x0, y0, x1, y1 = box
+        for x in (x0 - 1, x1):
+            if 0 <= x < N and g[y1 + 1][x] in (fur, fur_d, fur_l, line):
+                g[y1 + 1][x] = (250, 246, 230)
+                if g[y1][x] in (fur, fur_d, fur_l):
+                    g[y1][x] = (250, 246, 230)
+    return g
+
+
+# ---------------------------------------------------------------- 3. 황금 돼지
+def gold(g, kind, i):
+    au, au_d, au_l, line, shine = (250, 200, 60), (214, 150, 30), (255, 230, 130), (130, 80, 20), (255, 252, 220)
+    recolour(g, {PINK: au, SHADE: au_d, LIGHT: au_l, EAR_IN: (230, 160, 40), SNOUT: (255, 222, 120), OUTLINE: line})
+    top = top_row(g) if kind != "sleep" else 7
+    for x, y in ((5, top + 3), (6, top + 2), (5, top + 4)):
+        if g[y][x] in (au, au_d, au_l):
+            g[y][x] = shine
+    if kind != "sleep":
+        # a red lucky pouch on a gold cord round the neck, hanging at the chest
+        py = top + 9
+        put(g, 13, py, [".kk.", "rRRr", "RrrR", ".RR."], {"k": (255, 214, 70), "r": (200, 30, 40), "R": (232, 56, 60)})
+    if kind in ("happy", "walk"):  # it glitters
+        for k, (x, y) in enumerate(((1, 3), (21, 4), (0, 12))):
+            if (i + k) % 3 == 0 and not solid(g[y][x]):
+                g[y][x] = (255, 236, 120)
+    return g
+
+
+OUTFITS = [("돼지 저금통", "반들반들 도자기, 등에 동전 구멍, 꽃 그림", bank), ("멧돼지", "갈색 털, 등 갈기, 작은 엄니", boar),
+           ("황금 돼지", "온몸 금빛, 빨간 복주머니", gold)]
+COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("놀람", "_oops", "mood"),
+        ("잠", "_sleep", "sleep")]
+
+
+def frame(fn, name, kind, i):
+    s = sheet(name)
+    n = s.width // N
+    return fn(grid_of(cell(s, i % n)), kind, i)
+
+
+if __name__ == "__main__":
+    def font(size, bold=False):
+        for f in (("C:/Windows/Fonts/malgunbd.ttf" if bold else "C:/Windows/Fonts/malgun.ttf"),
+                  "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"):
+            if os.path.exists(f):
+                return ImageFont.truetype(f, size)
+        return ImageFont.load_default()
+    F, FM, FS = font(26, True), font(20, True), font(15)
+    Z, CW, LW, RH = 6, 200, 260, (N + 12) * 6 + 16
+    W, H = LW + CW * len(COLS), 100 + RH * len(OUTFITS)
+    os.makedirs(OUT, exist_ok=True)
+    frames = []
+    for t in range(10):
+        i = t % 5
+        im = Image.new("RGB", (W, H), (255, 248, 236)); d = ImageDraw.Draw(im)
+        d.text((18, 12), "돼지 옷 시안: 돼지 저금통, 멧돼지, 황금 돼지", font=F, fill=(40, 60, 80))
+        for k, (a, _, _) in enumerate(COLS):
+            d.text((LW + CW * k + 14, 60), a, font=FM, fill=(40, 60, 80))
+        for r, (title, note, fn) in enumerate(OUTFITS):
+            y = 96 + RH * r
+            d.line((0, y, W, y), fill=(230, 220, 205), width=2)
+            d.text((16, y + 30), title, font=FM, fill=(40, 60, 80))
+            d.text((16, y + 60), note, font=FS, fill=(100, 120, 140))
+            for k, (_, name, kind) in enumerate(COLS):
+                p = render(frame(fn, name, kind, i))
+                big = p.resize((p.width * Z, p.height * Z), Image.NEAREST)
+                im.paste(big, (LW + CW * k + (CW - big.width) // 2, y + 6), big)
+        frames.append(im)
+    frames[0].save(os.path.join(OUT, "돼지-옷-시안.gif"), save_all=True, append_images=frames[1:], duration=200, loop=0)
+    frames[0].save(os.path.join(OUT, "돼지-옷-시안.png"))
+    print("saved")
