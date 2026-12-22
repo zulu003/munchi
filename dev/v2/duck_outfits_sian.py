@@ -5,7 +5,7 @@
 import os, sys
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
-SK = os.path.normpath(os.path.join(HERE, "..", "next", "skins"))
+SK = os.path.normpath(os.path.join(HERE, "..", "..", "desktop", "skins"))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "옷-시안")
 N = 19
 RING = (255, 255, 255)

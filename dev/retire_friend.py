@@ -13,6 +13,8 @@ import shutil
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "setup"))
+import packs
 SKINS = os.path.join(REPO, "dev", "next", "skins")
 MOD = os.path.join(REPO, "dev", "next", "mod", "hooks", "skins.ts")
 INSTALL = os.path.join(REPO, "setup", "install.ps1")
@@ -46,7 +48,16 @@ def main():
         sys.exit(__doc__)
     name, back = args[0], "--back" in sys.argv
     kept = os.path.join(REPO, "dev", "archive", name, "skins")
+    if os.path.isdir(SKINS):  # the pictures are packed there, one file per friend (setup/packs.py)
+        packs.unpack(SKINS, SKINS)
     n = move(name, kept, SKINS) if back else move(name, SKINS, kept)
+    for f in os.listdir(SKINS):
+        if f.endswith(".zip"):
+            os.remove(os.path.join(SKINS, f))
+    packs.pack(SKINS, SKINS)
+    for f in os.listdir(SKINS):
+        if packs.is_picture(f):
+            os.remove(os.path.join(SKINS, f))
     text = read(INSTALL)
     gone = LIST.search(text).group(1).split("|")
     gone = [g for g in gone if g != name] + ([] if back else [name])

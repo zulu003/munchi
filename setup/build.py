@@ -22,9 +22,17 @@ def payload(path):
             for root, _, names in os.walk(os.path.join(REPO, top)):
                 if "__pycache__" in root:
                     continue
+                if os.path.basename(root) == "skins" and any(n.endswith(".zip") for n in names):
+                    continue  # the friends' packs: below, unpacked (the installer shows some of the pictures)
                 for name in sorted(names):
                     full = os.path.join(root, name)
                     z.write(full, os.path.relpath(full, REPO).replace(os.sep, "/"))
+        skins = os.path.join(REPO, "desktop", "skins")
+        for name in sorted(os.listdir(skins)):
+            if name.endswith(".zip"):
+                with zipfile.ZipFile(os.path.join(skins, name)) as pack:
+                    for member in pack.namelist():
+                        z.writestr("desktop/skins/" + member, pack.read(member))
         for name in ("install.ps1", "uninstall.ps1"):
             z.write(os.path.join(HERE, name), name)
 

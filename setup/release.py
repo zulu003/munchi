@@ -12,7 +12,7 @@ Changes are saved first and published together, when the person asks for an upda
 
 --save keeps a copy of the pet as it runs here in dev/next/ (pets never download that folder),
 so the work is in the repository even before it goes out: on another computer, copy dev/next/
-back into ~/.claude before going on.
+back into ~/.claude before going on (the pictures: python setup/packs.py dev/next/skins ~/.claude/pixel-pet/skins).
 
 It copies the pet as it runs on this computer (~/.claude/pixel-pet and ~/.claude/mods/pixel-pet)
 into this folder, writes the new version into the pet, lists every file with its checksum in
@@ -25,6 +25,9 @@ import re
 import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import packs
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
@@ -52,6 +55,15 @@ NEXT = os.path.join(REPO, "dev", "next")
 NEXT_NOTES = os.path.join(NEXT, "notes.md")
 
 
+def check_live_pet():
+    """The pictures go out packed (packs.py), so the pet that goes out must know how to unpack them."""
+    with open(os.path.join(LIVE_PET, PET_FILE), encoding="utf-8-sig") as f:
+        text = f.read()
+    if "def unpack_skins(" not in text or "\n        unpack_skins()\n" not in text:
+        sys.exit("실제 펫(~/.claude/pixel-pet/desktop_pet.pyw)에 그림 묶음을 푸는 코드(unpack_skins)가 없어요. "
+                 "저장소의 dev/next/desktop_pet.pyw에 있는 unpack_skins, UNPACKED_FILE, 맨 아래의 호출을 실제 펫에 먼저 옮겨 주세요.")
+
+
 def saved_notes():
     if not os.path.exists(NEXT_NOTES):
         return []
@@ -61,11 +73,12 @@ def saved_notes():
 
 def save(note):
     """Keep this change for the next update: a note, and a copy of the running pet in dev/next/."""
+    check_live_pet()
     os.makedirs(NEXT, exist_ok=True)
     shutil.copyfile(os.path.join(LIVE_PET, PET_FILE), os.path.join(NEXT, PET_FILE))
     if os.path.isdir(os.path.join(NEXT, "skins")):
         shutil.rmtree(os.path.join(NEXT, "skins"))
-    shutil.copytree(os.path.join(LIVE_PET, "skins"), os.path.join(NEXT, "skins"))
+    packs.pack(os.path.join(LIVE_PET, "skins"), os.path.join(NEXT, "skins"))
     mod = os.path.join(REPO, "mod", "pixel-pet")
     for root, _, files in os.walk(mod):
         for name in files:
@@ -96,6 +109,7 @@ def main():
         for n in notes:
             print(" -", n)
         return
+    check_live_pet()
     extra = [a for i, a in enumerate(args) if not a.startswith("--") and (i == 0 or args[i - 1] != "--version")]
     lines = saved_notes() + extra
     if not lines:
@@ -120,8 +134,9 @@ def main():
     desk = os.path.join(REPO, "desktop")
     shutil.copyfile(os.path.join(LIVE_PET, PET_FILE), os.path.join(desk, PET_FILE))
     shutil.copyfile(os.path.join(LIVE_PET, "bear.ico"), os.path.join(desk, "bear.ico"))
+    had = packs.names_in(os.path.join(desk, "skins"))
     shutil.rmtree(os.path.join(desk, "skins"))
-    shutil.copytree(os.path.join(LIVE_PET, "skins"), os.path.join(desk, "skins"))
+    packs.pack(os.path.join(LIVE_PET, "skins"), os.path.join(desk, "skins"))  # one file per friend
     mod = os.path.join(REPO, "mod", "pixel-pet")
     for root, _, files in os.walk(mod):  # the mod files the repository already carries
         for name in files:
@@ -143,7 +158,11 @@ def main():
                 path = os.path.join(root, name)
                 files[os.path.relpath(path, REPO).replace(os.sep, "/")] = sha(path)
     # files taken out: the pets delete them (the list grows, so a pet that skipped versions catches up)
-    remove = sorted((set(before.get("remove", [])) | set(before.get("files", {}))) - set(files))
+    # a picture that is now inside a pack is not taken out: the pet has it as a loose file
+    def loose(names):
+        return {f"desktop/skins/{n}" for n in names}
+    remove = sorted((set(before.get("remove", [])) | set(before.get("files", {})) | loose(had))
+                    - set(files) - loose(packs.names_in(os.path.join(desk, "skins"))))
     with open(os.path.join(REPO, "version.json"), "w", encoding="utf-8") as f:
         json.dump({"version": version, "notes": title, "changes": lines, "files": files, "remove": remove}, f,
                   ensure_ascii=False, indent=1)
@@ -157,7 +176,6 @@ def main():
     print(f"v{old} -> v{version} 올렸어요:\n{notes}")
 
     # 5. the installer (Munchi-Setup.exe) on the release page: the README's download button points at the latest one
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import build
     exe = build.main()
     gh = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"

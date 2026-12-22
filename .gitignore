@@ -4,3 +4,5 @@ setup/dist/
 probe-*.json
 dev/v2/*-시안/
 dev/v2/out/
+desktop/skins/*.png
+desktop/skins/*.json
