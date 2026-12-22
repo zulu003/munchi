@@ -22,9 +22,14 @@ def frames_of(path, keep_all):
                 x += run
         out.append("".join(f'<path fill="{c}" d="{"".join(d)}"/>' for c, d in paths.items()))
     return size, out
+def by_time(n):
+    try: return [look for _, look in json.load(open(os.path.join(src, n + ".json"), encoding="utf-8")).get("by_time", [])]
+    except (OSError, ValueError, AttributeError): return []
 skins = {}
 for n in sorted(f[:-4] for f in os.listdir(src) if f.endswith(".png") and "_" not in f):
     if n in skip: continue
+    # the panel shows the friend itself, never its clothes (the pet writes look = the plain one): only looks by the hour
+    if "@" in n and n not in [b[:-4] if b.endswith(".png") else b for b in by_time(n.split("@")[0])]: continue
     size, base = frames_of(os.path.join(src, n + ".png"), True)
     looks = {"base": base}
     for m in LOOKS:

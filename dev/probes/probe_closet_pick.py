@@ -67,7 +67,7 @@ def go():
     p.root.after(6000, step1)
 def step1():
     cat = by("돼지")
-    check("the pig has none yet", cat.closet_choices() == [])
+    check("everyone has clothes of their own", cat.closet_choices() and {v[1] for k, v in g["OUTFIT_RULES"].items() if v[0] == "own"} == {f[:-4] for f in g["skin_files"]()}, g["skin_files"]())
     p.fill_closet_menu(); m = p.closet_menu
     labels = []
     for i in range(m.index("end") + 1):
@@ -75,11 +75,11 @@ def step1():
             sub = m.nametowidget(m.entrycget(i, "menu"))
             labels.append((m.entrycget(i, "label"), [sub.entrycget(j, "label") for j in range(sub.index("end") + 1) if sub.type(j) != "separator"]))
     print("   menu:", labels)
-    check("pig's menu: none yet", any("돼지" in a and any("아직 내 옷이 없어요" in x for x in b) for a, b in labels))
+    check("pig's menu: its own six, not the bear's", any("돼지" in a and any("저금통" in x for x in b) and not any("멜빵바지" in x for x in b) for a, b in labels))
     check("no 'everyone the same' (nothing in common)", not any("똑같이" in a for a, _ in labels))
     cat.say = lambda text, *a, **k: said.append(text)
     p.summon_closet("멜빵바지", only=[cat])
-    check("the cat can't wear the bear's", cat.dress is None and p.closet is None)
+    check("the pig can't wear the bear's", cat.dress is None and p.closet is None)
     p.run_command("곰돌이한테 멜빵바지 입혀")
     check("bear goes in", p.dress and p.dress["outfit"] == "멜빵바지" and not cat.dress)
     p.root.after(20000, step2)
