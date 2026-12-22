@@ -324,8 +324,44 @@ def cloud_on(g, x0, y0, cloth, red, red_dk, white, white_dk):
             g[y][x] = (red_dk if dark else red) if c == "r" else (white_dk if dark else white)
 
 
+# ---------------------------------------------------------------- 5. 하치와레 (오마주)
+HW_WHITE = {LIGHT: (252, 252, 255), FUR: (246, 246, 250), DARK: (214, 216, 228)}
+HW_BLUE = {LIGHT: (128, 162, 214), FUR: (96, 132, 190), DARK: (70, 100, 156)}
+
+
+def hachiware(g, kind, i):
+    """an homage: a white cat with a blue cap of fur split down the middle of the forehead (the 'hachiware'
+    coat), the split widening down to the eyes, blue ears and cheeks' sides, rosy cheeks. Fur only, so it moves
+    with the body."""
+    eyes = eyes_of(g)
+    if eyes:
+        ex = [x for x, _ in eyes]
+        cx = (min(ex) + max(ex)) / 2
+        etop, ebot = min(y for _, y in eyes), max(y for _, y in eyes)
+    else:  # eyes shut (curl, sleepy): guess from the face
+        cx, etop, ebot = 14.5, 10, 11
+        if kind == "curl":
+            cx, etop, ebot = 15, 13, 14
+    split_top = etop - 3
+    for y in range(N):
+        for x in range(N):
+            c = g[y][x]
+            if c not in FURS:
+                continue
+            blue = y <= ebot and not (y >= split_top and abs(x + 0.5 - cx - 0.5) <= (y - split_top) * 0.7 + 0.5)
+            if kind == "curl":
+                blue = blue and y >= 6
+            g[y][x] = (HW_BLUE if blue else HW_WHITE)[c]
+    if kind != "curl":  # rosy cheeks under the eyes
+        for x in (int(cx) - 5, int(cx) + 5):
+            if 0 <= x < N and g[ebot + 2][x] in HW_WHITE.values():
+                g[ebot + 2][x] = (250, 150, 170)
+    return g
+
+
 OUTFITS = [("상자", "상자 속에 쏙", box), ("마네키네코", "얼룩무늬, 빨간 목줄, 금방울", maneki),
-           ("마녀", "검은 털, 노란 눈, 큰 마녀 모자", witch), ("닌자", "구름 망토, 머리띠", ninja)]
+           ("마녀", "검은 털, 노란 눈, 큰 마녀 모자", witch), ("닌자", "구름 망토, 머리띠", ninja),
+           ("하치와레", "가운데가 갈라진 파란 머리털", hachiware)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"),
         ("꾹꾹이", "_knead", "knead"), ("잠", "_curl", "curl")]
 
