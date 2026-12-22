@@ -428,6 +428,25 @@ FLAPPERS = {"오리.png": {"gravity": 0.3, "cap": 6.0, "soft": 3.0, "beat": 5, "
                          "fold": (211, 166, 53)},
             "닭.png": {"gravity": 0.55, "cap": 10.0, "soft": 7.0, "beat": 2, "colours": ("#4A3036", "#FAF6F0", "#FFFFFF"),
                        "fold": (217, 204, 196)}}
+# 닭's own clothes recolour its feathers: the wings that come out while falling match them, and "fold" lists the
+# colours of the folded wing drawn on the body (painted over with "fill" while the wings are out). The struggling face
+# is the white hen's, so it is left off in these (the bucket keeps the hen's own feathers and face).
+CHICKEN_WEAR = {"비둘기": {"colours": ("#4A3036", "#828898", "#B6BCCA"), "fill": "#B6BCCA",
+                         "fold": ((86, 92, 108), (60, 62, 76), (130, 136, 152))},
+                "멍한수탉": {"colours": ("#4A3036", "#C46838", "#EC9E48"), "fill": "#C46838", "fold": ((146, 70, 40), (168, 84, 46))},
+                "무지개새": {"colours": ("#4A3036", "#50B670", "#FFCC40"), "fill": "#EC543A", "fold": ((40, 120, 76), (80, 182, 112))},
+                "매운닭": {"colours": ("#161218", "#46424E", "#5A5664"), "fill": "#46424E", "fold": ((46, 44, 54),)},
+                "티라노": {"colours": ("#264E2C", "#70BA5C", "#9CD484"), "fill": "#70BA5C", "fold": ((74, 140, 66),)}}
+
+
+def bird_of(skin_name, outfit):
+    """FLAPPERS for this bird, in its outfit's colours."""
+    bird = FLAPPERS.get(skin_name)
+    if bird and skin_name == "닭.png" and outfit in CHICKEN_WEAR:
+        return dict(bird, **CHICKEN_WEAR[outfit])
+    return bird
+
+
 # The chicken struggling on the way down: eyes squeezed > <, red cheeks, cold sweat, a hot head (picked 2026-12-15).
 # (x, y, colour) on the 19x19 picture facing right; "flying" drops swap places every beat.
 STRAIN_FACE = ([(x, y, "#FAF6F0") for x, y in ((8, 7), (9, 7), (8, 8), (9, 8), (13, 7), (14, 7), (13, 8), (14, 8))]
@@ -988,6 +1007,7 @@ OUTFITS = {"멜빵바지": ((), ()),  # 곰돌이's own: drawn into its pictures
            "꿀벌": ((), ()), "빨간티": ((), ()), "봉제인형": ((), ()), "점프슈트": ((), ()), "볼빨간곰": ((), ()), "반반곰": ((), ()),
            "왕관": ((), ()), "산타": ((), ()), "헬창": ((), ()), "잠수부": ((), ()), "하와이안": ((), ()), "우주비행사": ((), ()),  # 펭귄's own
            "상자": ((), ()), "마네키네코": ((), ()), "마녀": ((), ()), "구름망토": ((), ()), "하치와레": ((), ()),  # 고양이's own
+           "비둘기": ((), ()), "치킨버켓": ((), ()), "멍한수탉": ((), ()), "무지개새": ((), ()), "매운닭": ((), ()), "티라노": ((), ()),  # 닭's own
            "웰시코기": ((), ()), "비글": ((), ()), "푸들": ((), ()), "리트리버": ((), ()), "바둑이": ((), ()),  # 강아지: other breeds (its own is 시바)
            "디바": ((wear_diva_hair,), (wear_diva_outfit,))}
 # each friend has clothes of its own, designed for its body (2026-12-21: the shared clothes went).
@@ -996,6 +1016,7 @@ OUTFIT_RULES = {"멜빵바지": ("own", "곰돌이"), "꿀벌": ("own", "곰돌�
                 "점프슈트": ("own", "곰돌이"), "볼빨간곰": ("own", "곰돌이"), "반반곰": ("own", "곰돌이"),
                 "왕관": ("own", "펭귄"), "산타": ("own", "펭귄"), "헬창": ("own", "펭귄"), "잠수부": ("own", "펭귄"), "하와이안": ("own", "펭귄"), "우주비행사": ("own", "펭귄"),
                 "상자": ("own", "고양이"), "마네키네코": ("own", "고양이"), "마녀": ("own", "고양이"), "구름망토": ("own", "고양이"), "하치와레": ("own", "고양이"),
+                "비둘기": ("own", "닭"), "치킨버켓": ("own", "닭"), "멍한수탉": ("own", "닭"), "무지개새": ("own", "닭"), "매운닭": ("own", "닭"), "티라노": ("own", "닭"),
                 "웰시코기": ("own", "강아지"), "비글": ("own", "강아지"), "푸들": ("own", "강아지"), "리트리버": ("own", "강아지"), "바둑이": ("own", "강아지"),
                 "디바": ("egg", "곰돌이")}
 OUTFIT_WORDS = {"멜빵바지": "멜빵|오버올", "꿀벌": "꿀벌|벌\\s*옷", "빨간티": "빨간\\s*티|티셔츠", "봉제인형": "봉제|인형",
@@ -1004,6 +1025,8 @@ OUTFIT_WORDS = {"멜빵바지": "멜빵|오버올", "꿀벌": "꿀벌|벌\\s*옷
                 "하와이안": "하와이안|하와이|알로하|피서|선글라스|꽃무늬", "우주비행사": "우주비행사|우주복|우주인|우주\\s*헬멧",
                 "상자": "택배|박스|상자", "마네키네코": "마네키\\s*네코|복고양이|행운의?\\s*고양이|금방울", "마녀": "마녀|검은\\s*고양이",
                 "구름망토": "구름\\s*망토|망토|닌자", "하치와레": "하치와레",
+                "비둘기": "비둘기", "치킨버켓": "치킨\\s*버켓|치킨\\s*통|버킷|버켓", "멍한수탉": "멍한\\s*수탉|수탉|멍한\\s*닭",
+                "무지개새": "무지개\\s*새|무지개|칠색", "매운닭": "매운\\s*닭|불닭|검은\\s*닭|까만\\s*닭", "티라노": "티라노|공룡",
                 "웰시코기": "웰시\\s*코기|코기|웰시", "비글": "비글", "푸들": "푸들", "리트리버": "리트리버|레트리버", "바둑이": "바둑이|점박이"}
 DOG_BREEDS = ("웰시코기", "비글", "푸들", "리트리버", "바둑이")  # 강아지 changes breed, not clothes; undressed it is a 시바
 
@@ -1054,6 +1077,12 @@ OUTFIT_SAY = {"웰시코기": ["짧은 다리로도 빨라! 멍!", "엉덩이 �
               "마네키네코": ["딸랑~ 복 들어와라!", "오늘은 좋은 일이 생길 거야", "방울 소리 좋지?"],
               "마녀": ["모자가 커서 앞이 잘 안 보여…", "오늘 밤엔 빗자루 타러 갈까", "냐옹~ 주문을 걸어 줄게"],
               "구름망토": ["…(조용히 지나가는 중)", "구름 망토 펄럭… 은 안 하지만 멋있지?", "수상한 고양이 아님"],
+              "비둘기": ["구구~ 구구구", "광장에서 왔어요", "과자 부스러기 있어요?"],
+              "치킨버켓": ["통 안이 따뜻해요", "바삭… 아니, 저 아니에요!", "한 마리 배달 왔습니다~"],
+              "멍한수탉": ["……", "어? 여기 어디지?", "꼬끼오…? 맞나?"],
+              "무지개새": ["무지갯빛 날개 어때?", "반짝반짝 빛나는 깃털!", "비 온 뒤엔 내 차례야"],
+              "매운닭": ["으아 매워!", "볏에서 불나요!", "땀이 삐질… 그래도 맛있어"],
+              "티라노": ["크아앙!", "나 무섭지? 무섭지?", "팔이 짧아서 박수가 안 돼…"],
               "하치와레": ["와~ 이 무늬 좋아!", "이마가 반으로 갈라졌어!", "울지 않아! …조금만"],
               "산타": ["호호호~ 메리 크리스마스!", "콧수염 간지러워…", "착한 아이 명단 확인 중"],
               "왕관": ["오늘부터 나는 얼음 나라 임금님!", "왕관 반짝~ 어울리지?", "에헴, 다들 인사하도록"],
@@ -1079,6 +1108,12 @@ OWN_ACTS = {"웰시코기": ("happy", ["엉덩이 씰룩~", "다리 짧다고 �
                  "마녀": ("mischief", ["후후후… 주문 중", "모자 속에 간식 숨겨 놨지", "냐하하"]),
                  "구름망토": ("mischief", ["……", "그림자처럼 살금", "임무 수행 중"]),
                  "하치와레": ("happy", ["와아~", "헤헤", "오늘도 힘내자!"]),
+                 "비둘기": ("happy", ["구구구~", "고개 까딱까딱", "푸드덕!"]),
+                 "치킨버켓": ("happy", ["통째로 배달~", "뚜껑 열면 나야!", "따끈따끈"]),
+                 "멍한수탉": ("confused", ["……?", "방금 뭐 했더라", "꼬…끼오?"]),
+                 "무지개새": ("star", ["반짝!", "무지개 떴다~", "날개 빛나는 중"]),
+                 "매운닭": ("happy", ["화르륵!", "매운 맛 보여 줄게!", "후하후하"]),
+                 "티라노": ("mischief", ["크아앙!", "쿵쿵쿵", "어흥… 아니 크앙!"]),
                  "산타": ("happy", ["호호호!", "선물 배달 가야 하는데~", "방울 달랑달랑"]),
                  "왕관": ("star", ["에헴! 임금님 행차요~", "왕관이 자꾸 미끄러져…", "얼음 나라는 내가 지킨다!"])}
 # three or more in the same clothes: none for now (the shared clothes went; new ones come with each friend's clothes)
@@ -7179,12 +7214,13 @@ class Pet:
         z = self.skin["zoom"]
         pic = tk.PhotoImage(width=frame.width(), height=frame.height())
         pic.tk.call(pic, "copy", frame)
-        body = bird["colours"][1]
+        body = bird.get("fill", bird["colours"][1])
+        folds = bird["fold"] if isinstance(bird["fold"][0], tuple) else (bird["fold"],)
         for y in range(10, 15):  # where the wing sits, facing either way
             for x in range(5, 14):
                 if x * z < frame.width() and y * z < frame.height():
                     c = frame.get(x * z + z // 2, y * z + z // 2)
-                    if tuple(int(v) for v in (c if isinstance(c, tuple) else str(c).split()))[:3] == bird["fold"]:
+                    if tuple(int(v) for v in (c if isinstance(c, tuple) else str(c).split()))[:3] in folds:
                         pic.put(body, to=(x * z, y * z, (x + 1) * z, (y + 1) * z))
         cache[id(frame)] = (frame, pic)  # hold the frame too, so its id is not reused
         return pic
@@ -9591,7 +9627,7 @@ class Pet:
                 self.set_local("meh", 2.5, "헥헥… 너무 빨라요, 못 따라가겠어요")
         elif self.state == "fall":
             prev_foot = self.y + self.FOOT
-            bird = FLAPPERS.get(self.skin_name) if self.skin and self.dress is None else None
+            bird = bird_of(self.skin_name, self.outfit) if self.skin and self.dress is None else None
             if bird:  # a bird flaps its wings on the way down
                 near = floor - self.y < 90  # the last bit: the duck slows right down, the chicken a little
                 cap = bird["soft"] if near else bird["cap"]
@@ -9845,7 +9881,7 @@ class Pet:
             self.last_drawn = None
         if self.skin:
             look = "held" if self.state == "held" and "held" in self.skin["moods"] else mood
-            straining = bool(getattr(self, "wings", None)) and self.skin_name == "닭.png"
+            straining = bool(getattr(self, "wings", None)) and self.skin_name == "닭.png" and self.outfit not in CHICKEN_WEAR
             if self.skin_name == "펭귄.png" and self.state == "held" and "happy" in self.skin["moods"]:
                 look = "happy"  # up in the sky: so happy
             if straining:
@@ -9882,7 +9918,7 @@ class Pet:
                 frames, fi = self.skin["poses"][look]["left" if flip else "right"], 0
             frame = frames[fi]
             if getattr(self, "wings", None) and self.skin_name in FLAPPERS:
-                frame = self.wingless(frame, FLAPPERS[self.skin_name])  # the wings are out: none folded on the body
+                frame = self.wingless(frame, bird_of(self.skin_name, self.outfit))  # the wings are out: none folded on the body
             if straining:
                 frame = self.strain_face(frame, flip, (self.tick // 3) % 2)
             chewing = look == "eat" and pic is not None  # its own pictures, not walking steps: nothing to follow
