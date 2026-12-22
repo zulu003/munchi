@@ -192,7 +192,13 @@ def piglin(g, kind, i):
 
 # ---------------------------------------------------------------- 5. 리본 돼지
 # a grumpy pig with a red sash wrapped round its middle and knotted on its back (no character copied: only the feel)
-KNOT = ["RR..RR", "RrRRrR", ".RKKR."]
+BOW = ["OO...OO",
+       "OrOOOrO",
+       "ORrKrRO",
+       "ORRKRRO",
+       ".OOKOO.",
+       "..ORO..",
+       "..O.O.."]
 
 
 def ribbon(g, kind, i):
@@ -218,13 +224,25 @@ def ribbon(g, kind, i):
         if 0 < y < len(g) - 1 and 0 < x < N - 1 and (x, y + 1) not in eyes and any(g[yy][xx] == EYE for xx, yy in ((x - 1, y), (x, y - 1))):
             if all(solid(g[yy][xx]) for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))):
                 g[y][x] = lid
-    # the red sash round its middle, knotted on its back with the ends sticking up
-    sx = 8 if kind != "sleep" else 7
-    for y in range(top, bot + 1):
-        for x in (sx, sx + 1, sx + 2):
-            if g[y][x] in (skin, skin_d, skin_l):
-                g[y][x] = red if x < sx + 2 else red_d
-    put(g, sx - 2, top - 2, KNOT, {"R": red, "r": (250, 90, 96), "K": red_d})
+    # a red scarf wrapped snug round the neck, leaning forward under the chin,
+    # tied at the back of the neck in a big bow whose loops stand up and ends hang down the back
+    pal = {"O": (128, 18, 32), "r": (250, 96, 100), "R": (222, 38, 46), "K": (160, 22, 36)}
+    if kind != "sleep":
+        for k in range(0, 10):
+            y = top + k
+            x0 = 7 + k // 4
+            for x in (x0, x0 + 1, x0 + 2):
+                if y < len(g) and g[y][x] in (skin, skin_d, skin_l, lid):
+                    g[y][x] = (222, 38, 46) if x < x0 + 2 else (176, 24, 36)
+                elif y < len(g) and g[y][x] == OUTLINE:
+                    g[y][x] = (128, 18, 32)
+        put(g, 5, top - 3, BOW, pal)
+    else:
+        for y in range(top, bot + 1):
+            for x in (9, 10, 11):
+                if g[y][x] in (skin, skin_d, skin_l):
+                    g[y][x] = (222, 38, 46) if x < 11 else (176, 24, 36)
+        put(g, 7, top - 3, BOW, pal)
     return g
 
 
