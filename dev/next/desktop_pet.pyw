@@ -442,6 +442,8 @@ CAT_TAIL = [[(2, 17), (1, 16), (0, 15), (-1, 14), (-1, 13), (-1, 12), (-1, 11), 
             [(2, 17), (1, 16), (0, 15), (-1, 14), (-1, 13), (-1, 12), (-1, 11), (0, 10), (1, 9)],
             [(2, 17), (1, 16), (0, 16), (-1, 15), (-2, 14), (-3, 13), (-3, 12), (-3, 11), (-2, 10)]]
 CAT_COLOURS = {"A": "#FFFFFF", "B": "#2E3040", "C": "#C6CAD8", "D": "#9EA3B5"}
+# the swishing tail of a cat whose own clothes change its fur (the black 마녀 keeps its curled tail: no swish)
+CAT_TAIL_TINT = {"마네키네코": {"C": "#FFFFFC", "D": "#F8F4EC"}, "하치와레": {"C": "#FCFCFF", "D": "#F6F6FA"}}
 # the curled tail drawn on the picture, taken off while the tail is up: (x, y) facing right, and what goes there
 CAT_TAIL_OFF = ([(x, 15) for x in range(0, 5)] + [(x, y) for y in (16, 17) for x in range(0, 4)]
                 + [(0, 18), (1, 18)])
@@ -475,7 +477,7 @@ def devil_tail_cells(beat, lift):
     return cells
 
 
-def cat_tail_cells(beat):
+def cat_tail_cells(beat, outfit=None):
     """{(x, y): colour} of one beat of the tail, facing right, only what shows left of the body."""
     path = CAT_TAIL[beat]
     fill = set(path)
@@ -489,7 +491,8 @@ def cat_tail_cells(beat):
         if c == "B":
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 cells.setdefault((x + dx, y + dy), "A")
-    return {(x, y): CAT_COLOURS[c] for (x, y), c in cells.items() if x < 2}
+    colours = dict(CAT_COLOURS, **CAT_TAIL_TINT.get(outfit, {}))
+    return {(x, y): colours[c] for (x, y), c in cells.items() if x < 2}
 
 
 # The penguin's flippers out at its sides, beating (picked 2026-12-16): when happy, petted, or lifted up (twice as fast)
@@ -960,16 +963,20 @@ def wear_diva_outfit(a):
 OUTFITS = {"멜빵바지": ((), ()),  # 곰돌이's own: drawn into its pictures (곰돌이@멜빵바지*.png), nothing on top
            "꿀벌": ((), ()), "빨간티": ((), ()), "봉제인형": ((), ()), "점프슈트": ((), ()), "볼빨간곰": ((), ()), "반반곰": ((), ()),
            "왕관": ((), ()), "산타": ((), ()), "헬창": ((), ()), "잠수부": ((), ()), "하와이안": ((), ()), "우주비행사": ((), ()),  # 펭귄's own
+           "상자": ((), ()), "마네키네코": ((), ()), "마녀": ((), ()), "구름망토": ((), ()), "하치와레": ((), ()),  # 고양이's own
            "디바": ((wear_diva_hair,), (wear_diva_outfit,))}
 # each friend has clothes of its own, designed for its body (2026-12-21: the shared clothes went).
 #   ("own", friend): that friend's, always there; ("egg", friend): only ever found by chance, never asked for or listed
 OUTFIT_RULES = {"멜빵바지": ("own", "곰돌이"), "꿀벌": ("own", "곰돌이"), "빨간티": ("own", "곰돌이"), "봉제인형": ("own", "곰돌이"),
                 "점프슈트": ("own", "곰돌이"), "볼빨간곰": ("own", "곰돌이"), "반반곰": ("own", "곰돌이"),
-                "왕관": ("own", "펭귄"), "산타": ("own", "펭귄"), "헬창": ("own", "펭귄"), "잠수부": ("own", "펭귄"), "하와이안": ("own", "펭귄"), "우주비행사": ("own", "펭귄"), "디바": ("egg", "곰돌이")}
+                "왕관": ("own", "펭귄"), "산타": ("own", "펭귄"), "헬창": ("own", "펭귄"), "잠수부": ("own", "펭귄"), "하와이안": ("own", "펭귄"), "우주비행사": ("own", "펭귄"),
+                "상자": ("own", "고양이"), "마네키네코": ("own", "고양이"), "마녀": ("own", "고양이"), "구름망토": ("own", "고양이"), "하치와레": ("own", "고양이"), "디바": ("egg", "곰돌이")}
 OUTFIT_WORDS = {"멜빵바지": "멜빵|오버올", "꿀벌": "꿀벌|벌\\s*옷", "빨간티": "빨간\\s*티|티셔츠", "봉제인형": "봉제|인형",
                 "점프슈트": "점프\\s*슈트|정비복|작업복", "볼빨간곰": "볼빨간\\s*곰|볼빨간|검은\\s*곰|까만\\s*곰", "반반곰": "반반\\s*곰|반반|흑백",
                 "왕관": "왕관|크라운", "산타": "산타|콧수염|수염", "헬창": "헬창|운동복|아령|머리띠", "잠수부": "잠수부|잠수복|스노클|물안경|오리발",
-                "하와이안": "하와이안|하와이|알로하|피서|선글라스|꽃무늬", "우주비행사": "우주비행사|우주복|우주인|우주\\s*헬멧"}
+                "하와이안": "하와이안|하와이|알로하|피서|선글라스|꽃무늬", "우주비행사": "우주비행사|우주복|우주인|우주\\s*헬멧",
+                "상자": "택배|박스|상자", "마네키네코": "마네키\\s*네코|복고양이|행운의?\\s*고양이|금방울", "마녀": "마녀|검은\\s*고양이",
+                "구름망토": "구름\\s*망토|망토|닌자", "하치와레": "하치와레"}
 
 
 def outfit_owner(key):
@@ -1009,6 +1016,11 @@ OUTFIT_SAY = {"멜빵바지": ["멜빵바지 입었다~ 주머니에 꿀 넣어 
               "잠수부": ["바닷속 탐험 준비 완료!", "뽀글뽀글… 숨 참기 연습 중", "오리발 신으니까 발이 길어졌어"],
               "하와이안": ["알로하~ 휴가 왔어!", "얼음 음료 시원하다~", "선글라스 쓰니까 좀 멋있지?"],
               "우주비행사": ["우주로 출발! 3, 2, 1…", "헬멧 쓰니까 숨소리가 크게 들려", "달에도 얼음이 있을까?"],
+              "상자": ["(상자 안에서) 여기 아무도 없어요~", "상자는 못 참지", "배송 중… 부스럭부스럭"],
+              "마네키네코": ["딸랑~ 복 들어와라!", "오늘은 좋은 일이 생길 거야", "방울 소리 좋지?"],
+              "마녀": ["모자가 커서 앞이 잘 안 보여…", "오늘 밤엔 빗자루 타러 갈까", "냐옹~ 주문을 걸어 줄게"],
+              "구름망토": ["…(조용히 지나가는 중)", "구름 망토 펄럭… 은 안 하지만 멋있지?", "수상한 고양이 아님"],
+              "하치와레": ["와~ 이 무늬 좋아!", "이마가 반으로 갈라졌어!", "울지 않아! …조금만"],
               "산타": ["호호호~ 메리 크리스마스!", "콧수염 간지러워…", "착한 아이 명단 확인 중"],
               "왕관": ["오늘부터 나는 얼음 나라 임금님!", "왕관 반짝~ 어울리지?", "에헴, 다들 인사하도록"],
               "디바": ["♪ 라~라라~ 노래할게요!", "오늘은 내가 무대 주인공! ♪", "마이크 체크, 원 투~ ♪"]}
@@ -1023,6 +1035,11 @@ OWN_ACTS = {"꿀벌": ("happy", ["붕붕붕~", "꿀 냄새가 나는데?", "윙�
                  "잠수부": ("happy", ["뽀글뽀글!", "바닥이 바다였으면 좋겠다", "물고기 잡으러 출동!"]),
                  "하와이안": ("happy", ["알로하~", "쭈욱~ 아 시원해", "남쪽 바다 최고!"]),
                  "우주비행사": ("star", ["여기는 펭귄 1호, 이상 무!", "별이 가까워졌어", "둥실둥실~ 무중력이다"]),
+                 "상자": ("happy", ["부스럭부스럭", "상자 최고", "(구멍으로 빼꼼)"]),
+                 "마네키네코": ("happy", ["딸랑딸랑~", "복 받으세요!", "금방울 반짝"]),
+                 "마녀": ("mischief", ["후후후… 주문 중", "모자 속에 간식 숨겨 놨지", "냐하하"]),
+                 "구름망토": ("mischief", ["……", "그림자처럼 살금", "임무 수행 중"]),
+                 "하치와레": ("happy", ["와아~", "헤헤", "오늘도 힘내자!"]),
                  "산타": ("happy", ["호호호!", "선물 배달 가야 하는데~", "방울 달랑달랑"]),
                  "왕관": ("star", ["에헴! 임금님 행차요~", "왕관이 자꾸 미끄러져…", "얼음 나라는 내가 지킨다!"])}
 # three or more in the same clothes: none for now (the shared clothes went; new ones come with each friend's clothes)
@@ -7234,10 +7251,10 @@ class Pet:
             win = self.tail_win = (w, c)
             self.tail_drawn = None
         w, c = win
-        if self.tail_drawn != (beat, flip):
-            self.tail_drawn = (beat, flip)
+        if self.tail_drawn != (beat, flip, self.outfit):
+            self.tail_drawn = (beat, flip, self.outfit)
             c.delete("all")
-            for (x, y), colour in cat_tail_cells(beat).items():
+            for (x, y), colour in cat_tail_cells(beat, self.outfit).items():
                 col = (x + 4) if not flip else (cols - 1 - (x + 4))
                 c.create_rectangle(col * z, (y - 7) * z, (col + 1) * z, (y - 6) * z, fill=colour, width=0)
         left = self.x - 4 * z if not flip else self.x + (23 - 2) * z
