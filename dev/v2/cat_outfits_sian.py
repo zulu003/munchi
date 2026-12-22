@@ -354,6 +354,10 @@ def hachiware(g, kind, i):
             if kind == "curl":
                 blue = blue and y >= 6
             g[y][x] = (HW_BLUE if blue else HW_WHITE)[c]
+    for y in range(N):  # the right ear is seen from its back at this angle: no pink inside, just blue
+        for x in range(12, N):
+            if g[y][x] == EAR_IN:
+                g[y][x] = HW_BLUE[FUR]
     if kind != "curl":  # rosy cheeks under the eyes
         for x in (int(cx) - 5, int(cx) + 5):
             if 0 <= x < N and g[ebot + 2][x] in HW_WHITE.values():
