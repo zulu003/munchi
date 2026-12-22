@@ -15,7 +15,7 @@ EAR_IN = (242, 166, 184)
 MUZZLE, NOSE, EYE = (244, 242, 246), (232, 112, 143), (0, 0, 0)
 FURS = (LIGHT, FUR, DARK)
 EMPTY = (None, RING)
-PAL = {"j": (120, 74, 40), "K": (190, 160, 60), "O": (176, 116, 14), "t": (214, 168, 108), "T": (168, 120, 66), "u": (236, 200, 146), "k": (120, 80, 40),
+PAL = {"W": (246, 246, 250), "j": (120, 74, 40), "K": (190, 160, 60), "O": (176, 116, 14), "t": (214, 168, 108), "T": (168, 120, 66), "u": (236, 200, 146), "k": (120, 80, 40),
        "r": (218, 40, 48), "R": (150, 20, 30), "y": (255, 206, 60), "Y": (200, 140, 20), "w": (255, 250, 200),
        "p": (104, 58, 150), "P": (64, 32, 100), "q": (150, 100, 200), "g": (255, 214, 70),
        "n": (40, 46, 84), "N": (24, 28, 54), "m": (70, 80, 128), "s": (200, 200, 210), "S": (150, 150, 165),
@@ -240,12 +240,16 @@ BRIM_UP = "......................."
 
 # ---------------------------------------------------------------- 4. 닌자
 def ninja(g, kind, i):
-    """the grey cat as it is, with a ninja's kit: a thick dark headband with a silver plate across the
-    forehead and its long ends streaming out behind, a red scarf round the neck, and a sword on the back with
-    its hilt sticking up behind the shoulder"""
-    if kind == "curl":  # curled up asleep: the scarf's end and the sword lie beside it
-        put(g, 0, 20, ["SSSKjj"], over=False)
-        put(g, 0, 18, ["rr"], over=False)
+    """a grey ninja cat in a long black cloak with a high collar and red clouds edged in white,
+    and a headband whose silver plate has a scratch across it"""
+    CLOAK = {LIGHT: (62, 62, 78), FUR: (36, 36, 48), DARK: (22, 22, 30)}
+    cloud = ["..WW...", ".WrrWW.", "WrrrrrW", ".WWWWW."]  # a puffy red cloud edged in white
+    if kind == "curl":  # curled up asleep wrapped in the cloak, a cloud on its back
+        for y in range(9, N):
+            for x in range(N):
+                if g[y][x] in CLOAK:
+                    g[y][x] = CLOAK[g[y][x]]
+        put(g, 4, 15, cloud)
         return g
     eyes = eyes_of(g)
     ys = [y for _, y in eyes] or [10, 11]
@@ -258,22 +262,29 @@ def ninja(g, kind, i):
         for x in range(12, 17):
             if g[y][x] in (PAL["n"], PAL["N"]):
                 g[y][x] = (236, 238, 246) if y == top else (176, 180, 196)
-    g[top][14] = PAL["N"]  # a mark on the plate
+    g[top][13], g[top + 1][15] = PAL["N"], PAL["N"]  # a scratch across the plate
+    g[top][14] = PAL["N"]
     flutter = (i % 2) if kind in ("walk", "knead") else 0
-    if kind == "held":  # the ends hang down
-        put(g, 0, top, ["nn", "n.", "N.", ".N"], over=False)
-    else:  # the ends stream out behind
+    if kind == "held":
+        put(g, 0, top, ["nn", "n.", "N."], over=False)
+    else:
         put(g, 0, top - 1 + flutter, ["nnn", "..N"], over=False)
-        put(g, 0, top + 1 + flutter, ["Nn."], over=False)
-    neck = 14
-    for x in range(N):  # red scarf
-        if g[neck][x] in FURS + (MUZZLE,):
-            g[neck][x] = PAL["r"]
-        if g[neck + 1][x] in FURS:
-            g[neck + 1][x] = PAL["R"]
-    # the sword on the back: a wrapped grip and a gold guard sticking up behind the left shoulder
-    sy = 10 + (1 if kind == "held" else 0)
-    put(g, 0, sy, ["j..", "jj.", ".K.", "..K"], over=False)
+    collar = 13  # the high collar comes up round the chin
+    for y in range(collar, N):
+        for x in range(N):
+            c = g[y][x]
+            if c in CLOAK:
+                g[y][x] = CLOAK[c]
+            elif c in (MUZZLE, NOSE) and y >= collar:
+                g[y][x] = CLOAK[FUR]
+    xs = [x for x in range(N) if g[collar][x] in CLOAK.values()]
+    if xs:  # the collar's red lining
+        for x in (min(xs), max(xs)):
+            g[collar][x] = PAL["R"]
+    # red clouds on the cloak, swinging with the step
+    sway = (0, 0, 1, 0, -1)[i % 5] if kind == "walk" else 0
+    put(g, 3 + sway, 15, cloud)
+    put(g, 12 + sway, 16, cloud)
     if kind == "happy":  # poof! a puff of smoke
         for px, py in ((1, 19 - i % 2), (19, 19 - (i + 1) % 2)):
             put(g, px, py, [".s.", "sSs"], over=False)
@@ -281,7 +292,7 @@ def ninja(g, kind, i):
 
 
 OUTFITS = [("상자", "상자 속에 쏙", box), ("마네키네코", "얼룩무늬, 빨간 목줄, 금방울", maneki),
-           ("마녀", "검은 털, 노란 눈, 커다란 마녀 모자", witch), ("닌자", "머리띠, 빨간 목도리, 등에 칼", ninja)]
+           ("마녀", "검은 털, 노란 눈, 커다란 마녀 모자", witch), ("닌자", "구름 망토, 머리띠", ninja)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"),
         ("꾹꾹이", "_knead", "knead"), ("잠", "_curl", "curl")]
 
