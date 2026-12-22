@@ -15,7 +15,7 @@ def check(n, c, extra=""): ok.append(bool(c)); print("ok  " if c else "FAIL", n,
 def by(n): return next(q for q in p.group() if q.skin_name == n + ".png")
 def go():
     BEAR = ["멜빵바지", "꿀벌", "빨간티", "봉제인형", "점프슈트", "볼빨간곰", "반반곰"]
-    check("no shared clothes left", set(g["OUTFITS"]) == set(BEAR) | {"왕관", "산타", "헬창", "잠수부", "하와이안", "우주비행사", "디바"}, list(g["OUTFITS"]))
+    check("no shared clothes left", set(g["OUTFITS"]) == set(BEAR) | {"왕관", "산타", "헬창", "잠수부", "하와이안", "우주비행사", "상자", "마네키네코", "마녀", "구름망토", "하치와레", "디바"} | {"웰시코기", "비글", "푸들", "리트리버", "바둑이"}, list(g["OUTFITS"]))
     check("the bear has its own seven", p.closet_choices() == BEAR, p.closet_choices())
     import os
     for k in BEAR:  # every one is drawn into the bear's pictures, for every face and move
@@ -28,18 +28,25 @@ def go():
         check(f"penguin's {k}: all pictures", g["dressed_look"]("펭귄.png", k) and not pen, pen)
     s = g["load_skin_set"]("펭귄@산타.png")
     check("the santa hat stands up off the frame (rise), the frame stays penguin-wide", s["rise"] == 3 * s["zoom"] and s["w"] == s["h"], (s["rise"], s["w"], s["h"]))
+    for k in ("상자", "마네키네코", "마녀", "구름망토", "하치와레"):
+        cat = [f for f in os.listdir(g["SKIN_DIR"]) if f.startswith("고양이") and "@" not in f and f.endswith(".png")
+               and not os.path.exists(os.path.join(g["SKIN_DIR"], f"고양이@{k}" + f[len("고양이"):]))]
+        check(f"cat's {k}: all pictures", g["dressed_look"]("고양이.png", k) and not cat, cat)
+    s = g["load_skin_set"]("고양이@마녀.png")
+    check("the witch's big hat stands 6 rows up (rise)", s["rise"] == 6 * s["zoom"] and s["w"] == s["h"], (s["rise"], s["w"], s["h"]))
+    check("the white cats' tail is white", g["cat_tail_cells"](0, "하치와레") != g["cat_tail_cells"](0))
     s = g["load_skin_set"]("펭귄@우주비행사.png")
     check("the space helmet stands 2 rows up (rise)", s["rise"] == 2 * s["zoom"] and s["w"] == s["h"], (s["rise"], s["w"], s["h"]))
     check("the crown is the penguin's", g["outfit_owner"]("왕관") == "펭귄")
-    for t, want in [("왕관 써", "왕관"), ("산타 모자 써", "산타"), ("헬창 옷 입어", "헬창"), ("잠수부 옷 입어", "잠수부"), ("물안경 써", "잠수부"), ("선글라스 써", "하와이안"), ("우주복 입어", "우주비행사"), ("꿀벌 옷 입어", "꿀벌"), ("빨간 티 입어", "빨간티"), ("봉제인형 옷 입혀 줘", "봉제인형"),
+    for t, want in [("왕관 써", "왕관"), ("산타 모자 써", "산타"), ("헬창 옷 입어", "헬창"), ("잠수부 옷 입어", "잠수부"), ("물안경 써", "잠수부"), ("선글라스 써", "하와이안"), ("상자 옷 입어", "상자"), ("마녀 모자 써", "마녀"), ("닌자 옷 입어", "구름망토"), ("하치와레 옷 입어", "하치와레"), ("마네키네코 옷 입어", "마네키네코"), ("우주복 입어", "우주비행사"), ("꿀벌 옷 입어", "꿀벌"), ("빨간 티 입어", "빨간티"), ("봉제인형 옷 입혀 줘", "봉제인형"),
                     ("점프슈트 입어", "점프슈트"), ("볼빨간곰 옷 입어", "볼빨간곰"), ("반반곰 옷 입어", "반반곰")]:
         got = g["parse_command"](t)
         check(f"'{t}'", got == ("closet", want), got)
-    p.call_friend("고양이.png")
+    p.call_friend("개구리.png")
     p.root.after(6000, step1)
 def step1():
-    cat = by("고양이")
-    check("the cat has none yet", cat.closet_choices() == [])
+    cat = by("개구리")
+    check("the frog has none yet (the cat has its own now)", cat.closet_choices() == [])
     p.fill_closet_menu(); m = p.closet_menu
     labels = []
     for i in range(m.index("end") + 1):
@@ -47,7 +54,7 @@ def step1():
             sub = m.nametowidget(m.entrycget(i, "menu"))
             labels.append((m.entrycget(i, "label"), [sub.entrycget(j, "label") for j in range(sub.index("end") + 1) if sub.type(j) != "separator"]))
     print("   menu:", labels)
-    check("cat's menu: none yet", any("고양이" in a and any("아직 내 옷이 없어요" in x for x in b) for a, b in labels))
+    check("frog's menu: none yet", any("개구리" in a and any("아직 내 옷이 없어요" in x for x in b) for a, b in labels))
     check("no 'everyone the same' (nothing in common)", not any("똑같이" in a for a, _ in labels))
     cat.say = lambda text, *a, **k: said.append(text)
     p.summon_closet("멜빵바지", only=[cat])

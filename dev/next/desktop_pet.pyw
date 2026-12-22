@@ -40,7 +40,7 @@ REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
 PET_PYW = os.path.join(HERE, "desktop_pet.pyw")
-RETIRED_SKINS = ("강아지",)  # skins taken out: their files are deleted wherever they are left
+RETIRED_SKINS = ()  # skins taken out: their files are deleted wherever they are left (the old 강아지 was here until the new one, 2026-12)
 PREV_PYW = os.path.join(HERE, "desktop_pet.prev.pyw")  # the version before the last update
 TRIAL_FILE = os.path.join(HERE, "update_trial.json")  # there while a new version has yet to prove itself
 TRIAL_SECONDS = 15  # a new version that runs this long without trouble is kept
@@ -383,7 +383,8 @@ MAKEUPS = [("아까는… 미안해", "나도 미안해!"), ("우리 화해할�
            ("내가 너무했어…", "아니야, 나도 잘못했어")]
 # each skin's own little habit, done now and then when it stops for a moment
 QUIRKS = {"펭귄": "slide", "개구리": "leap", "오리": "waddle", "닭": "peck",
-          "고양이": "loaf", "곰돌이": "sniff", "돼지": "oink", "토끼": "bunny_hop"}
+          "고양이": "loaf", "곰돌이": "sniff", "돼지": "oink", "토끼": "bunny_hop",
+          "강아지": "chase"}
 
 # each skin's nature: how fast it walks, how much it talks, what it likes to play, how long it stays cross...
 PERSONA = {
@@ -405,6 +406,9 @@ PERSONA = {
           "pat": ["꼬꼬! 좋아좋아!", "더 해 줘 더!"]},
     "개구리": {"name": "활발", "speed": 1.35, "plays": ["tag", "tag", "leap"],
             "says": ["뛰고 싶다!!", "같이 술래잡기 할 사람?", "개굴! 심심해!"], "pat": ["개굴! 신난다!", "더 빨리 쓰다듬어 줘!"]},
+    "강아지": {"name": "충성 · 신남", "speed": 1.15, "talk": 1.1, "sulk": 0.4, "sorry": 0.95, "eager": True, "plays": ["tag", "boop", "tag"],
+            "says": ["산책 갈까? 산책?", "공! 공 어디 있어?", "(꼬리 살랑살랑)", "킁킁… 새로운 냄새다!"],
+            "pat": ["멍! 거기 거기, 더 긁어 줘!", "헤헤, 꼬리가 멈추질 않아~"]},
     "돼지": {"name": "먹보 · 잠꾸러기", "speed": 0.8, "greedy": 1.4, "sleepy_after_meal": True, "plays": ["nap", "nap"],
            "says": ["꿀꿀… 졸려", "밥 먹고 낮잠 최고", "음냐음냐…"], "pat": ["꿀꿀… 졸려져…", "음냐…"]},
 }
@@ -434,13 +438,15 @@ CAT_TAIL = [[(2, 17), (1, 16), (0, 15), (-1, 14), (-1, 13), (-1, 12), (-1, 11), 
             [(2, 17), (1, 16), (0, 15), (-1, 14), (-1, 13), (-1, 12), (-1, 11), (0, 10), (1, 9)],
             [(2, 17), (1, 16), (0, 16), (-1, 15), (-2, 14), (-3, 13), (-3, 12), (-3, 11), (-2, 10)]]
 CAT_COLOURS = {"A": "#FFFFFF", "B": "#2E3040", "C": "#C6CAD8", "D": "#9EA3B5"}
+# the swishing tail of a cat whose own clothes change its fur (the black 마녀 keeps its curled tail: no swish)
+CAT_TAIL_TINT = {"마네키네코": {"C": "#FFFFFC", "D": "#F8F4EC"}, "하치와레": {"C": "#FCFCFF", "D": "#F6F6FA"}}
 # the curled tail drawn on the picture, taken off while the tail is up: (x, y) facing right, and what goes there
 CAT_TAIL_OFF = ([(x, 15) for x in range(0, 5)] + [(x, y) for y in (16, 17) for x in range(0, 4)]
                 + [(0, 18), (1, 18)])
 CAT_TAIL_EDGE = [(2, 18, "#FFFFFF"), (3, 18, "#2E3040")]
 
 
-def cat_tail_cells(beat):
+def cat_tail_cells(beat, outfit=None):
     """{(x, y): colour} of one beat of the tail, facing right, only what shows left of the body."""
     path = CAT_TAIL[beat]
     fill = set(path)
@@ -454,7 +460,8 @@ def cat_tail_cells(beat):
         if c == "B":
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 cells.setdefault((x + dx, y + dy), "A")
-    return {(x, y): CAT_COLOURS[c] for (x, y), c in cells.items() if x < 2}
+    colours = dict(CAT_COLOURS, **CAT_TAIL_TINT.get(outfit, {}))
+    return {(x, y): colours[c] for (x, y), c in cells.items() if x < 2}
 
 
 # The penguin's flippers out at its sides, beating (picked 2026-12-16): when happy, petted, or lifted up (twice as fast)
@@ -530,6 +537,11 @@ LINES = {
             "dizzy": ["개굴… 너무 멀리 뛰었다", "빙글… 그래도 신나!"], "cross": ["개굴! 이제 내가 뛸 거야!"],
             "eat": ["개굴! 냠!", "맛있다! 힘이 난다!"], "kick": ["개굴! 슛!", "점프 슛~!"], "catch": ["점프 캐치! 개굴!"],
             "balloon": ["개굴! 점프보다 높다~!"], "pop": ["개굴?! 깜짝이야!"]},
+    "강아지": {"held": ["멍! 어디 가? 산책이야?", "(발 동동) 높다 높다!"], "thrown": ["멍머어엉~!"],
+            "dizzy": ["빙글빙글… 꼬리가 세 개야", "멍… 땅이 움직여…"], "cross": ["끼잉… 이제 그만 던져 줘", "멍! 나 진짜 삐졌어! …조금만"],
+            "eat": ["와구와구! 맛있다!", "냠냠! 하나 더 있어?"], "kick": ["멍! 내가 찰래!", "공이다 공! 뻥~!"],
+            "catch": ["멍! 물었다! 또 던져 줘!", "잡았다! 칭찬해 줘!"],
+            "balloon": ["멍?! 발이 땅에 안 닿아~", "우와, 하늘 산책이다!"], "pop": ["멍멍! …깜짝이야", "깨앵! 무슨 소리야?"]},
     "돼지": {"held": ["꿀꿀… 자는데…", "음냐… 어디 가?"], "thrown": ["꿀꾸울~!"],
            "dizzy": ["꿀… 어지러워… 잘래", "음냐… 빙글빙글"], "cross": ["꿀꿀! 자게 둬!"],
            "eat": ["꿀꿀! 맛있다~", "냠냠… 이제 졸려"], "catch": ["꿀꿀… 잡았다… 이제 자도 돼?"],
@@ -561,59 +573,77 @@ TALK_ALL = r"^(너네|너희|얘들아|애들아|다들|모두|여러분|친구�
 
 TALK = {
     "sleep_yes": {"_": ["졸려서요… 음냐", "쿨쿨… 5분만…", "꿈에서 놀고 있었어요"],
+                  "강아지": ["음냐… 멍… 공이 도망간다…", "(자면서 발 동동)"],
                   "돼지": ["음냐… 배불러서…", "꿀꿀… 밥 먹고 자는 게 최고야"],
                   "고양이": ["낮잠은 내 일이야", "…깨우지 마"],
                   "펭귄": ["느긋하게 자는 중~", "스르르…"],
                   "토끼": ["혼자 자면 무서워서… 같이 자요", "(꼬옥) 졸려…"],
                   "닭": ["꼬… 꼬… 쿨쿨", "안 잤어! …조금 잤어"]},
     "sleep_no": {"_": ["안 자는데요?", "눈 말똥말똥해요!", "아직 안 졸려요~"],
+                 "강아지": ["안 자! 귀 쫑긋!", "멍! 산책 가는 거 기다리는 중이야"],
                  "고양이": ["안 자거든?", "눈 감고 생각한 거야"],
                  "닭": ["나는 안 자! 근데 있잖아~", "자긴 누가 자! 꼬꼬댁!"],
                  "개구리": ["잠이 안 와! 뛰고 싶어!", "개굴! 쌩쌩해!"],
                  "돼지": ["아직… 근데 곧 잘 것 같아", "밥 먹으면 잘 거야"],
                  "오리": ["안 자요! 오늘 너무 신나서!", "꽥! 쌩쌩해요!"]},
     "hungry": {"_": ["조금 배고파요", "간식 주면 좋겠다~", "아까 먹어서 괜찮아요!"],
+               "강아지": ["간식? 방금 간식이라고 했어?!", "앉아도 할게, 손도 줄게! 간식!"],
                "곰돌이": ["완전 배고파! 꿀 있어?", "배에서 꼬르륵 소리 나…"],
                "돼지": ["언제나 배고파! 꿀꿀", "밥! 밥! 간식도!"],
                "고양이": ["흥, 츄르 주면 생각해 볼게", "…조금"],
                "펭귄": ["생선 있으면 먹을래~", "천천히 먹어도 돼~"]},
     "hungry_eat": {"_": ["지금 먹는 중이에요! 냠냠", "냠냠… 맛있어요!"]},
     "bored": {"_": ["조금 심심해요… 놀아 줄래요?", "같이 놀아요!", "괜찮아요, 친구들이랑 놀고 있었어요"],
+              "강아지": ["공 던져 줘! 공!", "산책 가자~ 응? 응?"],
               "개구리": ["너무 심심해! 술래잡기 하자!", "뛰어놀자 개굴!"],
               "고양이": ["심심한 거 아니거든? …조금만 놀아 줘", "(꼬리 살랑)"],
               "닭": ["심심하면 내 얘기 들어 볼래?", "수다 떨자!"],
               "펭귄": ["심심해도 좋아~ 평화롭잖아", "멍때리는 중~"],
               "돼지": ["심심하면 자면 돼~", "간식 먹으면 안 심심해!"]},
     "play": {"_": ["좋아요! 놀자~!", "와아 신난다!", "뭐 하고 놀까요?"],
-             "고양이": ["…조금만 놀아 줄게", "흥, 심심했던 건 아니야"], "개구리": ["술래잡기! 술래잡기!", "개굴! 신난다!"], "돼지": ["놀고… 간식 먹고… 자자"], "펭귄": ["천천히 놀자~"], "닭": ["놀자 놀자! 근데 있잖아~"]},
+             "강아지": ["멍멍! 좋아 좋아!", "공 가져올게! 기다려!"],
+             "고양이": ["…조금만 놀아 줄게", "흥, 심심했던 건 아니야"], "개구리": ["술래잡기! 술래잡기!", "개굴! 신난다!"],
+             "돼지": ["놀고… 간식 먹고… 자자"], "펭귄": ["천천히 놀자~"],
+             "닭": ["놀자 놀자! 근데 있잖아~"]},
     "feel_good": {"_": ["완전 좋아요!", "오늘 행복해요~", "기분 최고예요!"],
+                  "강아지": ["꼬리 보면 알잖아! 살랑살랑~", "멍! 최고야!"],
                   "고양이": ["나쁘지 않아", "흥, 좋은 편이야"], "오리": ["세상에서 제일 행복해요~!", "꽥꽥! 최고!"]},
     "feel_ok": {"_": ["그냥 그래요~", "괜찮아요!", "음… 보통이에요"],
                 "펭귄": ["평화로워~", "느긋해~"], "닭": ["괜찮아! 근데 들어 봐, 아까~"]},
     "feel_sulk": {"_": ["흥… 쟤 때문에 기분 별로야", "지금 삐졌어요…", "말 걸지 마… 아니 걸어도 돼"]},
     "feel_sleepy": {"_": ["졸려요…", "음냐… 좋아요…"]},
     "morning": {"_": ["좋은 아침이에요~!", "잘 잤어요? 저도 잘 잤어요!", "으아~ 일어났다!"],
+                "강아지": ["멍! 일어나! 산책 갈 시간이야!", "좋은 아침! 꼬리 벌써 흔드는 중~"],
                 "돼지": ["5분만 더…", "음냐… 아침이야?"], "닭": ["꼬끼오~!! 아침이다!", "일찍 일어났지롱!"],
                 "고양이": ["…벌써 아침이야?", "흥, 좀 더 잘래"], "오리": ["오늘도 좋은 하루 될 거예요!", "꽥! 굿모닝!"]},
     "night": {"_": ["잘 자요~ 좋은 꿈 꿔요", "내일 또 봐요!", "푹 자요~"],
+              "강아지": ["발치에서 지켜 줄게, 잘 자!", "멍… 내일도 놀자"],
               "토끼": ["가지 마… 아, 잘 자요…", "꿈에서 만나요"], "고양이": ["흥, 잘 자", "…내일 일찍 와"]},
     "home": {"_": ["왔다~! 보고 싶었어요!", "어서 와요!", "오늘도 수고했어요!"],
+             "강아지": ["왔다 왔다 왔다! 멍멍!", "(빙글빙글 뛰며) 기다렸어!"],
              "토끼": ["왔구나! 혼자 무서웠어…", "(달려가서 꼬옥)"], "고양이": ["…늦었네", "흥, 기다린 거 아니야"],
              "개구리": ["왔다왔다! 놀자!", "개굴개굴! 반가워!"], "곰돌이": ["어서 와~ 간식 사 왔어?", "왔다! 꼬옥 안아 줘"],
              "닭": ["왔어? 오늘 무슨 일 있었는지 다 말해 줘!", "꼬꼬! 기다렸어!"]},
     "leave": {"_": ["잘 다녀와요!", "빨리 와요~", "기다릴게요!"],
-              "토끼": ["가, 가는 거야…? 빨리 와…", "(훌쩍) 기다릴게"], "고양이": ["흥, 가든지", "…빨리 와"], "곰돌이": ["올 때 간식!", "잘 다녀와~"]},
+              "강아지": ["같이 가면 안 돼…?", "문 앞에서 기다릴게!"],
+              "토끼": ["가, 가는 거야…? 빨리 와…", "(훌쩍) 기다릴게"], "고양이": ["흥, 가든지", "…빨리 와"],
+              "곰돌이": ["올 때 간식!", "잘 다녀와~"]},
     "tired": {"_": ["토닥토닥… 고생 많았어요", "제가 옆에 있을게요", "힘내요! 응원해요 ♥"],
+              "강아지": ["(무릎에 턱 얹기)", "내가 옆에 딱 붙어 있을게"],
               "고양이": ["…특별히 옆에 있어 줄게", "(슬쩍 기댐)"], "펭귄": ["천천히 해도 괜찮아~", "쉬엄쉬엄해요~"],
               "곰돌이": ["꿀 먹으면 힘날 거야", "포근하게 안아 줄게"]},
     "missed": {"_": ["저도 보고 싶었어요!", "헤헤, 저도요 ♥", "계속 기다렸어요"],
+               "강아지": ["나도! 하루 종일 문만 봤어!", "멍! 꼬리가 말해 주잖아~"],
                "고양이": ["…나도 조금", "흥, 나는 안 보고 싶었거든"], "토끼": ["나도 엄청 보고 싶었어!", "이제 어디 가지 마…"]},
     "fight_sulk": {"_": ["쟤가 먼저 그랬어!", "흥, 내 잘못 아니야", "…알았어, 화해할게"]},
     "fight_no": {"_": ["안 싸웠는데요?", "우리 사이좋아요!", "싸우긴요~ 놀고 있었어요"]},
     "likes": {"_": ["주인님이 제일 좋아요!", "같이 노는 거 좋아해요"],
-              "곰돌이": ["꿀! 그리고 친구들!"], "고양이": ["낮잠이랑… 상자"], "펭귄": ["생선이랑 느긋한 시간"], "토끼": ["당근이랑 쓰다듬어 주는 거"], "오리": ["물놀이! 그리고 다 좋아!"],
+              "강아지": ["산책! 공! 그리고 너!"],
+              "곰돌이": ["꿀! 그리고 친구들!"], "고양이": ["낮잠이랑… 상자"], "펭귄": ["생선이랑 느긋한 시간"],
+              "토끼": ["당근이랑 쓰다듬어 주는 거"], "오리": ["물놀이! 그리고 다 좋아!"],
               "닭": ["수다 떨기! 너도 좋아해?"], "개구리": ["뛰기! 술래잡기!"], "돼지": ["먹기랑 자기!"]},
     "praise": {"_": ["헤헤, 칭찬 좋아요~", "저 잘했죠?", "더 열심히 할게요!"],
+               "강아지": ["멍! 나 착하지? 또 칭찬해 줘!", "헤헤, 꼬리 떨어지겠다~"],
                "고양이": ["당연하지", "…흥, 기분 좋네"]},
     "laugh": {"_": ["헤헤헤", "키득키득", "저도 웃겨요!"],
               "닭": ["꼬꼬꼬꼬! 웃겨!"], "오리": ["꽥꽥꽥! 웃겨요~"]},
@@ -622,6 +652,7 @@ TALK = {
     "hot": {"_": ["저도 더워요… 헥헥", "시원한 거 마셔요!"], "펭귄": ["녹을 것 같아…", "에어컨 틀어 줘…"],
             "돼지": ["더우면 진흙 목욕이지!"]},
     "love": {"_": ["당연하죠! 제일 좋아요 ♥", "엄청 좋아해요!", "세상에서 제일 좋아요!"],
+             "강아지": ["세상에서 제일! 멍!", "(꼬리 붕붕붕)"],
              "고양이": ["…말 안 해도 알잖아", "흥, 조금 좋아해"]},
 }
 TALK_MOOD = {"play": "party", "sleep_yes": "sleepy", "feel_sulk": "angry", "feel_sleepy": "sleepy", "fight_sulk": "angry",
@@ -894,16 +925,25 @@ def wear_diva_outfit(a):
 OUTFITS = {"멜빵바지": ((), ()),  # 곰돌이's own: drawn into its pictures (곰돌이@멜빵바지*.png), nothing on top
            "꿀벌": ((), ()), "빨간티": ((), ()), "봉제인형": ((), ()), "점프슈트": ((), ()), "볼빨간곰": ((), ()), "반반곰": ((), ()),
            "왕관": ((), ()), "산타": ((), ()), "헬창": ((), ()), "잠수부": ((), ()), "하와이안": ((), ()), "우주비행사": ((), ()),  # 펭귄's own
+           "상자": ((), ()), "마네키네코": ((), ()), "마녀": ((), ()), "구름망토": ((), ()), "하치와레": ((), ()),  # 고양이's own
+           "웰시코기": ((), ()), "비글": ((), ()), "푸들": ((), ()), "리트리버": ((), ()), "바둑이": ((), ()),  # 강아지: other breeds (its own is 시바)
            "디바": ((wear_diva_hair,), (wear_diva_outfit,))}
 # each friend has clothes of its own, designed for its body (2026-12-21: the shared clothes went).
 #   ("own", friend): that friend's, always there; ("egg", friend): only ever found by chance, never asked for or listed
 OUTFIT_RULES = {"멜빵바지": ("own", "곰돌이"), "꿀벌": ("own", "곰돌이"), "빨간티": ("own", "곰돌이"), "봉제인형": ("own", "곰돌이"),
                 "점프슈트": ("own", "곰돌이"), "볼빨간곰": ("own", "곰돌이"), "반반곰": ("own", "곰돌이"),
-                "왕관": ("own", "펭귄"), "산타": ("own", "펭귄"), "헬창": ("own", "펭귄"), "잠수부": ("own", "펭귄"), "하와이안": ("own", "펭귄"), "우주비행사": ("own", "펭귄"), "디바": ("egg", "곰돌이")}
+                "왕관": ("own", "펭귄"), "산타": ("own", "펭귄"), "헬창": ("own", "펭귄"), "잠수부": ("own", "펭귄"), "하와이안": ("own", "펭귄"), "우주비행사": ("own", "펭귄"),
+                "상자": ("own", "고양이"), "마네키네코": ("own", "고양이"), "마녀": ("own", "고양이"), "구름망토": ("own", "고양이"), "하치와레": ("own", "고양이"),
+                "웰시코기": ("own", "강아지"), "비글": ("own", "강아지"), "푸들": ("own", "강아지"), "리트리버": ("own", "강아지"), "바둑이": ("own", "강아지"),
+                "디바": ("egg", "곰돌이")}
 OUTFIT_WORDS = {"멜빵바지": "멜빵|오버올", "꿀벌": "꿀벌|벌\\s*옷", "빨간티": "빨간\\s*티|티셔츠", "봉제인형": "봉제|인형",
                 "점프슈트": "점프\\s*슈트|정비복|작업복", "볼빨간곰": "볼빨간\\s*곰|볼빨간|검은\\s*곰|까만\\s*곰", "반반곰": "반반\\s*곰|반반|흑백",
                 "왕관": "왕관|크라운", "산타": "산타|콧수염|수염", "헬창": "헬창|운동복|아령|머리띠", "잠수부": "잠수부|잠수복|스노클|물안경|오리발",
-                "하와이안": "하와이안|하와이|알로하|피서|선글라스|꽃무늬", "우주비행사": "우주비행사|우주복|우주인|우주\\s*헬멧"}
+                "하와이안": "하와이안|하와이|알로하|피서|선글라스|꽃무늬", "우주비행사": "우주비행사|우주복|우주인|우주\\s*헬멧",
+                "상자": "택배|박스|상자", "마네키네코": "마네키\\s*네코|복고양이|행운의?\\s*고양이|금방울", "마녀": "마녀|검은\\s*고양이",
+                "구름망토": "구름\\s*망토|망토|닌자", "하치와레": "하치와레",
+                "웰시코기": "웰시\\s*코기|코기|웰시", "비글": "비글", "푸들": "푸들", "리트리버": "리트리버|레트리버", "바둑이": "바둑이|점박이"}
+DOG_BREEDS = ("웰시코기", "비글", "푸들", "리트리버", "바둑이")  # 강아지 changes breed, not clothes; undressed it is a 시바
 
 
 def outfit_owner(key):
@@ -932,7 +972,12 @@ def outfit_pixels(anchors, key, layer, solid=lambda x, y: False):
     return px
 
 
-OUTFIT_SAY = {"멜빵바지": ["멜빵바지 입었다~ 주머니에 꿀 넣어 둘래", "단추 딸깍! 준비 끝", "편하고 좋다~ 낮잠 자기 딱이야"],
+OUTFIT_SAY = {"웰시코기": ["짧은 다리로도 빨라! 멍!", "엉덩이 씰룩씰룩~"],
+              "비글": ["킁킁! 냄새 찾기는 나한테 맡겨!", "귀가 펄럭펄럭~"],
+              "푸들": ["곱슬곱슬 털 어때? 방금 말고 왔어", "우아하게 멍~"],
+              "리트리버": ["뭐든 물어다 줄게! 말만 해!", "헤헤, 다들 안녕~!"],
+              "바둑이": ["멍! 동네 한 바퀴 돌고 왔지", "점이 몇 개게? 세어 봐~"],
+              "멜빵바지": ["멜빵바지 입었다~ 주머니에 꿀 넣어 둘래", "단추 딸깍! 준비 끝", "편하고 좋다~ 낮잠 자기 딱이야"],
               "꿀벌": ["붕붕~ 꿀 찾으러 가 볼까", "더듬이 쫑긋! 꿀 냄새 난다", "윙윙~ 나도 이제 꿀벌이야"],
               "빨간티": ["이 티 입으면 꿀이 더 맛있어", "빨간 티 딱 좋아~ 배는 좀 나왔지만", "(눈은 비밀이야)"],
               "봉제인형": ["난 이제 폭신폭신 인형이야", "단추 눈으로도 다 보여~", "꿰맨 자국은 훈장이야"],
@@ -943,11 +988,21 @@ OUTFIT_SAY = {"멜빵바지": ["멜빵바지 입었다~ 주머니에 꿀 넣어 
               "잠수부": ["바닷속 탐험 준비 완료!", "뽀글뽀글… 숨 참기 연습 중", "오리발 신으니까 발이 길어졌어"],
               "하와이안": ["알로하~ 휴가 왔어!", "얼음 음료 시원하다~", "선글라스 쓰니까 좀 멋있지?"],
               "우주비행사": ["우주로 출발! 3, 2, 1…", "헬멧 쓰니까 숨소리가 크게 들려", "달에도 얼음이 있을까?"],
+              "상자": ["(상자 안에서) 여기 아무도 없어요~", "상자는 못 참지", "배송 중… 부스럭부스럭"],
+              "마네키네코": ["딸랑~ 복 들어와라!", "오늘은 좋은 일이 생길 거야", "방울 소리 좋지?"],
+              "마녀": ["모자가 커서 앞이 잘 안 보여…", "오늘 밤엔 빗자루 타러 갈까", "냐옹~ 주문을 걸어 줄게"],
+              "구름망토": ["…(조용히 지나가는 중)", "구름 망토 펄럭… 은 안 하지만 멋있지?", "수상한 고양이 아님"],
+              "하치와레": ["와~ 이 무늬 좋아!", "이마가 반으로 갈라졌어!", "울지 않아! …조금만"],
               "산타": ["호호호~ 메리 크리스마스!", "콧수염 간지러워…", "착한 아이 명단 확인 중"],
               "왕관": ["오늘부터 나는 얼음 나라 임금님!", "왕관 반짝~ 어울리지?", "에헴, 다들 인사하도록"],
               "디바": ["♪ 라~라라~ 노래할게요!", "오늘은 내가 무대 주인공! ♪", "마이크 체크, 원 투~ ♪"]}
 # what a friend's own clothes make it do now and then: a face and something to say (or a bear's tummy pat)
-OWN_ACTS = {"꿀벌": ("happy", ["붕붕붕~", "꿀 냄새가 나는데?", "윙윙! 날개 파닥파닥"]),
+OWN_ACTS = {"웰시코기": ("happy", ["엉덩이 씰룩~", "다리 짧다고 놀리기 없기!", "총총총총~"]),
+                 "비글": ("star", ["킁킁킁… 간식 냄새!", "이쪽이다! 멍!", "귀가 자꾸 바닥에 닿아"]),
+                 "푸들": ("happy", ["털 손질은 매일매일~", "폭신폭신 만져 볼래?", "산책 전에 머리부터!"]),
+                 "리트리버": ("happy", ["뭐 물어다 줄까?", "모두 내 친구야~", "물놀이 가고 싶다!"]),
+                 "바둑이": ("mischief", ["뼈다귀 어디 묻었더라…", "동네 소식은 내가 다 알지", "멍멍! 누구 왔나?"]),
+                 "꿀벌": ("happy", ["붕붕붕~", "꿀 냄새가 나는데?", "윙윙! 날개 파닥파닥"]),
                  "빨간티": ("happy", ["꿀 생각난다~", "배 통통~ 티가 좀 작나?", "(모자이크 너머로 윙크 중)"]),
                  "봉제인형": ("happy", ["폭신폭신~", "실밥 하나 삐져나왔네", "단추 눈 반짝!"]),
                  "점프슈트": ("happy", ["뭐든 고쳐 줄게!", "지퍼 쭉~", "출동 준비 완료"]),
@@ -957,6 +1012,11 @@ OWN_ACTS = {"꿀벌": ("happy", ["붕붕붕~", "꿀 냄새가 나는데?", "윙�
                  "잠수부": ("happy", ["뽀글뽀글!", "바닥이 바다였으면 좋겠다", "물고기 잡으러 출동!"]),
                  "하와이안": ("happy", ["알로하~", "쭈욱~ 아 시원해", "남쪽 바다 최고!"]),
                  "우주비행사": ("star", ["여기는 펭귄 1호, 이상 무!", "별이 가까워졌어", "둥실둥실~ 무중력이다"]),
+                 "상자": ("happy", ["부스럭부스럭", "상자 최고", "(구멍으로 빼꼼)"]),
+                 "마네키네코": ("happy", ["딸랑딸랑~", "복 받으세요!", "금방울 반짝"]),
+                 "마녀": ("mischief", ["후후후… 주문 중", "모자 속에 간식 숨겨 놨지", "냐하하"]),
+                 "구름망토": ("mischief", ["……", "그림자처럼 살금", "임무 수행 중"]),
+                 "하치와레": ("happy", ["와아~", "헤헤", "오늘도 힘내자!"]),
                  "산타": ("happy", ["호호호!", "선물 배달 가야 하는데~", "방울 달랑달랑"]),
                  "왕관": ("star", ["에헴! 임금님 행차요~", "왕관이 자꾸 미끄러져…", "얼음 나라는 내가 지킨다!"])}
 # three or more in the same clothes: none for now (the shared clothes went; new ones come with each friend's clothes)
@@ -1245,8 +1305,10 @@ GIFTS = ["🌰 도토리", "🐚 조개껍데기", "🍀 네잎클로버", "🌸
          "⭐ 별 모양 돌", "🍄 버섯", "🎈 풍선", "🪶 깃털"]
 GIFTS_SEASON = {"winter": ["❄ 눈송이", "⛄ 작은 눈사람"], "spring": ["🌷 튤립", "🌸 벚꽃잎"],
                 "summer": ["🐚 소라껍데기", "🍉 수박 한 조각"], "autumn": ["🍁 단풍잎", "🌰 밤"]}
-GIFTS_SKIN = {"곰돌이": ["🍯 꿀단지"], "고양이": ["🧶 털실 뭉치", "🐟 멸치"], "펭귄": ["🐟 생선", "🧊 얼음 조각"], "토끼": ["🥕 당근"], "오리": ["🪨 동글동글 조약돌", "🍞 빵 부스러기"],
-              "닭": ["🌾 모이 한 줌", "🥚 달걀"], "개구리": ["🍃 연잎", "🍬 젤리"], "돼지": ["🍠 고구마", "🌰 도토리"]}
+GIFTS_SKIN = {"곰돌이": ["🍯 꿀단지"], "고양이": ["🧶 털실 뭉치", "🐟 멸치"], "펭귄": ["🐟 생선", "🧊 얼음 조각"],
+              "토끼": ["🥕 당근"], "오리": ["🪨 동글동글 조약돌", "🍞 빵 부스러기"],
+              "닭": ["🌾 모이 한 줌", "🥚 달걀"], "개구리": ["🍃 연잎", "🍬 젤리"], "돼지": ["🍠 고구마", "🌰 도토리"],
+              "강아지": ["🦴 뼈다귀", "🎾 테니스공"]}
 
 
 def gift_for(skin, now=None):
@@ -2441,7 +2503,13 @@ def skin_in(text):
     for word, name in aliases.items():
         if word in text and name + ".png" in skin_files():
             return name + ".png"
+    if DOG_WORD.search(text) and "강아지.png" in skin_files():
+        return "강아지.png"
     return None
+
+
+# 개, 멍멍이… but not 두 개, 무지개, 개구리, 개발
+DOG_WORD = re.compile(r"멍멍이|댕댕이|시바\s*(?:견|이누)|(?<![가-힣\d])(?<![가-힣\d]\s)개(?=$|\s|야|랑|한테|로|를|가|는|도|만)|(?<=친구\s)개(?=$|\s|야|를|도|로)")
 
 
 def parse_command(text):
@@ -2556,6 +2624,12 @@ def parse_command(text):
             if who:
                 return "closet_for", (who, key)
             return "closet", key
+    turn = r"\s*(으로|로)?\s*(바꿔|바뀌어|변신|갈아|돌아|될래|돼\s*줘|돼라)"  # the 강아지 changes breed: "비글로 바꿔"
+    for key in DOG_BREEDS:
+        if re.search(rf"({OUTFIT_WORDS[key]}){turn}", t):
+            return "closet_for", ("강아지.png", key)
+    if re.search(rf"시바(견)?{turn}", t):
+        return "undress_for", "강아지.png"
     m = re.search(r"옷\s*(벗|빼)", t)
     if m and skin_in(t[:m.start()]):
         return "undress_for", skin_in(t[:m.start()])
@@ -3530,7 +3604,7 @@ class Pet:
             if not mine:
                 sub.add_command(label="    아직 내 옷이 없어요 (곧 생겨요!)", state="disabled")
             sub.add_separator()
-            sub.add_command(label="옷 벗기", command=p.take_off, state="normal" if p.outfit else "disabled")
+            sub.add_command(label="시바로 돌아가기" if name == "강아지" else "옷 벗기", command=p.take_off, state="normal" if p.outfit else "disabled")
             m.add_cascade(label=f"{name}{' (나)' if p is self else ''} 옷 고르기", menu=sub)
         dressers = [p for p in self.group() if p.skin_name]
         if len(dressers) >= 2:
@@ -7071,10 +7145,10 @@ class Pet:
             win = self.tail_win = (w, c)
             self.tail_drawn = None
         w, c = win
-        if self.tail_drawn != (beat, flip):
-            self.tail_drawn = (beat, flip)
+        if self.tail_drawn != (beat, flip, self.outfit):
+            self.tail_drawn = (beat, flip, self.outfit)
             c.delete("all")
-            for (x, y), colour in cat_tail_cells(beat).items():
+            for (x, y), colour in cat_tail_cells(beat, self.outfit).items():
                 col = (x + 4) if not flip else (cols - 1 - (x + 4))
                 c.create_rectangle(col * z, (y - 7) * z, (col + 1) * z, (y - 6) * z, fill=colour, width=0)
         left = self.x - 4 * z if not flip else self.x + (23 - 2) * z
@@ -7124,6 +7198,23 @@ class Pet:
     def bear_can(self, act):
         """The bear (the new one, 2026-12) has its own moves: honey, pat, yawn."""
         return self.skin_name == "곰돌이.png" and bool(self.skin) and act in self.skin.get("acts", ())
+
+    def dog_wag(self, secs=2.6):
+        """The 강아지, happy: its tail goes and goes. False for anyone else."""
+        if not (self.skin_name == "강아지.png" and self.skin and "wag" in self.skin.get("acts", ())) or self.state not in ("walk", "rest"):
+            return False
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 80)
+        self.set_local("wag", secs)
+        return True
+
+    def dog_chase(self):
+        """Round and round after its own tail, then dizzy."""
+        self.act_t0 = time.time()
+        self.pause = max(self.pause, 80)
+        self.set_local("chase", 20 * 0.14, random.choice(["어? 뒤에 뭐가 있어!", "멍! 꼬리다! 거기 서!", "잡힐 것 같은데…!"]))
+        self.root.after(2300, lambda: getattr(self, "alive", True) and self.local_mood == "chase"
+                        and self.say(random.choice(["어질… 또 놓쳤다", "꼬리가 너무 빨라…", "헥헥… 다음엔 꼭!"]), 1.6, force=True))
 
     def bunny_can(self, act):
         """The bunny's own moves (2026-12): groom (세수), cover (귀로 눈 가리기), carrot (당근 오물오물)."""
@@ -7293,6 +7384,8 @@ class Pet:
             self.knead()  # happy: kneading
         if self.skin_name == "펭귄.png" and self.local_mood == "love":
             self.penguin_happy()  # happy: flippers going
+        if self.local_mood == "love" and random.random() < 0.8:
+            self.dog_wag()  # happy: tail going (the 강아지 only)
         if level >= 3:
             self.hop(-5)
         if time.time() - self.last_bond > 8:
@@ -7729,7 +7822,7 @@ class Pet:
         """Clothes off."""
         if self.outfit:
             self.wear(None)
-            self.set_local("happy", 2.5, "원래대로~ 가벼워!")
+            self.set_local("happy", 2.5, "다시 시바로~ 멍!" if self.skin_name == "강아지.png" else "원래대로~ 가벼워!")
         else:
             self.say("지금 아무것도 안 입었어요~", 2, force=True)
 
@@ -8141,6 +8234,13 @@ class Pet:
         elif kind == "sniff":
             self.pause = max(self.pause, 90)
             self.set_local("star", 2.5, random.choice(["킁킁… 꿀 냄새?", "어디서 달콤한 냄새가…"]))
+        elif kind == "chase":
+            if self.skin and "chase" in self.skin.get("acts", ()) and random.random() < 0.55:
+                self.dog_chase()
+            elif self.dog_wag(3):
+                self.say(random.choice(["(꼬리 살랑살랑)", "멍! 놀자!", "헤헤, 기분 좋다~"]), 1.6)
+            else:
+                self.set_local("happy", 2.5, "멍멍!")
         elif kind == "oink":
             self.hop(-6)
             self.root.after(450, lambda: self.hop(-6))
@@ -8195,7 +8295,7 @@ class Pet:
         elif kind == "persona":
             line = random.choice(self.trait("says"))
             mood = {"고양이": "meh", "토끼": "confused", "돼지": "sleepy",
-                    "닭": "happy", "오리": "star", "개구리": "star"}.get(self.skin_name[:-4], "happy")
+                    "닭": "happy", "강아지": "happy", "오리": "star", "개구리": "star"}.get(self.skin_name[:-4], "happy")
             self.set_local(mood, 3, line)
             if self.skin_name == "닭.png":  # it talks to whoever is near
                 near = [o for o in self.others() if o.free() and abs(o.x - self.x) < 300]

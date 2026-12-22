@@ -7,7 +7,7 @@ cases = {
  "춤춰": ("dance", None), "같이 춤춰": ("play", "dance"), "따라와": ("follow", None), "이리 와": ("follow", None),
  "재워": ("sleep", None), "잘 자": ("sleep", None),
  "친구 토끼": ("friend", "토끼.png"), "토끼 친구 불러": ("friend", "토끼.png"), "친구 불러": ("friend", None),
- "멍멍이 친구": ("friend", None), "개구리 친구": ("friend", "개구리.png"), "친구 보내": ("friend_off", None),
+ "멍멍이 친구": ("friend", "강아지.png"), "개구리 친구": ("friend", "개구리.png"), "친구 보내": ("friend_off", None),
  "수다 떨어": ("play", "chat"), "싸워": ("play", "fight"), "화해해": ("makeup", None), "미안해": ("makeup", None),
  "술래잡기": ("play", "tag"), "낮잠 자자": ("play", "nap"), "코 인사": ("play", "boop"), "등 넘기": ("play", "leap"),
  "타이머 40": ("focus", 40), "타이머 40분": ("focus", 40), "집중 1시간": ("focus", 60), "집중 한 시간 반": ("focus", 90),
