@@ -1,5 +1,5 @@
 """펭귄 전용 옷을 펭귄의 모든 그림에 입혀요: 펭귄@<옷>.png 와 펭귄@<옷>_<표정·동작>.png.
-왕관(시안 penguin_crown_sian.py), 산타(penguin_santa_sian.py, 그림이 위로 3줄 더 커요: 펫의 skin["rise"]). 헬창(penguin_gym_sian.py), 잠수부(penguin_diver_sian.py, 2026-12-22). 2026-12-21 사용자가 고름. 펭귄 그림을 다시 만들면 이것도 다시 돌려요.
+왕관(시안 penguin_crown_sian.py), 산타(penguin_santa_sian.py, 그림이 위로 3줄 더 커요: 펫의 skin["rise"]). 헬창(penguin_gym_sian.py), 잠수부(penguin_diver_sian.py), 하와이안(penguin_hawaii_sian.py), 우주비행사(penguin_space_sian.py, 위로 2줄 더 커요), 2026-12-22. 2026-12-21 사용자가 고름. 펭귄 그림을 다시 만들면 이것도 다시 돌려요.
     python make_penguin_outfits.py [skins 폴더] [옷 이름 ...]   (기본: 펫의 skins 폴더, 모든 옷)"""
 import os, runpy, sys
 from PIL import Image
@@ -11,6 +11,8 @@ C = runpy.run_path(os.path.join(HERE, "penguin_crown_sian.py"), run_name="lib")
 SANTA = runpy.run_path(os.path.join(HERE, "penguin_santa_sian.py"), run_name="lib")
 GYM = runpy.run_path(os.path.join(HERE, "penguin_gym_sian.py"), run_name="lib")
 DIVER = runpy.run_path(os.path.join(HERE, "penguin_diver_sian.py"), run_name="lib")
+HAWAII = runpy.run_path(os.path.join(HERE, "penguin_hawaii_sian.py"), run_name="lib")
+SPACE = runpy.run_path(os.path.join(HERE, "penguin_space_sian.py"), run_name="lib")
 sys.argv = saved
 N = C["N"]
 
@@ -48,7 +50,20 @@ def diver_frame(name, i, img):
     return DIVER["dress"](img, kind, i)
 
 
-OUTFITS = {"왕관": crown_frame, "산타": santa_frame, "헬창": gym_frame, "잠수부": diver_frame}
+KINDS = {"_held": "held", "_sleepy": "sleepy", "_slide": "slide", "": "walk", "_happy": "happy"}
+
+
+def hawaii_frame(name, i, img):
+    return HAWAII["dress"](img, KINDS.get(name, "mood"), i)
+
+
+def space_frame(name, i, img):
+    """2 rows taller than the penguin (the helmet and its antenna): skin["rise"] in the pet"""
+    return SPACE["dress"](img, KINDS.get(name, "mood"), i)
+
+
+OUTFITS = {"왕관": crown_frame, "산타": santa_frame, "헬창": gym_frame, "잠수부": diver_frame,
+           "하와이안": hawaii_frame, "우주비행사": space_frame}
 
 
 def frame(g):
