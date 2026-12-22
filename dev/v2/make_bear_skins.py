@@ -1,8 +1,8 @@
 """Builds the new bear (picked 2026-12-16: honey colour, 통통 body, round ears, flat cream snout) for every picture the
 pet uses: the walking sheet and each mood sheet, made from the bunny's sheets (its faces and steps), with the bear's own
-ears, body, snout, cheeks and colours. The old bear's pictures are kept in bear_orig/ (the first time).
+ears, body, snout, cheeks and colours. The old bear's pictures are in munchi-secret/v2/bear_orig/.
     python make_bear_skins.py [--out folder]   (default: the pet's skins folder)"""
-import json, os, shutil, sys
+import json, os, sys
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 SK = os.path.expanduser("~/.claude/pixel-pet/skins")
@@ -123,12 +123,6 @@ def sheet(src):
     return out
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    keep = os.path.join(HERE, "bear_orig")
-    if OUT == SK and not os.path.isdir(keep):
-        os.makedirs(keep)
-        for f in os.listdir(SK):
-            if f.startswith("곰돌이"):
-                shutil.copy(os.path.join(SK, f), os.path.join(keep, f))
     for f in sorted(os.listdir(SK)):
         if f.startswith("토끼") and f.endswith(".png") and f != "토끼_sleep.png":
             sheet(f).save(os.path.join(OUT, "곰돌이" + f[2:]))

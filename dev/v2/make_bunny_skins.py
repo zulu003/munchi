@@ -1,6 +1,6 @@
 """Writes the bunny's own moves into the pet's skins (drawn in bunny_sian.py):
 토끼_groom.png (세수), 토끼_cover.png (귀로 눈 가리기), 토끼_carrot.png (당근 오물오물). 25x25 frames.
-make_wear_fit.py 토끼 uses act_frames() too: where the bunny is in each frame and which dots are its ears
+munchi-secret/v2/make_wear_fit.py 토끼 uses act_frames() too: where the bunny is in each frame and which dots are its ears
 (they come out through any hat) and its paws and carrot (in front of any neckwear)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
