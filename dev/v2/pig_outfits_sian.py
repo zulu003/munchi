@@ -10,6 +10,7 @@ N = 23
 RING = (255, 255, 255)
 OUTLINE, LIGHT, PINK, EAR_IN, SHADE, EYE, SNOUT = (90, 43, 68), (255, 208, 222), (244, 166, 192), (231, 132, 159), (210, 115, 150), (0, 0, 0), (251, 195, 212)
 EMPTY = (None, RING)
+RING_EYE = (254, 254, 254)  # the white of an eye (the sticker ring is pure white)
 
 
 def sheet(name):
@@ -251,66 +252,65 @@ def ribbon(g, kind, i):
     return g
 
 def armour(g, kind, i):
-    """a steel helmet and plated armour; only the face (eyes and a big orange snout) shows through"""
+    """a boar-shaped steel helmet and plate armour; only the eyes and a big orange snout show"""
     steel, steel_d, steel_l, line = (150, 156, 172), (104, 108, 126), (206, 212, 226), (48, 50, 66)
-    skin, skin_d = (250, 214, 180), (226, 176, 140)
+    skin, snout, snout_d = (250, 214, 180), (240, 132, 96), (150, 56, 40)
     up = kind != "sleep"
-    face = set()
-    for wy in range(9, 15):  # the face window under the helmet's brim (rows of the walking picture)
-        y = wy if up else 26 - wy
-        for x in range(10, 20):
-            face.add((x, y))
+    Y = (lambda wy: wy) if up else (lambda wy: 26 - wy)  # sleeping pictures are upside down
     orig = [row[:] for row in g]
     recolour(g, {PINK: steel, LIGHT: steel_l, SHADE: steel_d, EAR_IN: steel_d, OUTLINE: line})
-    for x, y in face:
-        c = orig[y][x]
-        if c in (PINK, LIGHT):
-            g[y][x] = skin
-        elif c == SHADE:
-            g[y][x] = skin_d
-        elif c == SNOUT:
-            g[y][x] = (240, 132, 96)
-        elif c == OUTLINE:
-            g[y][x] = (150, 56, 40) if orig[y][x - 1] == SNOUT or orig[y][x + 1] == SNOUT else line
-    # the helmet's brim: a dark rim over the face with a lighter edge, frowning down over the eyes
-    by, d = (8, 1) if up else (18, -1)
+    # pointed steel ears: a spike on top of each
+    for ex in (6, 14):
+        y = Y(5) - (1 if up else -1)
+        if 0 <= y < len(g):
+            g[y][ex] = line
+        g[Y(5)][ex] = steel_l
+    # the eye slot: skin only round the eyes, the brim a dark line over them
+    for wy in (10, 11):
+        for x in range(10, 20):
+            if orig[Y(wy)][x] in (PINK, LIGHT, SHADE, EYE, RING):
+                g[Y(wy)][x] = skin if orig[Y(wy)][x] != EYE else EYE
+    if up and kind != "happy":  # big round eyes with whites, the pupil looking ahead
+        for ex in (11, 17):
+            for wy in (10, 11):
+                g[wy][ex - 1] = RING_EYE
+                g[wy][ex] = RING_EYE
+                g[wy][ex + 1] = EYE
     for x in range(9, 20):
-        if solid(g[by][x]):
-            g[by][x] = line
-        if solid(g[by - d][x]) and g[by - d][x] != line:
-            g[by - d][x] = steel_l
-    for ex in (11, 17):  # angry brows: the brim dips at each eye's inner corner
-        y = by + d
-        if (ex + 1, y) in face:
-            g[y][ex + 1] = line
-    # the neck guard and the face window's back edge
+        g[Y(9)][x] = line
+    for x in range(10, 20):
+        if g[Y(8)][x] == steel:
+            g[Y(8)][x] = steel_l
     for wy in range(9, 15):
-        y = wy if up else 26 - wy
-        if solid(g[y][9]):
-            g[y][9] = line
-    ny = 15 if up else 11
-    for x in range(5, 20):
-        if solid(g[ny][x]) and g[ny][x] not in (line,):
-            g[ny][x] = steel_d
-    # rivets on the helmet and the body plates
-    for wx, wy in ((6, 7), (8, 10), (6, 12), (7, 17), (11, 17), (15, 17), (9, 18), (13, 18)):
-        y = wy if up else 26 - wy
-        if g[y][wx] in (steel, steel_d):
-            g[y][wx] = steel_l
-    # the big snout pokes out past the helmet by one pixel
-    for wy in range(12, 15):
-        y = wy if up else 26 - wy
-        if orig[y][20] == OUTLINE:
-            g[y][20] = (240, 132, 96)
-            g[y][21] = (150, 56, 40)
-    # steel hooves: darker sabatons on the bottom rows
-    feet = range(19, 22) if up else range(5, 8)
-    for y in feet:
+        g[Y(wy)][9] = line  # the helmet's cheek plate edge
+    # a big snout poking out two pixels past the visor, a dark jaw guard under it
+    for wy in (12, 13, 14):
+        for x in range(13, 22):
+            if 13 < x < 21 and (orig[Y(wy)][x] in (SNOUT, OUTLINE) or x >= 20):
+                g[Y(wy)][x] = snout
+        g[Y(wy)][13] = line
+        g[Y(wy)][21] = snout_d
+    for x in (16, 19):
+        g[Y(13)][x] = snout_d
+    for x in range(10, 21):
+        if solid(g[Y(15)][x]):
+            g[Y(15)][x] = line
+    # plate seams on the body with rivets, and a neck plate
+    for x in range(5, 10):
+        if solid(g[Y(15)][x]):
+            g[Y(15)][x] = steel_d
+    for sx in (9, 14):
+        for wy in (16, 17, 18):
+            if g[Y(wy)][sx] in (steel, steel_l, steel_d):
+                g[Y(wy)][sx] = steel_d
+        if g[Y(16)][sx + 1] in (steel, steel_l):
+            g[Y(16)][sx + 1] = steel_l
+    # steel greaves on the feet
+    for wy in (19, 20):
         for x in range(N):
-            if g[y][x] == steel_d:
-                g[y][x] = (84, 88, 104)
+            if g[Y(wy)][x] == steel_d:
+                g[Y(wy)][x] = (84, 88, 104)
     return g
-
 
 
 OUTFITS = [("돼지 저금통", "반들반들 도자기, 등에 동전 구멍, 꽃 그림", bank), ("멧돼지", "갈색 털, 등 갈기, 작은 엄니", boar),
