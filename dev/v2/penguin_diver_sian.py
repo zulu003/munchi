@@ -16,6 +16,8 @@ PAL = {"g": (170, 228, 246), "G": (236, 252, 255), "f": (40, 58, 96), "s": (24, 
 EYE, GLINT = (0, 0, 0), (255, 255, 255)
 BEAK = ((255, 177, 0), (224, 138, 0))
 EMPTY = (None, (255, 255, 255))
+BELLY = (244, 246, 248)
+FUR = ((84, 110, 122), (58, 79, 90), (122, 150, 163))
 
 
 def put(g, x0, y0, rows):
@@ -29,8 +31,12 @@ def mask(g, up=False):
     """a diving mask round both eyes: dark frame, pale glass with the eyes still behind it, a strap to the back.
     up: pushed up onto the forehead (asleep)"""
     eyes = [(x, y) for y in range(N) for x in range(N) if g[y][x] == EYE]
+    if not eyes:  # heart or star eyes: whatever is coloured on the face round the eyes
+        plain = EMPTY + BEAK + (OUTLINE, BELLY) + FUR
+        eyes = [(x, y) for y in range(4, 10) for x in range(4, N) if g[y][x] not in plain]
     if not eyes:
         return None
+    keep = set(eyes)
     x0, x1 = min(x for x, _ in eyes) - 1, max(x for x, _ in eyes) + 1
     y0, y1 = min(y for _, y in eyes), max(y for _, y in eyes)
     if up:
@@ -43,7 +49,7 @@ def mask(g, up=False):
             inside = y0 <= y <= y1 and x0 <= x <= x1
             if not inside:
                 g[y][x] = PAL["f"]
-            elif up or g[y][x] not in (EYE, GLINT):
+            elif up or ((x, y) not in keep and g[y][x] != GLINT):
                 g[y][x] = PAL["g"]
     for gx, gy in ((x1, y0), (x1 - 1, y0)):  # a shine on the glass
         if 0 <= gy < N and g[gy][gx] == PAL["g"]:
