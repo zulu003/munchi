@@ -130,10 +130,11 @@ FEET = {  # rows from the body's bottom line down
     "push": ["...BEEBBBBBBBBBEEBBEEB...",
              "..BEEB........BBBBBBBB...",
              "..BBBB..................."],
+    # (nothing past x 1: the white rim needs x 0, or the foot is cut off at the window's edge)
     "air":  ["..BEEEBBBBBBBBBEEBBEEB...",
              ".BEEEB........BEEBBEEB...",
-             "BEEB..........BBBBBBBB...",
-             "BBB......................"],
+             ".BEEB.........BBBBBBBB...",
+             ".BBB....................."],
     "down": ["..BEEBBBBBBBBBBEEBBEEB...",
              "..BBBB........BEEBBEEB...",
              "..............BBBBBBBB..."],
