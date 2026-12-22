@@ -1,4 +1,4 @@
-"""돼지 옷 시안 (2026-12-22, 사용자가 고른 세 벌): 돼지 저금통, 멧돼지, 황금 돼지.
+"""돼지 옷 시안 (2026-12-22): 돼지 저금통, 멧돼지, 황금 돼지, 피글린 느낌, 리본 돼지, 갑옷 돼지.
 옷은 몸에 붙어 같이 움직여요(고양이 때 사용자가 정함). 돼지 칸은 23칸, 몸 하나가 통째로 둥근 모양이에요.
     python pig_outfits_sian.py [out folder]"""
 import os, sys
@@ -250,11 +250,74 @@ def ribbon(g, kind, i):
     put(g, 0, b - 5 if up else b - 6, rows, pal)
     return g
 
+def armour(g, kind, i):
+    """a steel helmet and plated armour; only the face (eyes and a big orange snout) shows through"""
+    steel, steel_d, steel_l, line = (150, 156, 172), (104, 108, 126), (206, 212, 226), (48, 50, 66)
+    skin, skin_d = (250, 214, 180), (226, 176, 140)
+    up = kind != "sleep"
+    face = set()
+    for wy in range(9, 15):  # the face window under the helmet's brim (rows of the walking picture)
+        y = wy if up else 26 - wy
+        for x in range(10, 20):
+            face.add((x, y))
+    orig = [row[:] for row in g]
+    recolour(g, {PINK: steel, LIGHT: steel_l, SHADE: steel_d, EAR_IN: steel_d, OUTLINE: line})
+    for x, y in face:
+        c = orig[y][x]
+        if c in (PINK, LIGHT):
+            g[y][x] = skin
+        elif c == SHADE:
+            g[y][x] = skin_d
+        elif c == SNOUT:
+            g[y][x] = (240, 132, 96)
+        elif c == OUTLINE:
+            g[y][x] = (150, 56, 40) if orig[y][x - 1] == SNOUT or orig[y][x + 1] == SNOUT else line
+    # the helmet's brim: a dark rim over the face with a lighter edge, frowning down over the eyes
+    by, d = (8, 1) if up else (18, -1)
+    for x in range(9, 20):
+        if solid(g[by][x]):
+            g[by][x] = line
+        if solid(g[by - d][x]) and g[by - d][x] != line:
+            g[by - d][x] = steel_l
+    for ex in (11, 17):  # angry brows: the brim dips at each eye's inner corner
+        y = by + d
+        if (ex + 1, y) in face:
+            g[y][ex + 1] = line
+    # the neck guard and the face window's back edge
+    for wy in range(9, 15):
+        y = wy if up else 26 - wy
+        if solid(g[y][9]):
+            g[y][9] = line
+    ny = 15 if up else 11
+    for x in range(5, 20):
+        if solid(g[ny][x]) and g[ny][x] not in (line,):
+            g[ny][x] = steel_d
+    # rivets on the helmet and the body plates
+    for wx, wy in ((6, 7), (8, 10), (6, 12), (7, 17), (11, 17), (15, 17), (9, 18), (13, 18)):
+        y = wy if up else 26 - wy
+        if g[y][wx] in (steel, steel_d):
+            g[y][wx] = steel_l
+    # the big snout pokes out past the helmet by one pixel
+    for wy in range(12, 15):
+        y = wy if up else 26 - wy
+        if orig[y][20] == OUTLINE:
+            g[y][20] = (240, 132, 96)
+            g[y][21] = (150, 56, 40)
+    # steel hooves: darker sabatons on the bottom rows
+    feet = range(19, 22) if up else range(5, 8)
+    for y in feet:
+        for x in range(N):
+            if g[y][x] == steel_d:
+                g[y][x] = (84, 88, 104)
+    return g
+
+
 
 OUTFITS = [("돼지 저금통", "반들반들 도자기, 등에 동전 구멍, 꽃 그림", bank), ("멧돼지", "갈색 털, 등 갈기, 작은 엄니", boar),
            ("황금 돼지", "온몸 금빛, 반짝반짝", gold),
            ("피글린 느낌", "얼룩 피부, 금귀걸이, 엄니, 가죽 옷", piglin),
-           ("리본 돼지", "목에 감은 빨간 리본, 목 뒤 큰 리본, 심드렁한 눈", ribbon)]
+           ("리본 돼지", "목에 감은 빨간 리본, 목 뒤 큰 리본, 심드렁한 눈", ribbon),
+           ("갑옷 돼지", "강철 투구와 갑옷, 리벳, 얼굴과 코만 쏙", armour)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("놀람", "_oops", "mood"),
         ("잠", "_sleep", "sleep")]
 
