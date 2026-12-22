@@ -174,23 +174,57 @@ def magic(g, kind, i):
 
 # ---------------------------------------------------------------- 3. 당근 토끼
 def carrot(g, kind, i):
-    rows = list(body_rows(g, kind))
-    orange, orange_d, line = (246, 140, 50), (214, 100, 30), (176, 76, 20)
-    dress_body(g, kind, orange, orange_d)
-    for k, y in enumerate(rows[1:-1]):  # the carrot's little ridges
-        xs = [x for x in range(N) if g[y][x] == orange]
-        if xs and k % 2 == 0:
-            x = xs[0] + 2 + (k % 4)
-            if g[y][x] == orange:
-                g[y][x] = line
-                if g[y][x + 1] == orange:
-                    g[y][x + 1] = line
-    # green leaves sprout from between the ears
-    if kind != "sleep":
-        top = head_top(g)
-        put(g, 10, top - 4, [".g..", "gGg.", ".gG.", "..g."], {"g": (90, 180, 70), "G": (60, 140, 50)}, over=False)
+    """a whole carrot costume: orange from the top of the head to the toes with only the face showing,
+    ridges across it, a pointed tip between the feet and a bushy green top between the ears"""
+    orange, orange_d, ridge, line = (248, 138, 40), (220, 104, 24), (196, 84, 20), (150, 66, 20)
+    leaf, leaf_d = (96, 186, 72), (58, 140, 50)
+    by = bottom(g)
+    if kind == "sleep":
+        top = 9
+        face = set()
     else:
-        put(g, 9, 6, ["g.g", "GgG", ".G."], {"g": (90, 180, 70), "G": (60, 140, 50)}, over=False)
+        top = head_top(g)
+        eyes = [(x, y) for y in range(top, top + 9) for x in range(N) if g[y][x] in (EYE, NOSE, (255, 170, 190), (240, 130, 150))]
+        if eyes:
+            ex0, ex1 = min(x for x, _ in eyes) - 2, max(x for x, _ in eyes) + 2
+            ey0, ey1 = min(y for _, y in eyes) - 1, max(y for _, y in eyes) + 2
+        else:
+            ex0, ex1, ey0, ey1 = 10, 21, top + 3, top + 8
+        face = {(x, y) for y in range(ey0, ey1 + 1) for x in range(ex0, ex1 + 1)
+                if not ((y in (ey0, ey1)) and (x in (ex0, ex1)))}  # rounded corners
+    for y in range(top, len(g)):
+        for x in range(N):
+            if (x, y) in face:
+                continue
+            if g[y][x] == FUR:
+                g[y][x] = orange
+            elif g[y][x] == FUR_D:
+                g[y][x] = orange_d
+    for (x, y) in face:  # the face opening's rim
+        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if (x + a, y + b) not in face and g[y + b][x + a] in (orange, orange_d):
+                g[y + b][x + a] = orange_d
+    # ridges: short darker lines across the carrot, staggered
+    for k, y in enumerate(range(top + 2, by)):
+        xs = [x for x in range(N) if g[y][x] == orange]
+        if not xs or k % 3:
+            continue
+        for x0 in ((xs[0] + 1, xs[-1] - 2) if k % 2 else (xs[0] + 2, xs[-1] - 3)):
+            for x in (x0, x0 + 1):
+                if g[y][x] == orange:
+                    g[y][x] = ridge
+    # the carrot's tip pokes down between the feet
+    mx = middle(g, by - 1)
+    put(g, mx - 1, by + 1, ["lol", ".l."], {"l": line, "o": orange_d}, over=False)
+    # a bushy green top between the ears
+    if kind != "sleep":
+        put(g, 10, top - 5, ["g.G.g", ".gGg.", "gGgGg", ".GgG."], {"g": leaf, "G": leaf_d}, over=False)
+        for y in range(top - 2, top):  # the ears come out of the costume: orange at their base
+            for x in range(N):
+                if g[y][x] in (FUR, FUR_D):
+                    g[y][x] = orange
+    else:
+        put(g, 9, 5, ["g.G.g", "gGgGg", ".GgG."], {"g": leaf, "G": leaf_d}, over=False)
     return g
 
 
@@ -263,7 +297,7 @@ def police(g, kind, i):
 
 
 OUTFITS = [("달토끼", "우주복, 유리 헬멧, 달 배지, 산소통", moon), ("마술 모자", "까만 마술 모자에 쏙", magic),
-           ("당근", "주황 당근 옷, 귀 사이 잎", carrot), ("시계 토끼", "빨간 조끼, 나비넥타이, 회중시계", clock),
+           ("당근", "머리부터 발끝까지 당근, 무성한 잎", carrot), ("시계 토끼", "빨간 조끼, 나비넥타이, 회중시계", clock),
            ("경찰", "남색 제복, 배지, 모자", police)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("세수", "_groom", "groom"),
         ("잠", "_sleep", "sleep")]
