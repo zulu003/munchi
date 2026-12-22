@@ -140,10 +140,6 @@ def gold(g, kind, i):
     for x, y in ((5, top + 3), (6, top + 2), (5, top + 4)):
         if g[y][x] in (au, au_d, au_l):
             g[y][x] = shine
-    if kind != "sleep":
-        # a red lucky pouch on a gold cord round the neck, hanging at the chest
-        py = top + 9
-        put(g, 13, py, [".kk.", "rRRr", "RrrR", ".RR."], {"k": (255, 214, 70), "r": (200, 30, 40), "R": (232, 56, 60)})
     if kind in ("happy", "walk"):  # it glitters
         for k, (x, y) in enumerate(((1, 3), (21, 4), (0, 12))):
             if (i + k) % 3 == 0 and not solid(g[y][x]):
@@ -152,7 +148,7 @@ def gold(g, kind, i):
 
 
 OUTFITS = [("돼지 저금통", "반들반들 도자기, 등에 동전 구멍, 꽃 그림", bank), ("멧돼지", "갈색 털, 등 갈기, 작은 엄니", boar),
-           ("황금 돼지", "온몸 금빛, 빨간 복주머니", gold)]
+           ("황금 돼지", "온몸 금빛, 반짝반짝", gold)]
 COLS = [("걷기", "", "walk"), ("기쁨", "_happy", "happy"), ("들어 올리기", "_held", "held"), ("놀람", "_oops", "mood"),
         ("잠", "_sleep", "sleep")]
 
