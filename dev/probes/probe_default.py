@@ -8,6 +8,7 @@ src = src.replace('kernel32.CreateMutexW(None, False, "pixel-pet-munchi")', 'Non
 results = []
 def run(settings):
     g = {"__name__": "probe", "__file__": PET}; exec(compile(src, "pet", "exec"), g)
+    g["season_today"] = lambda *a, **k: None  # no Christmas/New Year party in the middle of the test
     g["SETTINGS_FILE"] = "probe-default.json"; g["STATE_FILE"] = "probe-default-state.json"
     if os.path.exists("probe-default.json"):
         os.remove("probe-default.json")
