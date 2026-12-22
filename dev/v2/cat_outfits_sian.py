@@ -342,13 +342,15 @@ def hachiware(g, kind, i):
         cx, etop, ebot = 14.5, 10, 11
         if kind == "curl":
             cx, etop, ebot = 15, 13, 14
-    split_top = etop - 3
+    head_row = head_top(g)[0] if kind != "curl" else 0
+    split_top = max(etop - 3, head_row + 1)
     for y in range(N):
         for x in range(N):
             c = g[y][x]
             if c not in FURS:
                 continue
-            blue = y <= ebot and not (y >= split_top and abs(x + 0.5 - cx - 0.5) <= (y - split_top) * 0.7 + 0.5)
+            in_ears = y <= head_row  # the ears stay all blue: the split starts below them
+            blue = y <= ebot and (in_ears or not (y >= split_top and abs(x + 0.5 - cx - 0.5) <= (y - split_top) * 0.7 + 0.5))
             if kind == "curl":
                 blue = blue and y >= 6
             g[y][x] = (HW_BLUE if blue else HW_WHITE)[c]
