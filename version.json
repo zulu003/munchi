@@ -1,25 +1,12 @@
 {
- "version": "1.2.0",
- "notes": "14가지가 바뀌었어요",
+ "version": "1.2.1",
+ "notes": "개구리와 데빌의 옷 그림이 친구 고르기 목록에 섞여 나오던 것을 고쳤어요.",
  "changes": [
-  "고양이 업데이트: 꼬리를 세워 살랑살랑 흔들어요. 가끔 앞발을 접고 식빵을 굽고, 쓰다듬어 주면 꾹꾹이를 해요.",
-  "원반을 물고 있을 때 파티가 열려도 원반을 계속 물고 다니지 않아요.",
-  "모니터 프로그램처럼 화면 전체에 보이지 않는 창이 떠 있어도 창 위에 올라갈 수 있어요.",
-  "펭귄 업데이트: 걸을 때 뒤뚱뒤뚱 흔들려요. 쓰다듬으면 날개를 파닥이고, 들어 올리면 신나서 마구 파닥여요. 가끔 물고기를 던졌다 꿀꺽 삼켜요.",
-  "개구리 업데이트: 날벌레가 날아오면 혀를 쭉 뻗어 잡아먹어요. 목을 풍선처럼 부풀리며 개굴개굴 울어요. 점프할 때 쭈그렸다가 쭉 늘어나며 폴짝 뛰어요.",
-  "처음 뭉치를 만나는 사람의 기본 친구가 펭귄이 됐어요. 이미 쓰던 친구는 그대로예요.",
-  "곰돌이를 처음부터 새로 그렸어요. 꿀빛 털에 동글동글 통통한 곰이 됐어요. 설치 화면의 마스코트도 펭귄으로 바뀌었어요.",
-  "곰이 꿀 간식을 받으면 꿀단지에 앞발을 넣어 냠냠 먹어요. 다 먹고 나면 배를 통통 두드리고, 가끔 기지개를 켜며 하품도 해요.",
-  "개구리를 처음부터 새로 그렸어요. 작고 동글한 개구리가 머리 위 혹 속의 눈으로 두리번거려요. 이제 뭉치의 모든 친구가 직접 그린 그림이에요.",
-  "개구리 옷이 개구리 몸에 꼭 맞게 바뀌었어요. 폴짝 뛸 때도 모자와 목도리가 몸을 따라 움직여요.",
-  "데빌 옷이 데빌 몸에 꼭 맞게 바뀌었어요. 모자는 뿔 사이에 쏙, 목도리는 위 데빌을 따라 통통 뛰어요.",
-  "데빌이 새로워졌어요. 위아래 데빌이 가는 쪽을 보고, 뾰족 꼬리와 박쥐 날개가 생겼어요. 가끔 아래 데빌이 힘들어서 위 데빌을 떨어뜨리고, 살금살금 다가가 친구를 왁! 놀래 줘요. 옷을 입으면 삼지창 대신 옷에 어울리는 도구를 들어요.",
-  "데빌 꼬리 점이 몸에서 떨어져 보이던 것을 고쳤어요.",
-  "토끼 업데이트: 가끔 앞발로 세수를 하고, 숨겨 둔 당근을 오물오물 먹어요. 깜짝 놀라면 긴 귀로 눈을 가리고 덜덜 떨다가 빼꼼 내다봐요."
+  "개구리와 데빌의 옷 그림이 친구 고르기 목록에 섞여 나오던 것을 고쳤어요."
  ],
  "files": {
   "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "47aaefbb68e1620c9a5fc6f4061cfc1eef910f26a6ff9a09ad44751e6a95e725",
+  "desktop/desktop_pet.pyw": "374f136c821955a02a4d864ddc299c75c32722e75f44b0aa421e4cd79e86fb48",
   "desktop/skins/개구리.json": "5e4fd5f1d6a024f8550656ad9393399ae0bffb1ab2b3eb7a169326870d2b8287",
   "desktop/skins/개구리.png": "1326f9192a39e853a8b63af9e574131fe56b4c69c7c48b3763eabc69706ed4db",
   "desktop/skins/개구리_angry.png": "4619bc77940a16a3fd6e6df13c25f6479226aa6188754dcdfb0b0ddd4c4edee6",
@@ -561,11 +548,11 @@
   "desktop/skins/펭귄_slide.png": "e85e667fe504c50c9a53ddfc1adcd41eacc075713f178da880b1a800fb4938bf",
   "desktop/skins/펭귄_sneeze.png": "1224b770cedaae2259a092f23a1e49e19e865d80b1ea4a761c40024be9d5f2c5",
   "desktop/skins/펭귄_star.png": "a6d728317466ca295729d1b50e38382fbbdac021f2c0578c3f1e73926d8bce02",
-  "mod/pixel-pet/.claude-plugin/plugin.json": "c8da19effc1b7e1084b96034138ad22dda215e488ee8d4bf3aa2b21157f6e9f0",
+  "mod/pixel-pet/types/index.d.ts": "bac6df8e83c1aaf74d8ec602b26085481cb8966170ad634402f459f12bc37ced",
   "mod/pixel-pet/hooks/hooks.json": "d842d789476d67282d0f04b7e5fdc68a3d981ccec65dd79cfa2d11eed13fb828",
   "mod/pixel-pet/hooks/register.tsx": "05d03f88644765aedd57ed0e4e80bfb30b49018e7dbc64a935784723c264aca1",
   "mod/pixel-pet/hooks/skins.ts": "c45194cb504cdd8d3ddf4a8449133d06c30bcae9d3773006188cfe61fd4d3d58",
-  "mod/pixel-pet/types/index.d.ts": "bac6df8e83c1aaf74d8ec602b26085481cb8966170ad634402f459f12bc37ced"
+  "mod/pixel-pet/.claude-plugin/plugin.json": "c8da19effc1b7e1084b96034138ad22dda215e488ee8d4bf3aa2b21157f6e9f0"
  },
  "remove": [
   "desktop/skins/강아지.json",

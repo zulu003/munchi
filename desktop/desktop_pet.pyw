@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.2.0"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.2.1"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -495,7 +495,6 @@ def cat_tail_cells(beat):
 # The penguin's flippers out at its sides, beating (picked 2026-12-16): when happy, petted, or lifted up (twice as fast)
 PENGUIN_FLIPPERS = {"art": (["..AA", ".ABB", "ABCB", "ABCB", "ABB.", ".AA."], [".AA.", "ABBA", "ABCB", "ABCB", ".ABB", "..AA"]),
                     "drop": 3, "colours": ("#11111A", "#546E7A", "#7A96A3")}
-PENGUIN_DARK = ("#11111A", "#2C2C36", "#545462")  # the flippers of the almost black penguin in the rubber glove
 # The frog's tongue act (picked 2026-12-16): the far end of the tongue and the fly, outside the frog's own square.
 # Cells (x, y) in skin dots facing right, for each picture of 개구리_tongue (0.14 s each).
 FROG_PINK, FROG_PINK2, FLY_BODY, FLY_WING = "#F06E8C", "#C84664", "#282832", "#96AFD7"
@@ -749,7 +748,7 @@ def xp_for(level):
 
 # first run: three cards, then five things to try (each worth GUIDE_XP)
 GUIDE_MISSIONS = [("pat", "뭉치 쓰다듬기 (클릭)"), ("snack", "간식 주기 (우클릭)"), ("talk", "말 걸기"),
-                  ("ball", "공 던져 주기 (우클릭 → 공)"), ("friend", "친구 한 명 부르기")]
+                  ("outfit", "옷 입혀 보기 (우클릭 → 옷장)"), ("friend", "친구 한 명 부르기")]
 GUIDE_XP = 10
 # today's play: only playing with Munchi (the person asked: no focus or timers, nothing that feels like a duty)
 DAILY_PLAY = {"pat": ("쓰다듬기", 3, 5), "snack": ("간식 주기", 1, 3), "ball": ("공 던져 주기", 1, 3),
@@ -938,6 +937,249 @@ def _rows(rows, pal, dx, dy):
     return {(dx + i, dy + j): pal[ch] for j, row in enumerate(rows) for i, ch in enumerate(row) if ch in pal}
 
 
+def wear_ribbon(a):
+    hx, hy = a["head"]
+    return _rows([".oo...oo.", "ohbo.ohbo", "obbsokbso", "obso.obso", ".oo...oo."],
+                 {"o": "#8A2F52", "b": "#F28BB0", "s": "#D45F8A", "h": "#FFD6E5", "k": "#B8406E"},
+                 hx + max(0, a["head_w"] // 2 - 7), hy - 3)
+
+
+def wear_flower(a):
+    hx, hy = a["head"]
+    return _rows(["..o..", ".opo.", "opcpo", ".opo.", "..o.."], {"o": "#C2577A", "p": "#FFB3CF", "c": "#FFD84A"},
+                 hx - a["head_w"] // 2, hy - 1)
+
+
+def wear_beanie(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    m = {(hx - ww // 2 + i, hy - 3 + j) for j, ww in enumerate([w - 6, w - 2, w]) for i in range(ww)}
+    px = _shade(m, "#5C1A22", "#D94A4A", "#A8323A", "#F28080")
+    for i in range(w + 2):  # ribbed band
+        x = hx - (w + 2) // 2 + i
+        px[(x, hy)] = "#5C1A22" if i in (0, w + 1) else ("#F2ECE4" if i % 2 else "#D8CFC4")
+        px[(x, hy + 1)] = "#5C1A22"
+    for q in [(hx - 1, hy - 5), (hx, hy - 5), (hx - 2, hy - 4), (hx + 1, hy - 4)]:
+        px[q] = "#8A7A5A"
+    px[(hx - 1, hy - 4)], px[(hx, hy - 4)] = "#FFFFFF", "#FFF4D8"
+    return px
+
+
+def wear_scarf(a):
+    nx, ny = a["neck"]
+    w = a["neck_w"]
+    px = _shade(_rect(nx - w // 2, ny, w, 3) | _rect(nx + w // 2 - 4, ny + 3, 3, 3), "#1F4D3A", "#3FA36B", "#2C7A50", "#7FD6A0")
+    for q in list(px):
+        if px[q] != "#1F4D3A" and (q[0] + q[1]) % 4 == 0:
+            px[q] = "#F2ECE4"
+    return px
+
+
+def wear_glasses(a):
+    px = {}
+    (lx, ly), (rx, ry) = a["eyes"]
+    for cx, cy in ((lx, ly), (rx, ry)):
+        x0, y0 = round(cx - 1.5), round(cy - 1.5)
+        for i in range(4):
+            for j in range(4):
+                if (i in (0, 3)) != (j in (0, 3)):
+                    px[(x0 + i, y0 + j)] = "#2B1D1D"
+        px[(x0 + 2, y0 + 1)] = "#FFFFFF"
+    for x in range(round(lx + 2.5), round(rx - 1.5)):
+        px[(x, round(ly - 0.5))] = "#2B1D1D"
+    return px
+
+
+def wear_bowtie(a):
+    nx, ny = a["neck"]
+    if a.get("tie") == "small":  # little birds: a tie their own size
+        return _rows(["oo.oo", "obkho", "oo.oo"], {"o": "#1C2557", "b": "#4A63C9", "k": "#1C2557", "h": "#8FA3EE"}, nx - 2, ny)
+    return _rows(["oo...oo", "obbobho", "obsksbo", "osbobso", "oo...oo"],
+                 {"o": "#1C2557", "b": "#4A63C9", "s": "#33479B", "k": "#1C2557", "h": "#8FA3EE"}, nx - 3, ny - 1)
+
+
+def wear_gradcap(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    px = _shade(_rect(hx - w // 2 - 1, hy - 4, w + 2, 2), "#15151C", "#3A3A48", "#2A2A33", "#5A5A6E")
+    px.update(_shade(_rect(hx - w // 2 + 2, hy - 2, w - 4, 3), "#15151C", "#2A2A33", "#22222A", "#3A3A48"))
+    px[(hx, hy - 4)] = "#F4C542"
+    for j in range(4):
+        px[(hx + w // 2 - 1 + (1 if j else 0), hy - 3 + j)] = "#F4C542" if j < 3 else "#D39A2A"
+    return px
+
+
+def wear_crown(a):
+    hx, hy = a["head"]
+    return _rows(["o..o..o..", "oo.oho.oo", "obhobboso", "obbbrbbso", "osbbbbsso", "ooooooooo"],
+                 {"o": "#7A4A12", "b": "#F4C542", "s": "#D39A2A", "h": "#FFF2B0", "r": "#E5485F"}, hx - 4, hy - 5)
+
+
+def wear_collar(a):
+    nx, ny = a["neck"]
+    w = a["neck_w"]
+    px = _shade(_rect(nx - w // 2 - 1, ny + 1, w + 2, 2), "#5E1414", "#C0392B", "#8F2222", "#E86A5C")
+    for i in range(w + 2):  # ermine trim
+        px[(nx - (w + 2) // 2 + i, ny)] = "#2B1D1D" if i % 3 == 1 else ("#FFFFFF" if i % 2 else "#E8E4EE")
+    px[(nx, ny + 1)], px[(nx - 1, ny + 1)] = "#F4C542", "#D39A2A"
+    return px
+
+
+def wear_starpin(a):
+    hx, hy = a["head"]
+    return _rows(["..o..", ".obo.", "obhbo", ".obo.", ".o.o."], {"o": "#A06A12", "b": "#F4C542", "h": "#FFF2B0"},
+                 hx + max(0, a["head_w"] // 2 - 4), hy - 2)
+
+
+def _collar(a, out, base, shade, hi, trim=None, dots=None):
+    nx, ny = a["neck"]
+    w = a["neck_w"]
+    px = _shade(_rect(nx - w // 2 - 1, ny + 1, w + 2, 2), out, base, shade, hi)
+    for i in range(w + 2):
+        px[(nx - (w + 2) // 2 + i, ny)] = trim[i % len(trim)] if trim else out
+    if dots:
+        for i in range(1, w, 3):
+            px[(nx - w // 2 + i, ny + 1)] = dots
+    return px
+
+
+def wear_starcape(a):
+    return _collar(a, "#2E1957", "#7B4FC9", "#5A35A0", "#B08AF0", trim=["#F4C542", "#D39A2A"], dots="#FFF2B0")
+
+
+def wear_chefhat(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    m = {(hx - ww // 2 + i, hy - 7 + j) for j, ww in enumerate([w - 8, w - 3, w - 2, w - 2, w - 4]) for i in range(max(2, ww))}
+    m |= _rect(hx - (w - 4) // 2, hy - 2, w - 4, 3)
+    px = _shade(m, "#8C8C99", "#FFFFFF", "#E2E2EA", "#FFFFFF")
+    for i in range(w - 4):
+        px[(hx - (w - 4) // 2 + i, hy - 2)] = "#8C8C99" if i in (0, w - 5) else "#D8D8E2"
+    return px
+
+
+def wear_kerchief(a):
+    nx, ny = a["neck"]
+    w = a["neck_w"]
+    m = set()
+    for j, ww in enumerate([w, w - 4, w - 8, w - 12]):
+        if ww >= 2:
+            m |= {(nx - ww // 2 + i, ny + j) for i in range(ww)}
+    px = _shade(m, "#6B1010", "#E5484D", "#B8323A", "#FF8A8A")
+    for (x, y) in list(px):
+        if px[(x, y)] == "#E5484D" and (x + 2 * y) % 4 == 0:
+            px[(x, y)] = "#FFFFFF"
+    return px
+
+
+def wear_flowercrown(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    px = {}
+    for i in range(w):
+        px[(hx - w // 2 + i, hy)] = "#3E8A4A" if i % 2 else "#5FAE4E"
+    for k, x in enumerate(range(hx - w // 2 + 1, hx + w // 2 - 1, 4)):
+        petal, mid = (["#FFB3CF", "#FFFFFF", "#FFE27A"][k % 3], "#F4A640" if k % 3 != 2 else "#E5485F")
+        for q in ((x, hy - 2), (x - 1, hy - 1), (x + 1, hy - 1), (x, hy)):
+            px[q] = petal
+        px[(x, hy - 1)] = mid
+    return px
+
+
+def wear_heartlocket(a):
+    nx, ny = a["neck"]
+    w = a["neck_w"]
+    px = {(nx - w // 2 + i, ny): "#F4C542" for i in range(0, w, 2)}
+    px.update(_rows(["o.o", "ooo", ".o."], {"o": "#E5485F"}, nx - 1, ny + 1))
+    px[(nx - 1, ny + 1)] = "#FF9AAE"
+    return px
+
+
+def wear_santahat(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    m = {(hx - ww // 2 + i + (2 - j) // 2, hy - 5 + j) for j, ww in enumerate([3, 5, w - 4, w - 2]) for i in range(ww)}
+    px = _shade(m, "#6B0F1A", "#D7263D", "#A81B2E", "#F26B7A")
+    for i in range(w + 2):
+        px[(hx - (w + 2) // 2 + i, hy - 1)] = "#FFFFFF" if i % 2 else "#E8E4EE"
+        px[(hx - (w + 2) // 2 + i, hy)] = "#9A96A6"
+    for q in ((hx + 1, hy - 7), (hx + 2, hy - 7), (hx + 1, hy - 6), (hx + 2, hy - 6)):
+        px[q] = "#FFFFFF"
+    return px
+
+
+def wear_redscarf(a):
+    nx, ny = a["neck"]
+    w = a["neck_w"]
+    px = _shade(_rect(nx - w // 2, ny, w, 3) | _rect(nx - w // 2 + 1, ny + 3, 3, 3), "#5E1414", "#D7263D", "#A81B2E", "#F26B7A")
+    for q in list(px):
+        if px[q] != "#5E1414" and q[0] % 3 == 0:
+            px[q] = "#FFFFFF"
+    return px
+
+
+def wear_witchhat(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    m = {(hx - ww // 2 + i + (1 if j < 2 else 0), hy - 8 + j) for j, ww in enumerate([1, 2, 3, 4, 5, 6]) for i in range(ww)}
+    px = _shade(m, "#24123F", "#5B3A9E", "#432A78", "#8A6AD0")
+    for i in range(6):
+        px[(hx - 3 + i, hy - 3)] = "#F29C38" if i not in (0, 5) else "#24123F"
+    for i in range(w + 4):
+        px[(hx - (w + 4) // 2 + i, hy - 2)] = "#24123F"
+    px[(hx, hy - 3)] = "#FFE27A"
+    return px
+
+
+def wear_orangebow(a):
+    nx, ny = a["neck"]
+    return _rows(["oo...oo", "obbobho", "obsksbo", "osbobso", "oo...oo"],
+                 {"o": "#7A3A0A", "b": "#F29C38", "s": "#D9761E", "k": "#4B2E83", "h": "#FFD08A"}, nx - 3, ny - 1)
+
+
+# a yellow raincoat, or a sky-blue one on a skin that is yellow itself ("rain": "blue" in its wear spots)
+RAIN = {"yellow": ("#7A5A12", "#FFD84A", "#E0B030", "#FFF2B0", "#F4C542"),
+        "blue": ("#1E4F7A", "#5BB8F0", "#3A8FC9", "#C2E8FF", "#3A8FC9")}
+
+
+def wear_rainhat(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    out, base, shade, hi, trim = RAIN[a.get("rain", "yellow")]
+    m = {(hx - ww // 2 + i, hy - 3 + j) for j, ww in enumerate([w - 6, w - 2, w]) for i in range(ww)}
+    px = _shade(m, out, base, shade, hi)
+    for i in range(w + 4):
+        px[(hx - (w + 4) // 2 + i, hy)] = out if i in (0, w + 3) else trim
+    return px
+
+
+def wear_raincoat(a):
+    out, base, shade, hi, trim = RAIN[a.get("rain", "yellow")]
+    return _collar(a, out, base, shade, hi, trim=[trim], dots="#FFFFFF")
+
+
+def wear_strawhat(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    px = _shade(_rect(hx - (w - 6) // 2, hy - 4, w - 6, 3), "#8A6A2A", "#F2D27A", "#D9B45A", "#FFF0B8")
+    for i in range(w - 6):
+        px[(hx - (w - 6) // 2 + i, hy - 2)] = "#D94A4A" if i not in (0, w - 7) else "#8A6A2A"
+    px.update(_shade(_rect(hx - (w + 6) // 2, hy - 1, w + 6, 2), "#8A6A2A", "#F2D27A", "#D9B45A", "#FFF0B8"))
+    return px
+
+
+def wear_pot(a):
+    hx, hy = a["head"]
+    w = a["head_w"]
+    px = _shade(_rect(hx - (w - 2) // 2, hy - 4, w - 2, 4), "#3A3A44", "#A9AEB8", "#7D828C", "#E3E6EC")
+    for i in range(w + 2):
+        px[(hx - (w + 2) // 2 + i, hy)] = "#3A3A44" if i in (0, w + 1) else "#5C606A"
+    for x in (hx - (w - 2) // 2 - 2, hx + (w - 2) // 2 + 1):
+        px[(x, hy - 3)] = px[(x + 1 if x < hx else x - 1, hy - 3)] = "#3A3A44"
+    px[(hx - 1, hy - 5)] = px[(hx, hy - 5)] = "#3A3A44"
+    return px
+
+
 # name: (on the head, on the face and body)
 # 곰돌이's secret: a teal twin-tail wig and a singer's outfit, drawn for its own shape (head and neck spots)
 DIVA_PAL = {'o': '#16545A', 'b': '#40CCC6', 's': '#249C9C', 'h': '#9CF0E8', 'k': '#2C2C38', 'p': '#F45492', 'G': '#D6DAE2', 'g': '#A8AEBA', 'd': '#787E8C', 'K': '#3A3A46', 'J': '#22222C', 't': '#40CCC6', 'T': '#167878'}
@@ -957,33 +1199,28 @@ def wear_diva_outfit(a):
     return _rows(rows, DIVA_PAL, nx + dx, ny + dy)
 
 
-OUTFITS = {"멜빵바지": ((), ()),  # 곰돌이's own: drawn into its pictures (곰돌이@멜빵바지*.png), nothing on top
-           "꿀벌": ((), ()), "빨간티": ((), ()), "봉제인형": ((), ()), "점프슈트": ((), ()), "볼빨간곰": ((), ()), "반반곰": ((), ()),
-           "왕관": ((), ()), "산타": ((), ()), "헬창": ((), ()), "잠수부": ((), ()), "하와이안": ((), ()), "우주비행사": ((), ()),  # 펭귄's own
+OUTFITS = {"러블리": ((wear_ribbon, wear_flower), ()),
+           "겨울": ((wear_beanie,), (wear_scarf,)),
+           "똑똑이": ((wear_gradcap,), (wear_glasses, wear_bowtie)),
+           "왕실": ((wear_crown,), (wear_collar,)),
+           "별빛": ((wear_starpin,), (wear_starcape,)),
+           "셰프": ((wear_chefhat,), (wear_kerchief,)),
+           "베프": ((wear_flowercrown,), (wear_heartlocket,)),
+           "산타": ((wear_santahat,), (wear_redscarf,)),
+           "마녀": ((wear_witchhat,), (wear_orangebow,)),
+           "우비": ((wear_rainhat,), (wear_raincoat,)),
+           "밀짚모자": ((wear_strawhat,), ()),
+           "냄비": ((wear_pot,), ()),
            "디바": ((wear_diva_hair,), (wear_diva_outfit,))}
-# each friend has clothes of its own, designed for its body (2026-12-21: the shared clothes went).
-#   ("own", friend): that friend's, always there; ("egg", friend): only ever found by chance, never asked for or listed
-OUTFIT_RULES = {"멜빵바지": ("own", "곰돌이"), "꿀벌": ("own", "곰돌이"), "빨간티": ("own", "곰돌이"), "봉제인형": ("own", "곰돌이"),
-                "점프슈트": ("own", "곰돌이"), "볼빨간곰": ("own", "곰돌이"), "반반곰": ("own", "곰돌이"),
-                "왕관": ("own", "펭귄"), "산타": ("own", "펭귄"), "헬창": ("own", "펭귄"), "잠수부": ("own", "펭귄"), "하와이안": ("own", "펭귄"), "우주비행사": ("own", "펭귄"), "디바": ("egg", "곰돌이")}
-OUTFIT_WORDS = {"멜빵바지": "멜빵|오버올", "꿀벌": "꿀벌|벌\\s*옷", "빨간티": "빨간\\s*티|티셔츠", "봉제인형": "봉제|인형",
-                "점프슈트": "점프\\s*슈트|정비복|작업복", "볼빨간곰": "볼빨간\\s*곰|볼빨간|검은\\s*곰|까만\\s*곰", "반반곰": "반반\\s*곰|반반|흑백",
-                "왕관": "왕관|크라운", "산타": "산타|콧수염|수염", "헬창": "헬창|운동복|아령|머리띠", "잠수부": "잠수부|잠수복|스노클|물안경|오리발",
-                "하와이안": "하와이안|하와이|알로하|피서|선글라스|꽃무늬", "우주비행사": "우주비행사|우주복|우주인|우주\\s*헬멧"}
-
-
-def outfit_owner(key):
-    """The friend (skin root) the clothes belong to, or None."""
-    rule = OUTFIT_RULES.get(key)
-    return rule[1] if rule and rule[0] in ("own", "egg") else None
-
-
-def dressed_look(name, key):
-    """The pictures of a friend in its clothes, when they are drawn into the friend itself: 곰돌이@멜빵바지.png"""
-    if not name or not key:
-        return None
-    look = f"{name[:-4]}@{key}.png"
-    return look if os.path.exists(os.path.join(SKIN_DIR, look)) else None
+# outfits that are not there from the start: what opens them
+OUTFIT_RULES = {"별빛": ("level", 20), "셰프": ("level", 30), "베프": ("hearts", 4),
+                "산타": ("season", "christmas"), "마녀": ("season", "halloween"),
+                "우비": ("weather", "rain"), "밀짚모자": ("weather", "hot"), "냄비": ("prank", None),
+                "디바": ("egg", "곰돌이")}  # only ever found by chance, never asked for or listed
+OUTFIT_WORDS = {"러블리": "러블리|리본|꽃핀", "겨울": "겨울|비니|목도리|털모자", "똑똑이": "똑똑이|안경|학사모|나비\\s*넥타이",
+                "왕실": "왕실|왕관|망토|공주|왕자", "별빛": "별빛|별\\s*핀|별\\s*망토", "셰프": "셰프|요리사|요리\\s*모자",
+                "베프": "베프|꽃\\s*왕관|하트\\s*목걸이", "산타": "산타", "마녀": "마녀", "우비": "우비|비옷",
+                "밀짚모자": "밀짚", "냄비": "냄비"}
 
 
 def outfit_pixels(anchors, key, layer, solid=lambda x, y: False):
@@ -998,35 +1235,28 @@ def outfit_pixels(anchors, key, layer, solid=lambda x, y: False):
     return px
 
 
-OUTFIT_SAY = {"멜빵바지": ["멜빵바지 입었다~ 주머니에 꿀 넣어 둘래", "단추 딸깍! 준비 끝", "편하고 좋다~ 낮잠 자기 딱이야"],
-              "꿀벌": ["붕붕~ 꿀 찾으러 가 볼까", "더듬이 쫑긋! 꿀 냄새 난다", "윙윙~ 나도 이제 꿀벌이야"],
-              "빨간티": ["이 티 입으면 꿀이 더 맛있어", "빨간 티 딱 좋아~ 배는 좀 나왔지만", "(눈은 비밀이야)"],
-              "봉제인형": ["난 이제 폭신폭신 인형이야", "단추 눈으로도 다 보여~", "꿰맨 자국은 훈장이야"],
-              "점프슈트": ["정비 준비 완료!", "주머니가 많아서 좋아~", "하얀 털에 주황 옷, 잘 어울리지?"],
-              "볼빨간곰": ["볼이 빨개졌어~ 부끄러워", "까만 털 반짝반짝", "(눈은 비밀이야)"],
-              "반반곰": ["반은 하양, 반은 까망!", "오늘 기분도 반반이야", "(눈은 비밀이야)"],
-              "헬창": ["오늘은 등 운동 하는 날!", "단백질… 물고기로 충전!", "하나 둘! 하나 둘!"],
-              "잠수부": ["바닷속 탐험 준비 완료!", "뽀글뽀글… 숨 참기 연습 중", "오리발 신으니까 발이 길어졌어"],
-              "하와이안": ["알로하~ 휴가 왔어!", "얼음 음료 시원하다~", "선글라스 쓰니까 좀 멋있지?"],
-              "우주비행사": ["우주로 출발! 3, 2, 1…", "헬멧 쓰니까 숨소리가 크게 들려", "달에도 얼음이 있을까?"],
-              "산타": ["호호호~ 메리 크리스마스!", "콧수염 간지러워…", "착한 아이 명단 확인 중"],
-              "왕관": ["오늘부터 나는 얼음 나라 임금님!", "왕관 반짝~ 어울리지?", "에헴, 다들 인사하도록"],
-              "디바": ["♪ 라~라라~ 노래할게요!", "오늘은 내가 무대 주인공! ♪", "마이크 체크, 원 투~ ♪"]}
-# what a friend's own clothes make it do now and then: a face and something to say (or a bear's tummy pat)
-OWN_ACTS = {"꿀벌": ("happy", ["붕붕붕~", "꿀 냄새가 나는데?", "윙윙! 날개 파닥파닥"]),
-                 "빨간티": ("happy", ["꿀 생각난다~", "배 통통~ 티가 좀 작나?", "(모자이크 너머로 윙크 중)"]),
-                 "봉제인형": ("happy", ["폭신폭신~", "실밥 하나 삐져나왔네", "단추 눈 반짝!"]),
-                 "점프슈트": ("happy", ["뭐든 고쳐 줄게!", "지퍼 쭉~", "출동 준비 완료"]),
-                 "볼빨간곰": ("love", ["볼 빨개지는 중~", "부끄부끄", "까만 털이라 밤엔 안 보여~"]),
-                 "반반곰": ("mischief", ["후후후…", "반은 착하고 반은 장난꾸러기", "어느 쪽이 진짜 나게?"]),
-                 "헬창": ("happy", ["으쌰! 한 세트 더!", "이 정도는 워밍업이지", "식스팩 만져 볼래?"]),
-                 "잠수부": ("happy", ["뽀글뽀글!", "바닥이 바다였으면 좋겠다", "물고기 잡으러 출동!"]),
-                 "하와이안": ("happy", ["알로하~", "쭈욱~ 아 시원해", "남쪽 바다 최고!"]),
-                 "우주비행사": ("star", ["여기는 펭귄 1호, 이상 무!", "별이 가까워졌어", "둥실둥실~ 무중력이다"]),
-                 "산타": ("happy", ["호호호!", "선물 배달 가야 하는데~", "방울 달랑달랑"]),
-                 "왕관": ("star", ["에헴! 임금님 행차요~", "왕관이 자꾸 미끄러져…", "얼음 나라는 내가 지킨다!"])}
-# three or more in the same clothes: none for now (the shared clothes went; new ones come with each friend's clothes)
-UNIFORMS = []
+OUTFIT_SAY = {"러블리": ["리본 달았어요~ 어때요?", "꽃단장 완료!", "오늘은 러블리하게~"],
+              "겨울": ["따뜻하다~ 포근포근", "겨울 준비 끝!", "털모자 최고!"],
+              "똑똑이": ["에헴, 똑똑해 보이죠?", "오늘부터 박사님이에요", "안경 쓰니까 잘 보여요!"],
+              "왕실": ["짐이 왔노라~!", "오늘부터 왕이에요 👑", "다들 인사하거라~"]}
+OUTFIT_SAY.update({"별빛": ["반짝반짝~ ✨", "별님이 된 것 같아!"], "셰프": ["오늘의 셰프 등장!", "맛있는 거 만들어 줄게~"],
+                   "베프": ["베프 옷이다~ ♥", "우리 평생 친구 맞지?"], "산타": ["호호호~ 메리 크리스마스!", "선물 배달 갑니다~"],
+                   "마녀": ["수리수리 마수리~!", "마법 걸어 줄까?"], "우비": ["비 와도 괜찮아!", "첨벙첨벙 준비 완료!"],
+                   "밀짚모자": ["여름 준비 끝!", "시원하다~"], "냄비": ["히히 어때? 멋지지?"],
+                   "디바": ["♪ 라~라라~ 노래할게요!", "오늘은 내가 무대 주인공! ♪", "마이크 체크, 원 투~ ♪"]})
+# everybody in the same clothes, three or more of them: a little secret
+UNIFORMS = [{"id": "uniform-" + k, "outfit": k, "name": name, "lines": lines} for k, name, lines in [
+    ("러블리", "러블리 클럽", ["우리 다 리본!", "꺄~ 맞춤이다", "러블리 파워!"]),
+    ("겨울", "눈사람 클럽", ["다 같이 포근포근~", "눈 오면 눈사람 만들자!", "털모자 삼총사!"]),
+    ("똑똑이", "스터디 모임", ["다 같이 공부하자!", "시험 범위 어디까지야?", "흠흠, 다들 안경 썼구나"]),
+    ("왕실", "왕실 행차", ["물렀거라~ 행차하신다!", "에헴!", "짐들이 왔노라~"]),
+    ("별빛", "별빛 합창단", ["반짝반짝 작은 별~", "아름답게 비치네~", "✨✨✨"]),
+    ("셰프", "요리 교실", ["오늘은 다 같이 요리!", "재료 준비 완료!", "맛있어져라~"]),
+    ("베프", "베프 연합", ["우리 다 베프야!", "평생 같이 놀자 ♥", "사랑해 다들~"]),
+    ("산타", "산타 원정대", ["선물 배달 출발!", "루돌프는 어디 있지?", "호호호~"]),
+    ("마녀", "마녀 집회", ["수리수리~", "마수리~!", "얍!!"]),
+    ("우비", "빗속 산책단", ["첨벙첨벙~", "비 오는 날 최고!", "웅덩이 찾자!"]),
+    ("밀짚모자", "여름 캠프", ["바다 가자~!", "수박 먹자!", "캠프파이어 하자!"])]]
 OUTFIT_PAD = 12  # skin pixels of room round a skin for its clothes
 
 
@@ -2103,9 +2333,9 @@ HELP_TABS = [
         ("단짝 누구야?", "단짝·라이벌 보기", "1.0.20", True),
     ]),
     ("옷장·집", "🏠", "#E8A87C", [
-        ("옷장", "옷장이 떨어지고 다 같이 갈아입어요", "1.0.13", True), ("멜빵바지 입어", "친구마다 자기 옷 입기", "1.0.13", True),
+        ("옷장", "옷장이 떨어지고 다 같이 갈아입어요", "1.0.13", True), ("리본 입어", "원하는 옷 입기", "1.0.13", True),
         ("옷 벗어", "원래 모습으로", "1.0.13", True), ("초코 맛으로 바꿔", "도넛·식빵·버거는 옷 대신 맛이 바뀌어요", "1.0.41", True),
-        ("곰돌이한테 멜빵바지 입혀", "친구를 골라서 옷 입히기", "1.0.42", True), ("뭉치 집", "다 같이 집에 들어가 자요", "1.0.20", True),
+        ("고양이한테 왕관 씌워", "친구를 골라서 옷 입히기", "1.0.42", True), ("다 같이 산타 옷 입어", "모두 똑같은 옷", "1.0.42", True), ("뭉치 집", "다 같이 집에 들어가 자요", "1.0.20", True),
         ("일어나", "집에서 자는 친구들 깨우기", "1.0.20", True), ("선물 상자", "산책 선물 모아 보기", "1.0.20", True),
         ("모임 도감", "찾은 모임 보기", "1.0.10", True), ("내 생일은 ○○월 ○○일", "생일에 축하해 줘요", "1.0.12", False),
     ]),
@@ -2148,7 +2378,7 @@ HELP_GROUPS = [  # the help card: (title, colour, examples); ○○ is a blank t
     ("찾기 · 열기 · 계산", "#C9A7F0", ["○○ 찾아줘", "검색 ○○", "유튜브 ○○", "다운로드 열어", "바로가기 ○○ C:\\폴더", "3*45+12"]),
     ("AI", "#E8A87C", ["클로드 열어", "챗지피티 열어", "제미나이 열어", "AI 열어", "클로드한테 ○○ 물어봐"]),
     ("놀기", "#F7B2D9", ["간식", "공", "파티", "친구 토끼", "수다 떨어", "싸워", "화해해", "춤춰", "따라와", "친밀도",
-              "내 생일은 ○○월 ○○일", "옷장", "멜빵바지 입어", "옷 벗어", "뭉치 집", "일어나", "선물 상자",
+              "내 생일은 ○○월 ○○일", "옷장", "리본 입어", "옷 벗어", "뭉치 집", "일어나", "선물 상자",
               "단짝 누구야?", "내 이름은 ○○", "나 ○○ 좋아해"]),
     ("뭉치", "#B8B0A8", ["방해금지 1시간", "30분 숨어", "나와", "스킨 고양이", "크기 작게", "이웃 켜", "○○한테 놀러 가", "설정 내보내기", "업데이트"]),
 ]
@@ -2929,28 +3159,17 @@ def load_skin_set(name):
     if flav in FLAVOURS.get(root, ()):  # a flavour: the food's own json, with its own spots for caps
         spec.update(spec.get("flavours", {}).get(flav, {}))
     zoom = skin_zoom(int(spec.get("zoom", SKIN_ZOOM)))  # screen pixels per skin pixel
-    # clothes drawn taller than the friend (a glove standing up off the penguin's head): the frames are as wide
-    # as the friend's own and taller; they are drawn with their bottom where the friend's would be ("rise")
-    frame_w = None
-    if flav and flav not in FLAVOURS.get(root, ()):
-        try:
-            frame_w = tk.PhotoImage(file=os.path.join(SKIN_DIR, root + ".png")).height()
-        except Exception:
-            frame_w = None
-    skin = load_skin(os.path.join(SKIN_DIR, name), zoom, frame_w)
-    skin["rise"] = max(0, skin["h"] - skin["w"]) if frame_w else 0
-    skin["h"] -= skin["rise"]
+    skin = load_skin(os.path.join(SKIN_DIR, name), zoom)
     skin["moods"] = {}
     for mood in MOODS:
         path = os.path.join(SKIN_DIR, f"{base}_{mood}.png")
         if os.path.exists(path):
-            skin["moods"][mood] = load_skin(path, zoom, frame_w)
+            skin["moods"][mood] = load_skin(path, zoom)
     skin["cheeks"] = [(0.28, 0.62), (0.72, 0.62)]  # fractions of the frame
     fw, fh = skin["w"] / zoom, skin["h"] / zoom
     skin["cheeks"] = [(x / fw, y / fh) for x, y in spec.get("cheeks", [])] or skin["cheeks"]
     skin["look"] = base
     skin["head"] = head_of(skin["right"][0])
-    skin["head"] = (skin["head"][0], skin["head"][1] - skin["rise"])
     if spec.get("head"):  # where hats go, when the top of the picture is not the head (a raised trident)
         skin["head"] = (float(spec["head"][0]), float(spec["head"][1]) * zoom)
     skin["wear"] = wear_spots(skin, spec)
@@ -2963,14 +3182,14 @@ def load_skin_set(name):
     for act in spec.get("acts", []):
         path = os.path.join(SKIN_DIR, f"{base}_{act}.png")
         if os.path.exists(path):
-            skin["moods"][act] = load_skin(path, zoom, frame_w)
+            skin["moods"][act] = load_skin(path, zoom)
             skin["acts"].append(act)
     # walking pictures of another look, chosen now and then (the devil glancing back, sneaking): name_alt.png
     skin["alts"] = {}
     for alt in spec.get("alts", []):
         path = os.path.join(SKIN_DIR, f"{base}_{alt}.png")
         if os.path.exists(path):
-            skin["alts"][alt] = load_skin(path, zoom, frame_w)
+            skin["alts"][alt] = load_skin(path, zoom)
     # what a move puts beside the frame (the devil on top falling off to the side): name_act_side.png,
     # frames {act: width} wide, left of the frame facing right
     skin["sides"] = {}
@@ -2988,7 +3207,7 @@ def load_skin_set(name):
     for mood, pose in spec.get("poses", {}).items():
         path = os.path.join(SKIN_DIR, f"{base}_{pose}.png")
         if os.path.exists(path):
-            skin["poses"][mood] = load_skin(path, zoom, frame_w)
+            skin["poses"][mood] = load_skin(path, zoom)
     return skin
 
 
@@ -3207,9 +3426,10 @@ def skin_files():
     # a mood picture (name_happy.png) belongs to its skin, not a skin of its own
     # a time-of-day look (name@아침.png) is worn by its skin, not picked on its own
     # and so is any other picture of a skin's own (name_curl.png asleep, name_poke.png, ...): moves, not skins
+    # (nor its fitted clothes: 개구리_옷_겨울.png belongs to 개구리, though there is no 개구리_옷.png)
     own = {f[:-4] for f in names}
     return sorted(f for f in names if "@" not in f and not any(f[:-4].endswith("_" + m) for m in MOODS)
-                  and not ("_" in f and f[:-4].rsplit("_", 1)[0] in own))
+                  and not any(f[:i] in own for i, ch in enumerate(f[:-4]) if ch == "_"))
 
 
 # ---------- the pet ----------
@@ -3509,6 +3729,8 @@ class Pet:
             had_settings = True
         except (OSError, ValueError):
             saved, had_settings = None, False
+        if saved and "_" in saved and saved not in skin_files() and saved.split("_")[0] + ".png" in skin_files():
+            saved = saved.split("_")[0] + ".png"  # its clothes were picked as if a friend: back to that friend
         if saved and saved in skin_files():  # (a move picture picked by mistake once: back to the default)
             self.set_skin(saved, quiet=True)
         elif had_settings and not self.fresh and not saved and OLD_DEFAULT_SKIN in skin_files():
@@ -3664,28 +3886,26 @@ class Pet:
                 m.add_cascade(label=f"{name} 맛 바꾸기", menu=sub)
                 continue
             have = p.outfits_for()
-            mine = [k for k in OUTFITS if OUTFIT_RULES.get(k, ("",))[0] != "egg" and outfit_owner(k) in (None, name)]
-            for k in mine:
+            for k in OUTFITS:
+                if k == "냄비" or OUTFIT_RULES.get(k, ("",))[0] == "egg":
+                    continue
                 if k in have:
                     sub.add_command(label=("✓ " if p.outfit == k else "    ") + k,
                                     command=lambda p=p, k=k: self.summon_closet(k, only=[p]))
                 else:
                     sub.add_command(label="    " + k + " (아직 잠겨 있어요)", state="disabled")
-            if not mine:
-                sub.add_command(label="    아직 내 옷이 없어요 (곧 생겨요!)", state="disabled")
             sub.add_separator()
             sub.add_command(label="옷 벗기", command=p.take_off, state="normal" if p.outfit else "disabled")
             m.add_cascade(label=f"{name}{' (나)' if p is self else ''} 옷 고르기", menu=sub)
         dressers = [p for p in self.group() if p.skin_name and not p.is_food()]
         if len(dressers) >= 2:
             same = tk.Menu(m, tearoff=0)
-            have = set.intersection(*(set(p.closet_choices()) for p in dressers))  # only what every one of them has
+            have = set().union(*(set(p.outfits_for()) for p in dressers))
             for k in OUTFITS:
-                if k in have:
+                if k != "냄비" and k in have:
                     same.add_command(label=k, command=lambda k=k: self.summon_closet(k, everyone=True))
-            if have:
-                m.add_separator()
-                m.add_cascade(label="다 같이 똑같이 입기", menu=same)
+            m.add_separator()
+            m.add_cascade(label="다 같이 똑같이 입기", menu=same)
 
     def fill_friend_menu(self):
         m = self.friend_menu
@@ -4506,7 +4726,7 @@ class Pet:
         today = time.strftime("%Y-%m-%d")
         d = load_settings().get("daily_play") or {}
         if d.get("date") != today:
-            keys = random.sample(sorted(k for k in DAILY_PLAY if k != "outfit" or self.closet_choices()), 3)
+            keys = random.sample(sorted(DAILY_PLAY), 3)
             d = {"date": today, "list": [[k, random.randint(DAILY_PLAY[k][1], DAILY_PLAY[k][2]), 0] for k in keys],
                  "done": False, "told": False}
             save_settings(daily_play=d)
@@ -7616,8 +7836,10 @@ class Pet:
             self.knead()  # happy: kneading
         if self.skin_name == "펭귄.png" and self.local_mood == "love":
             self.penguin_happy()  # happy: flippers going
-        if level >= 3:
+        if level >= 3 or self.outfit == "러블리":
             self.hop(-5)
+        if self.outfit == "러블리" and time.time() - self.last_bond > 8:
+            self.bond(1)  # one more heart's worth for the bow
         if time.time() - self.last_bond > 8:
             self.last_bond = time.time()
             self.bond(2)
@@ -7717,7 +7939,6 @@ class Pet:
 
     def play_ball(self):
         self.play_done("ball")
-        self.mission("ball")
         new = self.opened_items("toy")
         if new and random.random() < 0.4:
             self.earn("ball")
@@ -8050,27 +8271,10 @@ class Pet:
             self.mission("outfit")
             self.play_done("outfit")
         self.outfit = key
-        self.dress_skin()
         if self.skin_name:
             worn = load_settings().get("outfits", {})
             worn[self.skin_name[:-4]] = key
             save_settings(outfits={k: v for k, v in worn.items() if v})
-        self.last_drawn = None
-
-    def dress_skin(self):
-        """Clothes drawn into the friend's own pictures (곰돌이@멜빵바지): show those pictures while they are on."""
-        if not self.skin_name or not self.skin or self.is_food():
-            return
-        want = dressed_look(self.skin_name, self.outfit)
-        if self.skin.get("dressed") == want:
-            return
-        try:
-            skin = load_skin_set(want or self.skin_name)
-        except Exception:
-            return
-        skin["dressed"] = want
-        skin["look"] = skin_look(self.skin_name)[:-4]  # still this friend's own look (the time-of-day check)
-        self.skin = skin
         self.last_drawn = None
 
     def set_flavour(self, flav):
@@ -8110,7 +8314,7 @@ class Pet:
             root = self.skin_name[:-4]
             now = flavour_of(root)
             return [f for f in FLAVOURS[root] if f != now] or FLAVOURS[root]
-        return list(self.outfits_for())
+        return [k for k in self.outfits_for() if k != "냄비"]
 
     def outfits_for(self):
         """The clothes this one can have now: the first four, and what level, hearts, the day or the weather opened."""
@@ -8118,8 +8322,7 @@ class Pet:
         out = []
         for k in OUTFITS:
             rule = OUTFIT_RULES.get(k)
-            if (rule is None or rule[0] == "own" and self.skin_name and self.skin_name[:-4] == rule[1]
-                    or rule[0] == "level" and main.level >= rule[1]
+            if (rule is None or rule[0] == "level" and main.level >= rule[1]
                     or rule[0] == "hearts" and heart_level(self.hearts()) >= rule[1]
                     or rule[0] == "season" and (getattr(main, "event", None) or {}).get("id") == rule[1]
                     or rule[0] == "weather" and main.weather and main.weather[0] == rule[1]):
@@ -8132,7 +8335,7 @@ class Pet:
         return {"level": f"그 옷은 레벨 {value}이 되면 옷장에 들어와요!", "hearts": "그 옷은 하트 4개인 친구만 입을 수 있어요 ♥",
                 "season": "그 옷은 특별한 날에만 옷장에 들어와요~",
                 "weather": "그 옷은 비 오는 날에만 꺼낼 수 있어요" if value == "rain" else "그 옷은 더운 날에만 꺼낼 수 있어요",
-                "own": f"그 옷은 {value}만 입을 수 있어요~ 다들 자기 옷이 따로 생길 거예요!"}.get(kind, "그 옷은 아직 없어요")
+                "prank": "그건… 옷이 아닌데요? 😅"}.get(kind, "그 옷은 아직 없어요")
 
     def summon_closet(self, want=None, surprise=False, only=None, line=None, everyone=False):
         """The wardrobe drops in; everyone goes in one by one and comes out in something new."""
@@ -8159,12 +8362,6 @@ class Pet:
         elif want and not target.is_food() and want not in target.outfits_for():
             target.set_local("meh", 3, self.locked_note(want))
             return
-        if not any(p.closet_choices() for p in (only or self.group()) if p.skin):  # nobody has clothes of their own yet
-            if not surprise:
-                target.set_local("meh", 3, random.choice(["아직 내 옷이 없어요~ 곧 생길 거예요!", "내 옷은 지금 만드는 중이래요!"]))
-            if reuse is not None:
-                reuse.destroy()
-            return
         l, t, r, b = self.where()
         side = random.choice([-1, 1])
         x = target.x + target.W / 2 + side * random.uniform(150, 260)
@@ -8178,14 +8375,14 @@ class Pet:
             c.surprise = surprise
         now = time.time()
         self.next_prank = max(self.next_prank, now + 120)
-        line_up = [p for p in (only or self.group()) if p.skin and p.state != "held" and not (reuse and p.dress)
-                   and p.closet_choices()]
+        line_up = [p for p in (only or self.group()) if p.skin and p.state != "held" and not (reuse and p.dress)]
         uniform = None
         dressers = [p for p in line_up if not p.is_food()]
         if surprise and len(dressers) >= 3 and random.random() < 0.2:  # now and then: everyone the same
             common = set(dressers[0].outfits_for())
             for p in dressers[1:]:
                 common &= set(p.outfits_for())
+            common.discard("냄비")
             uniform = random.choice(sorted(common)) if common else None
         until = now + 30 + 12 * len(line_up)
         for p in line_up:
@@ -8195,7 +8392,7 @@ class Pet:
                 p.skit_until = until
                 p.play, p.goal = None, None
                 continue
-            avail = p.closet_choices()
+            avail = [k for k in p.outfits_for() if k != "냄비"]
             special = [k for k in avail if OUTFIT_RULES.get(k, ("",))[0] in ("season", "weather")]
             if want and everyone:
                 key = want if want in p.outfits_for() else random.choice(avail)
@@ -8210,15 +8407,15 @@ class Pet:
             if (p.skin_name == "곰돌이.png" and not (want and p is target) and not everyone and not uniform
                     and p.outfit != "디바" and random.random() < (0.6 if time.strftime("%m-%d") == "03-09" else 0.04)):
                 key = "디바"
-            p.dress = {"closet": c, "outfit": key, "until": until, "prank": False}
+            prank = p.skin_name == "데빌.png" and key != want and not uniform and random.random() < 0.25
+            p.dress = {"closet": c, "outfit": "냄비" if prank else key, "until": until, "prank": prank}
             p.skit_until = until
             p.play, p.goal = None, None
         close = [p for p in line_up if heart_level(p.hearts()) >= 3 and not p.dress["prank"] and not p.is_food()]
         if not uniform and not only and not everyone and not want and len(close) >= 2 and random.random() < 0.5:  # best friends: matching clothes
             a, b2 = random.sample(close, 2)
-            if a.dress["outfit"] in b2.outfits_for():  # only clothes both of them can wear
-                b2.dress["outfit"] = a.dress["outfit"]
-                a.dress["pair"], b2.dress["pair"] = b2, a
+            b2.dress["outfit"] = a.dress["outfit"]
+            a.dress["pair"], b2.dress["pair"] = b2, a
         words = [line] if line else [f"다 같이 {want} 입자~!", "모두 똑같이 입어 보자!"] if everyone else (["어? 옷장이 나타났다!", "어디서 옷장이 떨어졌지?", "앗, 옷장이다! 들어가 볼까?"]
                                      if surprise else ["옷장이다~!", "옷 갈아입을 시간!", "뭐 입지?"]
                                      if not target.is_food() else ["옷장이다~! 무슨 맛이 될까?", "맛 바꾸러 가자~!"])
@@ -8272,10 +8469,9 @@ class Pet:
             self.root.after(500 + 300 * i, lambda o=o: (o.set_local("oops", 1.8), o.hop(-7), o.say(
                 random.choice(["깜짝이야!", "으악!", "언제 들어가 있었어?!"]), 1.6, force=True)))
         self.root.after(2600, lambda: f.say(random.choice(["히히, 나도 옷 갈아입을래!", "숨어 있었지롱~"]), 2, force=True))
-        if f.closet_choices():
-            f.dress = {"closet": c, "outfit": random.choice(f.closet_choices()), "until": time.time() + 60, "prank": False,
-                       "flavour": f.is_food()}
-            f.skit_until = time.time() + 60
+        f.dress = {"closet": c, "outfit": random.choice(f.closet_choices()), "until": time.time() + 60, "prank": False,
+                   "flavour": f.is_food()}
+        f.skit_until = time.time() + 60
 
     def check_uniform(self):
         crew = [p for p in self.group() if p.skin and not p.is_food()]
@@ -8441,7 +8637,12 @@ class Pet:
             self.set_local("star", 2.5, "짠!")
             later = self.root.after
             pair = d.get("pair")
-            if together or (pair is not None and getattr(pair, "alive", True) and pair.dress is None and pair.outfit == key):
+            if d.get("prank"):  # the devil comes out in a cooking pot
+                later(1000, lambda: self.set_local("mischief", 2.5, random.choice(OUTFIT_SAY["냄비"])))
+                for i, o in enumerate(o for o in self.group() if o is not self and o.state in ("walk", "rest") and o.dress is None):
+                    later(2000 + 500 * i, lambda o=o: (o.set_local("happy", 2.5), o.hop(-5), o.say(
+                        random.choice(["푸하하 그게 뭐야~", "냄비다 냄비!", "배 아파 ㅋㅋㅋ"]), 1.8, force=True)))
+            elif together or (pair is not None and getattr(pair, "alive", True) and pair.dress is None and pair.outfit == key):
                 buddy = together[0] if together else pair
                 later(1000, lambda: (self.set_local("love", 3, random.choice(["우리 커플룩이야~!", "똑같지? 헤헤"])), buddy.hop(-6)))
                 later(2300, lambda: buddy.set_local("love", 3, random.choice(["커플룩 최고!", "우리 쌍둥이 같아 ♥"])))
@@ -8470,29 +8671,62 @@ class Pet:
     def outfit_act(self):
         """What the clothes make it do."""
         k = self.outfit
+        main = self.friend_of or self
+        w = main.weather[0] if main.weather else None
         near = [o for o in self.others() if o.free() and abs(o.x - self.x) < 260]
         later = self.root.after
-        if k == "멜빵바지":
-            if self.bear_can("pat") and random.random() < 0.5:
-                self.act_t0 = time.time()
-                self.pause = max(self.pause, 40)
-                self.set_local("pat", 2.4, random.choice(["멜빵바지 배 통통~", "주머니에 꿀 있나?"]))
+        if k == "왕실":
+            self.set_local("mischief", 2.5, random.choice(["에헴~", "짐의 나라는 평화롭구나", "다들 인사하거라~"]))
+            if near:
+                o = random.choice(near)
+                later(1200, lambda: (o.hop(-4), o.say(random.choice(["네, 전하!", "(꾸벅)", "만세~!"]), 1.6, force=True)))
+        elif k == "겨울":
+            if w == "hot":
+                self.pause = max(self.pause, 90)
+                self.set_local("meh", 3, random.choice(["덥다… 벗고 싶어", "털모자 너무 더워…"]))
             else:
-                self.set_local("happy", 2.5, random.choice(["멜빵 딸깍~", "편하다~ 뒹굴뒹굴하고 싶어", "주머니에 꿀 넣어 둘까?"]))
-        elif k in OWN_ACTS:
-            mood, lines = OWN_ACTS[k]
-            if self.bear_can("pat") and random.random() < 0.35:
-                self.act_t0 = time.time()
-                self.pause = max(self.pause, 40)
-                self.set_local("pat", 2.4, random.choice(lines))
+                self.set_local("happy", 3, random.choice(["포근포근~", "따뜻해서 좋아~", "목도리 폭신폭신"]))
+        elif k == "똑똑이":
+            if getattr(main, "file_mood", "") in ("working", "thinking"):
+                self.set_local("thinking", 3, random.choice(["흠흠, 분석 중…", "(안경 고쳐 쓰기)", "클로드랑 같이 생각 중이에요"]))
             else:
-                self.set_local(mood, 2.5, random.choice(lines))
+                self.set_local("thinking", 3, random.choice(["에헴, 책 읽고 싶다", "1 더하기 1은… 귀여움!", "(안경 반짝)"]))
+        elif k == "러블리":
+            self.set_local("love", 2.5, random.choice(["꺄~ 예쁘지?", "오늘 나 좀 귀엽지?", "리본 빙글빙글~"]))
+        elif k == "별빛":
+            self.set_local("star", 2.5, random.choice(["반짝반짝~ ✨", "별님 나라에서 왔어요", "빛이 나는 중"]))
+        elif k == "셰프":
+            food = [o for o in near if o.is_food()]
+            if food:
+                o = random.choice(food)
+                self.dir = 1 if o.x > self.x else -1
+                self.set_local("mischief", 2.5, "오늘의 재료는…?")
+                later(1300, lambda: (o.set_local("oops", 2.5), o.hop(-8), o.say(
+                    random.choice(["나… 나 요리하지 마!!", "난 친구야 친구!", "히익!"]), 2, force=True)))
+            else:
+                self.set_local("happy", 2.5, random.choice(["오늘의 메뉴는~?", "맛있는 거 만들어 줄게!", "간 좀 볼까~"]))
+        elif k == "베프":
+            self.set_local("love", 3, random.choice(["베프 최고!", "우리 평생 친구야 ♥", "꽃왕관 예쁘지?"]))
+        elif k == "산타":
+            self.set_local("happy", 2.5, random.choice(["착한 어린이 명단 확인 중…", "호호호~", "선물 뭐 받고 싶어요?"]))
+        elif k == "마녀":
+            self.set_local("mischief", 2.5, random.choice(["수리수리 마수리~", "얍! …아무 일도 안 일어났다", "마법 연습 중"]))
+        elif k == "우비":
+            self.hop(-6)
+            self.set_local("happy", 2, random.choice(["첨벙첨벙!", "비 와도 끄떡없지롱"]))
+        elif k == "밀짚모자":
+            self.set_local("happy", 2.5, random.choice(["여름이다~!", "수박 먹고 싶다", "모자 그늘 시원해~"]))
         elif k == "디바":
             self.pause = max(self.pause, 110)
             self.set_local("star", 3.6, random.choice(["♪ 라라라~ ♪", "♬ 랄랄라~ 랄라~", "♪ 오늘도 노래해요~", "♬ 하나 둘 셋 넷!"]))
             for i, o in enumerate(near[:3]):
                 later(1300 + 600 * i, lambda o=o: (o.set_local("party", 2.4), o.hop(-6), o.say(
                     random.choice(["앵콜! 앵콜!", "꺄아~!", "응원봉 흔들흔들~", "최고야~!"]), 1.6, force=True)))
+        elif k == "냄비":
+            self.set_local("mischief", 2, random.choice(["덜그럭덜그럭", "냄비 모자 최고 아냐?"]))
+            if near:
+                o = random.choice(near)
+                later(1100, lambda: (o.set_local("happy", 2), o.say(random.choice(["푸하하", "아직도 그거 쓰고 있어?"]), 1.6, force=True)))
 
     def quirk(self, kind):
         """A skin's own habit, the weather, a close friend's nuzzle. True if it was one."""
@@ -8657,6 +8891,8 @@ class Pet:
             elif w == "hot":
                 self.pause = max(self.pause, 90)
                 self.set_local("meh", 3, random.choice(["헥헥… 더워", "녹을 것 같아…", "에어컨 틀어 줘~"]))
+            elif w == "cold" and self.outfit in ("겨울", "산타"):
+                self.set_local("happy", 2.5, random.choice(["모자 덕분에 하나도 안 추워!", "포근포근~ 따뜻해"]))
             elif w == "cold":
                 self.pause = max(self.pause, 80)
                 self.bob = (now + 2, 2, z)
@@ -8711,9 +8947,8 @@ class Pet:
             self.skin, self.skin_name = skin, name
             self.W, self.H = skin["w"], skin["h"] + SKIN_TOP
             worn = load_settings().get("outfits", {}).get(name[:-4])
-            self.outfit = worn if worn in OUTFITS and name[:-4] not in FOOD_SKINS and outfit_owner(worn) in (None, name[:-4]) else None
+            self.outfit = worn if worn in OUTFITS and name[:-4] not in FOOD_SKINS else None
             self.FOOT = self.H
-            self.dress_skin()
         self.canvas.config(width=self.W, height=self.H)
         if self.friend_of is None:
             save_settings(skin=self.skin_name, look=self.skin["look"] if self.skin else None)
@@ -9731,8 +9966,7 @@ class Pet:
         penguin_flap = self.skin_name == "펭귄.png" and self.skin and (
             self.state == "held" or (time.time() < getattr(self, "flippers_until", 0) and self.state in ("walk", "rest")))
         if penguin_flap:
-            self.flap_wings(dict(PENGUIN_FLIPPERS, beat=1 if self.state == "held" else 2,
-                                 **({"colours": PENGUIN_DARK} if self.outfit == "고무장갑" else {})))
+            self.flap_wings(dict(PENGUIN_FLIPPERS, beat=1 if self.state == "held" else 2))
         elif getattr(self, "wings", None) and (self.state != "fall" or self.skin_name not in FLAPPERS):  # wings away
             self.fold_wings()
         mood = self.mood()
@@ -9816,7 +10050,7 @@ class Pet:
             main = self.friend_of or self
             if self.partying():
                 hat = ("party", hx, hy, (self.tick // 14) % 2, self.hat)
-            elif main.weather and main.weather[0] == "rain" and self.state in ("walk", "rest", "eat"):
+            elif main.weather and main.weather[0] == "rain" and self.state in ("walk", "rest", "eat") and self.outfit != "우비":
                 hat = ("umbrella", hx, hy, 0, None)
             elif main.event_cap and not (self.outfit and OUTFITS[self.outfit][0]):
                 hat = (main.event_cap, hx, hy, (self.tick // 14) % 2 if main.event_cap == "party" else 0, self.hat)
@@ -9854,7 +10088,7 @@ class Pet:
                 return
             self.last_drawn = look_now
             self.canvas.delete("all")
-            self.canvas.create_image(0, SKIN_TOP + bounce - self.skin.get("rise", 0), anchor="nw", image=frame)
+            self.canvas.create_image(0, SKIN_TOP + bounce, anchor="nw", image=frame)
             if side and side[0] == "tail":  # the wing on the near side, behind the body and what it holds
                 z = self.skin["zoom"]
                 for (x, y), colour in self.devil_cells(side, frame, flip)[1].items():
