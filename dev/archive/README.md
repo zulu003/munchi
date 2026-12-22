@@ -21,7 +21,7 @@
    - `setup/Setup.cs`: `Files`의 `frog`, `Pets`의 `개구리`
    - `README.md`: 성격 줄, 그림 출처 / `zip설치/읽어주세요.txt`: 스킨 바꾸기, 그림 출처
    - `dev/readme_art.py`: `ORDER`, 행진 `cast`, 아이콘 `secret`, `skins`의 `rows` (그림도 다시 만들기)
-   - `dev/probes/probe_parse.py`: "개구리 친구" / `probe_nofood.py`: `GONE`에 개구리 더하기
+   - `dev/probes/probe_parse.py`: "개구리 친구" / `probe_nofood.py`: `GONE`에 개구리 더하기 / `probe_closet_pick.py`: 아직 옷 없는 친구로 개구리를 쓰니 옷 없는 다른 친구로
    - `CLAUDE.md`: 친구 목록
 4. `probe_nofood.py <펫 경로> 개구리`로 개구리를 쓰던 사람이 펭귄이 되는지 봐요.
 
