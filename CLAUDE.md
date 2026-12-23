@@ -73,6 +73,7 @@ python setup/release.py                                    # 사용자가 업데
 - 배포한 뒤 새로 받은 저장소에서 `dev/`의 그림 스크립트를 돌리려면 `python setup/packs.py`로 먼저 풀어요. 푼 그림은 `.gitignore`에 있어요.
 - `dev/next/skins`를 실제 펫에 되돌릴 때는 `python setup/packs.py dev/next/skins ~/.claude/pixel-pet/skins`.
 - 설치 프로그램에는 `build.py`가 풀어서 넣어요(설치 화면이 그림을 보여 줘서).
+- 실제 윈도우에서 시험했어요(2026-12-23, `dev/probes/probe_packs.py` 13/13): v1.3.0에서 업데이트, 고장 난 버전 되돌리기, 설치 프로그램. 임시 폴더에서만 돌아서 쓰던 뭉치는 그대로예요. 첫 묶음 배포 전의 저장소(낱개 그림)에서만 돌아가요.
 
 배포한 뒤에는 이렇게 해요.
 
