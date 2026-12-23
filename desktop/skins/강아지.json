@@ -1,1 +1,0 @@
-{"zoom": 3, "credit": "Puppy, drawn for 뭉치 (2026-12)", "wear": {"head": [13, 6], "head_w": 14, "eyes": [[12.5, 11.5], [18.5, 11.5]], "neck": [13, 16], "neck_w": 13}, "poses": {"sleepy": "sleep"}, "lift": [0, 0, 1, 0, 1], "shift": [0, 0, 1, 0, 1], "acts": ["wag", "chase"], "loops": ["wag"]}
