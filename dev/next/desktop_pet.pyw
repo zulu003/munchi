@@ -62,7 +62,8 @@ SETTINGS_FILE = os.path.join(HERE, "settings.json")
 SKIN_ZOOM = 2  # screen pixels per skin pixel
 DEFAULT_SKIN = "펭귄.png"  # worn when nothing else was chosen; the drawn 뭉치 if it is missing (the bear before 2026-12)
 OLD_DEFAULT_SKIN = "곰돌이.png"  # someone who has had 뭉치 since before then and never picked: keeps their bear
-SKIN_TOP = 14 * SKIN_ZOOM  # room above a skin for hearts, Zzz, "!"
+SKIN_TOP = 20 * SKIN_ZOOM  # room above a skin for hearts, Zzz, "!", a tall Christmas hat
+HAT_ROOM = 6 * SKIN_ZOOM   # ... the part only a hat uses: without one the speech bubble comes down into it
 KEY = "#010203"  # transparent color
 
 ORANGE, SHADE, INK = "#E07B53", "#B85C3A", "#2B1D16"
@@ -1110,6 +1111,159 @@ OWN_ACTS = {"웰시코기": ("happy", ["엉덩이 씰룩~", "다리 짧다고 �
 # three or more in the same clothes: none for now (the shared clothes went; new ones come with each friend's clothes)
 UNIFORMS = []
 OUTFIT_PAD = 12  # skin pixels of room round a skin for its clothes
+
+
+# Christmas hats, one for each friend, drawn in its own pixels (2026-12-23): (x, y, rows) from the top left of its
+# picture. Letters are XMAS_COLOURS. XMAS_EARS: (columns, columns, last row) where ears (the comb) stay in front.
+XMAS_COLOURS = {"B": "#7A4A28", "G": "#1F6B40", "R": "#A51B30", "T": "#3D3A4E", "W": "#D5D8E8", "Y": "#E09A28", "b": "#A06A3C", "c": "#C99560", "d": "#123F2B", "e": "#1C1A28", "g": "#2F9150", "h": "#62BE6C", "k": "#5A0F20", "n": "#4A2A16", "o": "#6A6480", "q": "#F2606A", "r": "#D62C3A", "t": "#3D3A4E", "u": "#5D5A74", "v": "#B4B8D0", "w": "#FFFDF8", "y": "#FFD24A", "z": "#7A4A12"}
+XMAS_HATS = {
+    "펭귄": (0, -8, [
+        ".......kkkkkk.....",
+        ".....kkqqrrrRkk...",
+        "...kkqqrrrrrrRRk..",
+        "..krqrrRkqrrrrRk..",
+        "..oooRkkqqrrrrRRk.",
+        ".owwwokqqrrrrrrRk.",
+        ".owwWokqrrrrrrrRk.",
+        ".oWWvokqrrrrrrrRRk",
+        "..oooooooooooooook",
+        "..oowwwwwwwwwwwwo.",
+        ".owwwwwWwwwwWwwwWo",
+        ".oWwwWwwwwWwwwwWvo",
+        "..ovWWWvWWWWvWWvo.",
+        "...oooooooooooooo."]),
+    "곰돌이": (5, -4, [
+        "......oooo......",
+        ".....owwwwo.....",
+        ".....owwWWo.....",
+        "...kkkoWWokkkk..",
+        "..kqqrroorrrrRk.",
+        ".kqqrrrrwrrrrrRk",
+        ".kqrrrwrwrwrrrRk",
+        "kqqrrrrwwwrrrrRk",
+        "kqrrrwwwwwwwrrRk",
+        "kqrrrrrwwwrrrrRk",
+        "kqrrrrwrwrwrrRRk",
+        "oooooooooooooooo",
+        "owwWwwWwwWwwWwwo",
+        "oWwvWwvWwvWwvWvo",
+        ".oooooooooooooo."]),
+    "고양이": (5, -4, [
+        "......z......",
+        ".....zyz.....",
+        "....zyyyz....",
+        ".....zyz.....",
+        ".....dhd.....",
+        "....dhggd....",
+        "...dhgrgGd...",
+        "..dhggggyGd..",
+        "...ddhggGd...",
+        "..dhygggrGd..",
+        ".dhggrggggGd.",
+        "dhgggggyggGGd",
+        "ddddddddddddd"]),
+    "토끼": (11, 0, [
+        "....dddd....",
+        "...dhhgGdd..",
+        "..dhggggGGd.",
+        "..dhgggdGGGd",
+        "..dhgggGdzz.",
+        ".dhhgggGzyyz",
+        ".dhggggGzyYz",
+        "kkkkkkkkkzz.",
+        "kqrrqrrqrRk.",
+        "kRkRkRkRkRk.",
+        ".k.k.k.k.k.."]),
+    "오리": (1, -5, [
+        "...eeeeeeeeee...",
+        "..euutttttttte..",
+        "..eutttttttTte..",
+        "..euttttttttte..",
+        "..euttttdhdhde..",
+        "..kqrrrdhgdghdk.",
+        "..kqrrrrdkrkdRk.",
+        "..kRRRRRkrqrkRk.",
+        ".eeeeeeeekrkeee.",
+        "euutttttttttttte",
+        ".eeeeeeeeeeeeee."]),
+    "닭": (0, 1, [
+        "..dd.dd.....dd.dd..",
+        ".dhgdhgd...dhgdhgd.",
+        "dhghhgggdkdhghhggGd",
+        "dGggGGGdkqkdGggGGGd",
+        ".dddddddkrRkddddddd",
+        ".........kk........"]),
+    "강아지": (2, -4, [
+        "..nn...........nn..",
+        ".ncbn.nn...nn.ncbn.",
+        ".ncbnncbn.ncbnncbn.",
+        ".ncbbbbBn.ncbbbbBn.",
+        "..nnbbBn...ncbBnn..",
+        "...ncbBn...ncbBn...",
+        "....ncBn...ncBn....",
+        "....ncBn...ncBn....",
+        "....ncBn...ncBn....",
+        "....ncBn...ncBn....",
+        "..kkkkkkkkkkkkkkk..",
+        ".kqrryrrryrrryrrRk.",
+        ".kRRRYRRRYRRRYRRRk.",
+        "..kkkkkkkkkkkkkkk.."]),
+    "돼지": (4, -5, [
+        "..kkkk...kkkk..",
+        ".kqqrrk.kqrrRk.",
+        ".kqkkrrkrrkkRk.",
+        "..kkkkqrRkkkk..",
+        "zzzzzkqrRkzzzzz",
+        "zyyyykqrRkyyYYz",
+        "zyyyykqrRkyyYYz",
+        "zzzzzkqrRkzzzzz",
+        ".zyyykqrRkyYYz.",
+        ".zyyykqrRkyYYz.",
+        ".zYYYkRRRkYYYz.",
+        "..zzzzzzzzzzz.."]),
+}
+XMAS_EARS = {"고양이": ((3, 8), (14, 20), 6), "닭": ((5, 13), (5, 13), 3), "강아지": ((3, 8), (14, 20), 6), "돼지": ((3, 8), (13, 18), 6)}
+# lying down or curled up the head is elsewhere: how far the hat moves, or None for hat off
+XMAS_MOVES = {("곰돌이", "sleep"): (4, 6), ("고양이", "curl"): (0, 2), ("토끼", "sleep"): (-3, 3), ("강아지", "sleep"): None,
+              ("돼지", "sleep"): None, ("펭귄", "slide"): None, ("토끼", "cover"): None}
+# clothes with something on the head already: no holiday hat on top
+HEADWEAR = {"산타", "왕관", "우주비행사", "잠수부", "헬창", "꿀벌", "디바", "구름망토", "마녀", "상자", "경찰", "달토끼", "당근",
+            "마술모자", "목욕오리", "티라노", "갑옷돼지"}
+
+
+def xmas_hat(skin, root, flip):
+    """The friend's Christmas hat as a picture the width of the friend, with a white edge like the friend's own.
+    Returns (picture, y of its top in skin pixels)."""
+    cache = skin.setdefault("xmas", {})
+    if flip not in cache:
+        x0, y0, rows = XMAS_HATS[root]
+        z, rise, body = skin["zoom"], skin.get("rise", 0), skin["right"][0]
+        n, tall = skin["w"] // z, skin["h"] // z
+        ears = XMAS_EARS.get(root)
+
+        def under(x, y):  # the friend's own pixel there: None, "edge" (its white edge) or "body"
+            py = y * z + rise
+            if not (0 <= x < n and 0 <= py < body.height()) or body.transparency_get(x * z, py):
+                return None
+            return "edge" if tuple(body.get(x * z, py)) == (255, 255, 255) else "body"
+
+        cells = {(x0 + i, y0 + j): c for j, row in enumerate(rows) for i, c in enumerate(row) if c != "."}
+        paint = {}
+        for (x, y), c in cells.items():
+            if ears and 0 <= y <= ears[2] and any(a <= x <= b for a, b in ears[:2]) and under(x, y) == "body":
+                continue
+            paint[x, y] = XMAS_COLOURS[c]
+        for x, y in cells:
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q not in cells and q[1] < tall and under(*q) is None:
+                    paint[q] = "#FFFFFF"
+        img = tk.PhotoImage(width=n * z, height=(len(rows) + 2) * z)
+        for (x, y), c in paint.items():
+            if 0 <= x < n:
+                px, py = (n - 1 - x if flip else x) * z, (y - y0 + 1) * z
+                img.put(c, to=(px, py, px + z, py + z))
+        cache[flip] = (img, y0 - 1)
+    return cache[flip]
 
 
 def wear_spots(skin, spec):
@@ -3049,6 +3203,7 @@ def load_skin_set(name):
         path = os.path.join(SKIN_DIR, f"{base}_{pose}.png")
         if os.path.exists(path):
             skin["poses"][mood] = load_skin(path, zoom, frame_w)
+    skin["poses_of"] = dict(spec.get("poses", {}))
     return skin
 
 
@@ -6864,7 +7019,7 @@ class Pet:
 
     def place_bubble(self):
         bw, bh = self.bubble_size
-        at = (int(self.x + self.W / 2 - bw / 2), max(int(self.y) - bh + 2 * S, 0))
+        at = (int(self.x + self.W / 2 - bw / 2), max(int(self.y) - bh + 2 * S + (0 if getattr(self, "hat_on", False) else HAT_ROOM), 0))
         at = self.make_room(at, bw, bh)
         # keep it on the pet's monitor, so a pet peeking out from the edge of the screen still
         # shows its whole bubble instead of half of it
@@ -9593,8 +9748,17 @@ class Pet:
                 hat = ("party", hx, hy, (self.tick // 14) % 2, self.hat)
             elif main.weather and main.weather[0] == "rain" and self.state in ("walk", "rest", "eat"):
                 hat = ("umbrella", hx, hy, 0, None)
-            elif main.event_cap and not (self.outfit and OUTFITS[self.outfit][0]):
+            elif main.event_cap == "santa" and self.skin_name[:-4] in XMAS_HATS:
+                pose = self.skin["poses_of"].get(look) if posing else look if acting else None
+                move = XMAS_MOVES.get((self.skin_name[:-4], pose), (0, 0))
+                if move and self.outfit not in HEADWEAR:
+                    up = [] if acting or posing else (self.skin.get("lift") or [])
+                    up = up[fi] if fi < len(up) else 0
+                    z = self.skin["zoom"]
+                    hat = ("xmas", (-move[0] if flip else move[0]) * z, SKIN_TOP + bounce + (move[1] - up) * z, flip, None)
+            elif main.event_cap and self.outfit not in HEADWEAR and not (self.outfit and OUTFITS[self.outfit][0]):
                 hat = (main.event_cap, hx, hy, (self.tick // 14) % 2 if main.event_cap == "party" else 0, self.hat)
+            self.hat_on = hat is not None
             # most frames look exactly like the last one (resting, breathing between beats):
             # then leave the canvas alone instead of clearing and drawing it again
             swish = (self.skin_name == "고양이.png" and self.state in ("walk", "rest") and not acting and not posing
@@ -9655,6 +9819,10 @@ class Pet:
         """Something on the head: a party hat, a santa hat, a witch hat, an umbrella."""
         if kind == "party":
             self.party_hat(cx, base)
+            return
+        if kind == "xmas":  # the friend's own Christmas hat (phase: facing left)
+            img, top = xmas_hat(self.skin, self.skin_name[:-4], phase)
+            self.canvas.create_image(cx, base + top * self.skin["zoom"], anchor="nw", image=img)
             return
         u = 3
 
