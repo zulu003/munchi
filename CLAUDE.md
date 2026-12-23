@@ -69,7 +69,7 @@ python setup/release.py                                    # 사용자가 업데
 
 - 작업은 지금처럼 `~/.claude/pixel-pet/skins`의 낱개 그림으로 해요. 묶기는 `release.py`가 `setup/packs.py`로 알아서 해요(`--save`도 묶어서 `dev/next/skins`에 둬요). 바뀐 친구의 묶음만 다시 받아요.
 - 펫은 켜질 때 `unpack_skins()`로 묶음을 풀어요. 푼 묶음은 `skins-unpacked.json`에 적어 두고, 바뀐 묶음만 다시 풀어요. 묶음에 든 그림은 `version.json`의 `remove`에 들어가지 않아요.
-- **첫 배포 전에 할 일:** `dev/next/desktop_pet.pyw`의 `unpack_skins`, `UNPACKED_FILE`, 맨 아래의 `unpack_skins()` 호출을 실제 펫 파일에 옮겨요. 없으면 `release.py`가 멈추고 알려 줘요(`--save`도).
+- **첫 배포 전에 할 일:** `dev/next/desktop_pet.pyw`의 `unpack_skins`, `UNPACKED_FILE`, 맨 아래의 `unpack_skins()` 호출을 실제 펫 파일에 옮겨요. 없으면 `release.py`가 멈추고 알려 줘요(`--save`도). → 옛 노트북의 실제 펫에는 2026-12-23에 옮겼어요(크리스마스 모자와 함께).
 - 배포한 뒤 새로 받은 저장소에서 `dev/`의 그림 스크립트를 돌리려면 `python setup/packs.py`로 먼저 풀어요. 푼 그림은 `.gitignore`에 있어요.
 - `dev/next/skins`를 실제 펫에 되돌릴 때는 `python setup/packs.py dev/next/skins ~/.claude/pixel-pet/skins`.
 - 설치 프로그램에는 `build.py`가 풀어서 넣어요(설치 화면이 그림을 보여 줘서).
