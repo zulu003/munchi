@@ -35,7 +35,7 @@ import time
 import tkinter as tk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.4.0"  # setup/release.py raises it; the updater compares it with the one on GitHub
+VERSION = "1.4.1"  # setup/release.py raises it; the updater compares it with the one on GitHub
 REPO = "zulu003/munchi"
 UPDATE_BASE = f"https://raw.githubusercontent.com/{REPO}/main/"
 MOD_DIR = os.path.join(os.path.expanduser("~"), ".claude", "mods", "pixel-pet")
@@ -1983,6 +1983,21 @@ def file_sha(path):
             return hashlib.sha256(f.read()).hexdigest()
     except OSError:
         return None
+
+
+def refresh_icon():
+    """The desktop icon is bear.ico, and Windows keeps showing the picture it remembers when the file changes
+    in place: once per new picture, ask it to look again."""
+    try:
+        sha = file_sha(os.path.join(HERE, "bear.ico"))
+        if sha is None or load_settings().get("icon_seen") == sha:
+            return
+        notify = ctypes.WinDLL("shell32").SHChangeNotify
+        notify.argtypes, notify.restype = [wt.LONG, wt.UINT, ctypes.c_void_p, ctypes.c_void_p], None
+        notify(0x08000000, 0x2000, None, None)  # SHCNE_ASSOCCHANGED, without waiting for the answer
+        save_settings(icon_seen=sha)
+    except Exception as ex:  # only a picture: never in the way of starting
+        print("icon not refreshed:", ex, file=sys.stderr)
 
 
 def fetch(url, timeout=15):
@@ -9879,4 +9894,5 @@ if __name__ == "__main__":
     else:
         unpack_skins()
         drop_retired_skins()
+        refresh_icon()
         Pet().root.mainloop()

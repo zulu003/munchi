@@ -1,13 +1,12 @@
 {
- "version": "1.4.0",
- "notes": "2가지가 바뀌었어요",
+ "version": "1.4.1",
+ "notes": "뭉치 아이콘을 옛 곰 그림에서 지금 모습의 펭귄으로 바꿨어요.",
  "changes": [
-  "친구 그림을 친구마다 한 파일로 묶었어요. 다음 업데이트부터는 받을 파일이 훨씬 적어요.",
-  "크리스마스 모자를 새로 그렸어요. 친구마다 다른 모자를 써요(12월 20~26일). 모자가 있는 옷 위에는 겹쳐 쓰지 않아요."
+  "뭉치 아이콘을 옛 곰 그림에서 지금 모습의 펭귄으로 바꿨어요."
  ],
  "files": {
-  "desktop/bear.ico": "c5c46b4188cd345dbf779841f9ab58615fbac8b16cd8b83b5fb7eb683b923aa2",
-  "desktop/desktop_pet.pyw": "9d8789fbc34567193d33442ed236efc8db2c2cf8e2e0db37464e23e6d08ffbd7",
+  "desktop/bear.ico": "8b730c8db1e8da1a54f890ded3ff0acd98844b9ee8f774c46753cb8e965be41d",
+  "desktop/desktop_pet.pyw": "b00288c5f712ecdf3dacdbab3c5583fa97fe72f6517fc16d194fd3b54f5ae0a5",
   "desktop/skins/강아지.zip": "44832002edc0d8f0cfb1711de9363b41271d5831ec3a0dc4080a0e5ed344b729",
   "desktop/skins/고양이.zip": "b94c55d7d28ace769dc0c16e0575067a624847ccf54b1aefaae2be8cc59ec8db",
   "desktop/skins/곰돌이.zip": "89a7bf45b906534ed70c63c12a9135d3ad6de5169df810dd7bd4edcf04121ea9",
