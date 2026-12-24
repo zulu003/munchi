@@ -1,0 +1,47 @@
+# 설치 프로그램을 Windows에서 만들고 시험해서, 아직 공개하지 않은 릴리스(draft)에 올려요.
+name: build installer
+on:
+  push:
+    branches: [claude/project-thread-soalwn]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: build and test
+        shell: pwsh
+        run: |
+          $out = "$env:RUNNER_TEMP\out"; New-Item -ItemType Directory $out | Out-Null
+          git worktree add -q "$env:RUNNER_TEMP\old" v1.4.0
+          & {
+            python dev/probes/probe_icon.py "$env:RUNNER_TEMP\old\desktop" .; "probe exit $LASTEXITCODE"
+            python setup/build.py; "build exit $LASTEXITCODE"
+            $exe = Resolve-Path setup/dist/Munchi-Setup.exe
+            $root = "$env:RUNNER_TEMP\home"; New-Item -ItemType Directory $root | Out-Null
+            $p = Start-Process $exe -ArgumentList '--test-root', $root, '--auto', '토끼,none' -PassThru
+            if (-not $p.WaitForExit(240000)) { $p.Kill(); 'installer TIMEOUT' }
+            "installer exit $($p.ExitCode)"
+            Get-Content "$root\setup-log.txt" -ErrorAction SilentlyContinue
+            $pet = "$root\.claude\pixel-pet"
+            "icon same: " + ((Get-FileHash "$pet\bear.ico").Hash -eq (Get-FileHash desktop\bear.ico).Hash)
+            "program same: " + ((Get-FileHash "$pet\desktop_pet.pyw").Hash -eq (Get-FileHash desktop\desktop_pet.pyw).Hash)
+            "pictures: " + (Get-ChildItem "$pet\skins").Count
+            Get-Content "$pet\settings.json"
+            Add-Type -AssemblyName System.Drawing
+            [System.Drawing.Icon]::ExtractAssociatedIcon($exe).ToBitmap().Save("$out\exe-icon.png")
+          } 2>&1 | ForEach-Object { "$_" } | Tee-Object "$out\log.txt"
+          Copy-Item setup/dist/Munchi-Setup.exe $out
+          exit 0
+      - name: draft release
+        shell: pwsh
+        run: |
+          gh release create "build-$env:GITHUB_RUN_NUMBER" --draft --title "build $env:GITHUB_RUN_NUMBER" --notes "$env:GITHUB_SHA" (Get-ChildItem "$env:RUNNER_TEMP\out").FullName
